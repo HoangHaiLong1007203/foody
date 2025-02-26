@@ -107,35 +107,23 @@ try {
                 throw new Exception('Category ID is required');
             }
             
-            // Convert empty parent_id to NULL
-            if (isset($data['parent_id']) && $data['parent_id'] === '') {
-                $data['parent_id'] = null;
+            // Validate status value
+            if (isset($data['status']) && !in_array($data['status'], ['active', 'inactive'])) {
+                throw new Exception('Invalid status value');
             }
             
-            // Prevent self-referencing
-            if (isset($data['parent_id']) && $data['parent_id'] == $data['category_id']) {
-                throw new Exception('A category cannot be its own parent');
-            }
-            
-            // Generate slug if name is changed
-            if (isset($data['name'])) {
-                $data['slug'] = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $data['name'])));
-            }
-            
+            // Build update query
             $updateFields = [];
             $params = [];
             
-            // Dynamic field updates
-            $allowedFields = [
-                'name', 'slug', 'description', 'image_url', 'parent_id',
-                'level', 'position', 'is_featured', 'meta_title',
-                'meta_description', 'status'
-            ];
-            
-            foreach ($allowedFields as $field) {
-                if (isset($data[$field])) {
-                    $updateFields[] = "`$field` = ?";
-                    $params[] = $data[$field];
+            foreach ($data as $key => $value) {
+                if ($key !== 'category_id' && in_array($key, [
+                    'name', 'slug', 'description', 'image_url', 'parent_id',
+                    'level', 'position', 'is_featured', 'meta_title',
+                    'meta_description', 'status'
+                ])) {
+                    $updateFields[] = "`$key` = ?";
+                    $params[] = $value;
                 }
             }
             
@@ -158,37 +146,30 @@ try {
 
         case 'delete':
             $data = json_decode(file_get_contents('php://input'), true);
-            $id = $data['category_id'];
+            $id = $data['category_id'] ?? null;
             
-            // Start transaction
-            $pdo->beginTransaction();
+            if (!$id) {
+                throw new Exception('Category ID is required');
+            }
+            
             try {
                 // Check if category exists
-                $stmt = $pdo->prepare("SELECT category_id FROM Categories WHERE category_id = ?");
+                $stmt = $pdo->prepare("SELECT COUNT(*) FROM Categories WHERE category_id = ?");
                 $stmt->execute([$id]);
-                if (!$stmt->fetch()) {
+                if ($stmt->fetchColumn() == 0) {
                     throw new Exception('Category not found');
-                }
-                
-                // Check for subcategories
-                $stmt = $pdo->prepare("SELECT COUNT(*) FROM Categories WHERE parent_id = ?");
-                $stmt->execute([$id]);
-                if ($stmt->fetchColumn() > 0) {
-                    throw new Exception('Cannot delete category that has subcategories. Please move or delete subcategories first.');
                 }
                 
                 // Delete the category
                 $stmt = $pdo->prepare("DELETE FROM Categories WHERE category_id = ?");
                 $stmt->execute([$id]);
                 
-                $pdo->commit();
                 echo json_encode([
                     'status' => 'success',
                     'message' => 'Category deleted successfully'
                 ]);
-            } catch (Exception $e) {
-                $pdo->rollBack();
-                throw $e;
+            } catch (PDOException $e) {
+                throw new Exception('Database error: ' . $e->getMessage());
             }
             break;
 

@@ -25,6 +25,11 @@
     <link rel="stylesheet" href="/assets/admin/vendor/libs/perfect-scrollbar/perfect-scrollbar.css" />
     <link rel="stylesheet" href="/assets/admin/vendor/libs/apex-charts/apex-charts.css" />
 
+    <!-- SweetAlert2 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/@sweetalert2/theme-bootstrap-4/bootstrap-4.css" rel="stylesheet">
+    <!-- SweetAlert2 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
     <!-- Helpers -->
     <script src="/assets/admin/vendor/js/helpers.js"></script>
     <script src="/assets/admin/js/config.js"></script>

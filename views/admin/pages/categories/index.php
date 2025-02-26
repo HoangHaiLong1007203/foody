@@ -173,7 +173,9 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
 
 <script>
 // Add these functions before loadCategories()
-function toggleStatus(id, newStatus) {
+function toggleStatus(id, currentStatus) {
+    const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
+    
     fetch('/api/categories.php?action=update', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -186,6 +188,18 @@ function toggleStatus(id, newStatus) {
     .then(result => {
         if (result.status === 'success') {
             loadCategories(getCurrentPage());
+            
+            // Show toast notification
+            Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 1500,
+                timerProgressBar: true
+            }).fire({
+                icon: 'success',
+                title: `Status changed to ${newStatus}`
+            });
         }
     })
     .catch(error => {
@@ -263,16 +277,19 @@ function loadCategories(page = 1) {
                         </td>
                         <td>${category.parent_name || '-'}</td>
                         <td>
-                            <select class="form-select form-select-sm" style="width: auto;" 
-                                    onchange="toggleStatus(${category.category_id}, this.value)">
-                                <option value="active" ${category.status === 'active' ? 'selected' : ''}>Active</option>
-                                <option value="inactive" ${category.status === 'inactive' ? 'selected' : ''}>Inactive</option>
-                            </select>
+                            <div class="form-check form-switch px-0">
+                                <button class="btn btn-sm ${category.status === 'active' ? 'btn-success' : 'btn-outline-secondary'}"
+                                        onclick="toggleStatus(${category.category_id}, '${category.status}')"
+                                        style="min-width: 90px;">
+                                   
+                                    ${category.status === 'active' ? 'Active' : 'Inactive'}
+                                </button>
+                            </div>
                         </td>
                         <td>
                             <button class="btn btn-sm ${category.is_featured == 1 ? 'btn-warning' : 'btn-secondary'}"
                                     onclick="toggleFeatured(${category.category_id}, ${category.is_featured})">
-                                <i class="bx bx-star me-1"></i>
+                                
                                 ${category.is_featured == 1 ? 'Featured' : 'Normal'}
                             </button>
                         </td>
@@ -506,9 +523,16 @@ function toggleStatus(id, isActive) {
 
 // Replace the deleteCategory function
 function deleteCategory(id) {
+    if (typeof Swal === 'undefined') {
+        if (confirm('Are you sure you want to delete this category?')) {
+            performDelete(id);
+        }
+        return;
+    }
+    
     Swal.fire({
         title: 'Delete Category',
-        text: "Are you sure you want to delete this category?",
+        text: 'Are you sure you want to delete this category?',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#d33',
@@ -516,36 +540,50 @@ function deleteCategory(id) {
         confirmButtonText: 'Yes, delete it!'
     }).then((result) => {
         if (result.isConfirmed) {
-            fetch('/api/categories.php?action=delete', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({
-                    category_id: id
-                })
-            })
-            .then(response => response.json())
-            .then(result => {
-                if (result.status === 'success') {
-                    const currentPage = getCurrentPage();
-                    loadCategories(currentPage);
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Deleted!',
-                        text: result.message,
-                        timer: 1500,
-                        showConfirmButton: false
-                    });
-                } else {
-                    throw new Error(result.message);
-                }
-            })
-            .catch(error => {
+            performDelete(id);
+        }
+    });
+}
+
+function performDelete(id) {
+    fetch('/api/categories.php?action=delete', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            category_id: id
+        })
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.status === 'success') {
+            loadCategories(getCurrentPage());
+            
+            if (typeof Swal !== 'undefined') {
                 Swal.fire({
-                    icon: 'error',
-                    title: 'Error',
-                    text: error.message
+                    icon: 'success',
+                    title: 'Deleted!',
+                    text: result.message,
+                    timer: 1500,
+                    showConfirmButton: false
                 });
+            } else {
+                alert('Category deleted successfully');
+            }
+        } else {
+            throw new Error(result.message);
+        }
+    })
+    .catch(error => {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: error.message
             });
+        } else {
+            alert('Error: ' + error.message);
         }
     });
 }
