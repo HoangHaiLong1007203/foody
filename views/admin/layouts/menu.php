@@ -1,7 +1,7 @@
 <!-- Menu -->
 <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
   <div class="app-brand demo">
-    <a href="index.php" class="app-brand-link">
+    <a href="/views/admin/pages/dashboard/index.php" class="app-brand-link">
       <span class="app-brand-logo demo">
         <!-- Your logo here -->
       </span>
@@ -17,8 +17,8 @@
 
   <ul class="menu-inner py-1">
     <!-- Dashboard -->
-    <li class="menu-item <?php echo ($_SERVER['PHP_SELF'] == '/admin/index.php') ? 'active' : ''; ?>">
-      <a href="index.php" class="menu-link">
+    <li class="menu-item <?php echo ($_SERVER['PHP_SELF'] == '/views/admin/pages/dashboard/index.php') ? 'active' : ''; ?>">
+      <a href="/views/admin/pages/dashboard/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-home-circle"></i>
         <div>Dashboard</div>
       </a>
@@ -37,12 +37,12 @@
       </a>
       <ul class="menu-sub">
         <li class="menu-item">
-          <a href="products/index.php" class="menu-link">
+          <a href="/views/admin/pages/products/index.php" class="menu-link">
             <div>All Products</div>
           </a>
         </li>
         <li class="menu-item">
-          <a href="products/create.php" class="menu-link">
+          <a href="/views/admin/pages/products/create.php" class="menu-link">
             <div>Add Product</div>
           </a>
         </li>
@@ -67,12 +67,12 @@
       </a>
       <ul class="menu-sub">
         <li class="menu-item">
-          <a href="categories/index.php" class="menu-link">
+          <a href="/views/admin/pages/categories/index.php" class="menu-link">
             <div>All Categories</div>
           </a>
         </li>
         <li class="menu-item">
-          <a href="categories/create.php" class="menu-link">
+          <a href="/views/admin/pages/categories/create.php" class="menu-link">
             <div>Add Category</div>
           </a>
         </li>
@@ -100,13 +100,13 @@
       </a>
       <ul class="menu-sub">
         <li class="menu-item">
-          <a href="orders/index.php" class="menu-link">
+          <a href="/views/admin/pages/orders/index.php" class="menu-link">
             <div>All Orders</div>
           </a>
         </li>
         <li class="menu-item">
-          <a href="orders/pending.php" class="menu-link">
-            <div>Pending Orders</div>
+          <a href="/views/admin/pages/orders/pending.php" class="menu-link">
+            <div>Pending</div>
           </a>
         </li>
         <li class="menu-item">
@@ -185,12 +185,12 @@
       </a>
       <ul class="menu-sub">
         <li class="menu-item">
-          <a href="users/index.php" class="menu-link">
+          <a href="/views/admin/pages/users/index.php" class="menu-link">
             <div>All Users</div>
           </a>
         </li>
         <li class="menu-item">
-          <a href="users/customers.php" class="menu-link">
+          <a href="/views/admin/pages/users/customers.php" class="menu-link">
             <div>Customers</div>
           </a>
         </li>
@@ -284,12 +284,12 @@
       </a>
       <ul class="menu-sub">
         <li class="menu-item">
-          <a href="settings/general.php" class="menu-link">
+          <a href="/views/admin/pages/settings/general.php" class="menu-link">
             <div>General</div>
           </a>
         </li>
         <li class="menu-item">
-          <a href="settings/payment.php" class="menu-link">
+          <a href="/views/admin/pages/settings/payment.php" class="menu-link">
             <div>Payment Methods</div>
           </a>
         </li>
