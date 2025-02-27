@@ -41,11 +41,7 @@
             <div>All Products</div>
           </a>
         </li>
-        <li class="menu-item">
-          <a href="/views/admin/pages/products/create.php" class="menu-link">
-            <div>Add Product</div>
-          </a>
-        </li>
+        
         <li class="menu-item">
           <a href="products/variants.php" class="menu-link">
             <div>Product Variants</div>
@@ -61,22 +57,11 @@
 
     <!-- Categories -->
     <li class="menu-item">
-      <a href="javascript:void(0)" class="menu-link menu-toggle">
+      <a href="/views/admin/pages/categories/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-category"></i>
         <div>Categories</div>
       </a>
-      <ul class="menu-sub">
-        <li class="menu-item">
-          <a href="/views/admin/pages/categories/index.php" class="menu-link">
-            <div>All Categories</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="/views/admin/pages/categories/create.php" class="menu-link">
-            <div>Add Category</div>
-          </a>
-        </li>
-      </ul>
+      
     </li>
 
     <!-- Brands -->
