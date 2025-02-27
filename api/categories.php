@@ -35,9 +35,17 @@ try {
 
             // Get paginated data
             $stmt = $pdo->prepare("
-                SELECT c.*,
-                       p.name as parent_name,
-                       (SELECT COUNT(*) FROM Products WHERE category_id = c.category_id) as product_count
+                SELECT 
+                    c.*,
+                    p.name as parent_name,
+                    (SELECT COUNT(*) FROM Products WHERE category_id = c.category_id) as product_count,
+                    COALESCE((
+                        SELECT SUM(oi.total)
+                        FROM Order_Items oi
+                        JOIN Products pr ON oi.product_id = pr.product_id
+                        WHERE pr.category_id = c.category_id
+                        AND oi.created_at >= DATE_SUB(CURRENT_DATE, INTERVAL 30 DAY)
+                    ), 0) as total_earnings
                 FROM Categories c
                 LEFT JOIN Categories p ON c.parent_id = p.category_id
                 $whereClause
@@ -160,8 +168,22 @@ try {
                     throw new Exception('Category not found');
                 }
                 
-                // Delete the category
-                $stmt = $pdo->prepare("DELETE FROM Categories WHERE category_id = ?");
+                // Check if category has products
+                $stmt = $pdo->prepare("SELECT COUNT(*) FROM Products WHERE category_id = ?");
+                $stmt->execute([$id]);
+                if ($stmt->fetchColumn() > 0) {
+                    throw new Exception('Cannot delete category: There are products using this category');
+                }
+                
+                // Check if category has child categories
+                $stmt = $pdo->prepare("SELECT COUNT(*) FROM Categories WHERE parent_id = ?");
+                $stmt->execute([$id]);
+                if ($stmt->fetchColumn() > 0) {
+                    throw new Exception('Cannot delete category: There are subcategories linked to this category');
+                }
+                
+                // Soft delete the category
+                $stmt = $pdo->prepare("UPDATE Categories SET deleted_at = CURRENT_TIMESTAMP WHERE category_id = ?");
                 $stmt->execute([$id]);
                 
                 echo json_encode([

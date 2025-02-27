@@ -24,11 +24,16 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
             
 
             <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Manage Categories</h5>
-                    <button type="button" class="btn btn-primary" onclick="resetForm()" data-bs-toggle="modal" data-bs-target="#categoryModal">
-                        <i class="bx bx-plus me-1"></i> Add Category
-                    </button>
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="d-flex align-items-center">
+                            <h5 class="mb-0 me-3">Manage Categories</h5>
+                            <div id="bulkActions"></div>
+                        </div>
+                        <button type="button" class="btn btn-primary" onclick="resetForm()" data-bs-toggle="modal" data-bs-target="#categoryModal">
+                            <i class="bx bx-plus me-1"></i> Add Category
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body">
                     <div class="row mb-4">
@@ -57,12 +62,15 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                         <table class="table table-hover">
                             <thead>
                                 <tr>
-                                    <th>Image</th>
-                                    <th>Name</th>
-                                    <th>Parent</th>
-                                    <th>Status</th>
-                                    <th>Featured</th>
-                                    <th>Actions</th>
+                                    <th width="5%">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                                        </div>
+                                    </th>
+                                    <th width="45%">Category Details</th>
+                                    <th width="15%">Total Products</th>
+                                    <th width="20%">Total Earnings</th>
+                                    <th width="15%">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="categoriesTable"></tbody>
@@ -258,52 +266,65 @@ function loadCategories(page = 1) {
                 const tbody = document.getElementById('categoriesTable');
                 tbody.innerHTML = data.data.map(category => `
                     <tr>
-                        <td style="width: 80px">
-                            ${category.image_url ? 
-                                `<img src="${category.image_url}" class="rounded" style="width: 50px; height: 50px; object-fit: cover;">` : 
-                                `<div class="rounded bg-light text-center" style="width: 50px; height: 50px; line-height: 50px;">
-                                    <i class="bx bx-image text-secondary"></i>
-                                </div>`
-                            }
-                        </td>
                         <td>
-                            <div class="text-wrap" style="max-width: 200px;">
-                                ${category.name}
-                                <br>
-                                <small class="text-muted">${category.slug}</small>
-                            </div>
-                        </td>
-                        <td>${category.parent_name || '-'}</td>
-                        <td>
-                            <div class="form-check form-switch px-0">
-                                <button class="btn btn-sm ${category.status === 'active' ? 'btn-success' : 'btn-outline-secondary'}"
-                                        onclick="toggleStatus(${category.category_id}, '${category.status}')"
-                                        style="min-width: 90px;">
-                                   
-                                    ${category.status === 'active' ? 'Active' : 'Inactive'}
-                                </button>
+                            <div class="form-check">
+                                <input class="form-check-input category-checkbox" type="checkbox" value="${category.category_id}">
                             </div>
                         </td>
                         <td>
-                            <button class="btn btn-sm ${category.is_featured == 1 ? 'btn-warning' : 'btn-secondary'}"
-                                    onclick="toggleFeatured(${category.category_id}, ${category.is_featured})">
-                                
-                                ${category.is_featured == 1 ? 'Featured' : 'Normal'}
-                            </button>
+                            <div class="d-flex align-items-center">
+                                <div class="flex-shrink-0 me-3">
+                                    ${category.image_url ? 
+                                        `<img src="${category.image_url}" class="rounded" style="width: 50px; height: 50px; object-fit: cover;">` : 
+                                        `<div class="rounded bg-light text-center" style="width: 50px; height: 50px; line-height: 50px;">
+                                            <i class="bx bx-image text-secondary"></i>
+                                        </div>`
+                                    }
+                                </div>
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-0">${category.name}</h6>
+                                    <small class="text-muted">${category.parent_name || 'No parent'}</small>
+                                    <div class="mt-1">
+                                        <span class="badge bg-${category.status === 'active' ? 'success' : 'secondary'} me-1">
+                                            ${category.status}
+                                        </span>
+                                        ${category.is_featured == 1 ? 
+                                            '<span class="badge bg-warning">Featured</span>' : 
+                                            ''
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-column">
+                                <span class="fw-semibold">${category.product_count || 0}</span>
+                                <small class="text-muted">Products</small>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-column">
+                                <span class="fw-semibold">$${(category.total_earnings || 0).toLocaleString()}</span>
+                                <small class="text-muted">Revenue</small>
+                            </div>
                         </td>
                         <td>
                             <div class="dropdown">
-                                <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
+                                <button type="button" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
                                     <i class="bx bx-dots-vertical-rounded"></i>
                                 </button>
-                                <div class="dropdown-menu">
-                                    <a class="dropdown-item" href="javascript:void(0);" onclick='editCategory(${JSON.stringify(category)})'>
-                                        <i class="bx bx-edit-alt me-1"></i> Edit
-                                    </a>
-                                    <a class="dropdown-item text-danger" href="javascript:void(0);" onclick="deleteCategory(${category.category_id})">
-                                        <i class="bx bx-trash me-1"></i> Delete
-                                    </a>
-                                </div>
+                                <ul class="dropdown-menu">
+                                    <li>
+                                        <a class="dropdown-item d-flex align-items-center" href="javascript:void(0);" onclick='editCategory(${JSON.stringify(category)})'>
+                                            <i class="bx bx-edit-alt me-2"></i> Edit
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item d-flex align-items-center text-danger" href="javascript:void(0);" onclick="deleteCategory(${category.category_id})">
+                                            <i class="bx bx-trash me-2"></i> Delete
+                                        </a>
+                                    </li>
+                                </ul>
                             </div>
                         </td>
                     </tr>
@@ -616,4 +637,124 @@ const debouncedSearch = debounce(() => {
 
 document.getElementById('searchInput').addEventListener('input', debouncedSearch);
 document.getElementById('pageSizeSelect').addEventListener('change', () => loadCategories(1));
+
+// Add bulk delete button to the card header
+function updateBulkActions() {
+    const selectedCount = document.querySelectorAll('.category-checkbox:checked').length;
+    let bulkActionsHtml = '';
+    
+    if (selectedCount > 0) {
+        bulkActionsHtml = `
+            <button type="button" class="btn btn-danger me-2" onclick="bulkDelete()">
+                <i class="bx bx-trash me-1"></i> Delete Selected (${selectedCount})
+            </button>
+        `;
+    }
+    
+    document.getElementById('bulkActions').innerHTML = bulkActionsHtml;
+}
+
+// Add this function for bulk delete
+function bulkDelete() {
+    const selectedIds = Array.from(document.querySelectorAll('.category-checkbox:checked'))
+        .map(checkbox => checkbox.value);
+    
+    if (!selectedIds.length) return;
+    
+    Swal.fire({
+        title: 'Delete Categories',
+        text: `Are you sure you want to delete ${selectedIds.length} selected categories?`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Yes, delete them!'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            Promise.all(selectedIds.map(id => 
+                fetch('/api/categories.php?action=delete', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ category_id: id })
+                }).then(res => res.json())
+            ))
+            .then(results => {
+                const success = results.filter(r => r.status === 'success').length;
+                const failed = results.length - success;
+                
+                loadCategories(getCurrentPage());
+                document.getElementById('selectAll').checked = false;
+                updateBulkActions();
+                
+                Swal.fire({
+                    icon: success ? 'success' : 'info',
+                    title: 'Delete Complete',
+                    text: `Successfully deleted ${success} categories${failed ? `, ${failed} failed` : ''}`,
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+            })
+            .catch(error => {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: error.message
+                });
+            });
+        }
+    });
+}
+
+// Modify the toggleSelectAll function
+function toggleSelectAll() {
+    const selectAllCheckbox = document.getElementById('selectAll');
+    const categoryCheckboxes = document.querySelectorAll('.category-checkbox');
+    
+    categoryCheckboxes.forEach(checkbox => {
+        checkbox.checked = selectAllCheckbox.checked;
+    });
+    
+    updateBulkActions();
+}
+
+// Add click event listener for individual checkboxes
+document.addEventListener('change', function(e) {
+    if (e.target.classList.contains('category-checkbox')) {
+        updateBulkActions();
+    }
+});
 </script>
+
+<!-- Add this CSS to fix dropdown menu and button styles -->
+<style>
+.table-responsive {
+    overflow-x: visible !important;
+}
+.dropdown-menu {
+    z-index: 1021;
+    min-width: 8rem;
+}
+.dropdown-item {
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+}
+.dropdown-item i {
+    font-size: 1.1rem;
+}
+.dropdown-item:active,
+.dropdown-item:focus {
+    background-color: #eee;
+    color: inherit;
+}
+.dropdown-item.text-danger:hover {
+    background-color: #fee;
+}
+.btn-icon {
+    padding: 0.5rem;
+    line-height: 1;
+    border-radius: 0.375rem;
+}
+.table td {
+    vertical-align: middle;
+}
+</style>

@@ -40,12 +40,18 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
         <!-- Content -->
         <div class="container-xxl flex-grow-1 container-p-y">
             <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Manage Brands</h5>
-                    <button type="button" class="btn btn-primary" onclick="resetForm()" data-bs-toggle="modal" data-bs-target="#brandModal">
-                        <i class="bx bx-plus me-1"></i> Add Brand
-                    </button>
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="d-flex align-items-center">
+                            <h5 class="mb-0 me-3">Manage Brands</h5>
+                            <div id="bulkActions"></div>
+                        </div>
+                        <button type="button" class="btn btn-primary" onclick="resetForm()" data-bs-toggle="modal" data-bs-target="#brandModal">
+                            <i class="bx bx-plus me-1"></i> Add Brand
+                        </button>
+                    </div>
                 </div>
+
                 <div class="card-body">
                     <div class="row mb-4">
                         <div class="col-md-6">
@@ -69,11 +75,15 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                         <table class="table table-hover">
                             <thead>
                                 <tr>
-                                    <th>Logo</th>
-                                    <th>Name</th>
-                                    <th>Website</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
+                                    <th width="5%">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="selectAll">
+                                        </div>
+                                    </th>
+                                    <th width="45%">Brand Details</th>
+                                    <th width="15%">Total Products</th>
+                                    <th width="20%">Total Earnings</th>
+                                    <th width="15%">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="brandsTable"></tbody>
@@ -109,12 +119,12 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                                 <input type="text" class="form-control" id="name" required>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Website</label>
-                                <input type="url" class="form-control" id="website" placeholder="https://">
-                            </div>
-                            <div class="mb-3">
                                 <label class="form-label">Description</label>
                                 <textarea class="form-control" id="description" rows="3"></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Website</label>
+                                <input type="url" class="form-control" id="website" placeholder="https://">
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Logo</label>
@@ -175,51 +185,55 @@ function loadBrands(page = 1) {
         .then(response => response.json())
         .then(data => {
             if (data.status === 'success') {
-                // Update table body
                 const tbody = document.getElementById('brandsTable');
                 tbody.innerHTML = data.data.map(brand => `
                     <tr>
-                        <td style="width: 80px">
-                            ${brand.logo_url ? 
-                                `<img src="${brand.logo_url}" class="rounded" style="width: 50px; height: 50px; object-fit: contain;">` : 
-                                `<div class="rounded bg-light text-center" style="width: 50px; height: 50px; line-height: 50px;">
-                                    <i class="bx bx-image text-secondary"></i>
-                                </div>`
-                            }
-                        </td>
                         <td>
-                            <div class="text-wrap" style="max-width: 200px;">
-                                ${brand.name}
-                                <br>
-                                <small class="text-muted">${brand.slug}</small>
+                            <div class="form-check">
+                                <input class="form-check-input brand-checkbox" type="checkbox" value="${brand.brand_id}">
                             </div>
                         </td>
                         <td>
-                            ${brand.website ? 
-                                `<a href="${brand.website}" target="_blank">${brand.website}</a>` : 
-                                '-'
-                            }
-                        </td>
-                        <td>
-                            <button class="btn btn-sm ${brand.status === 'active' ? 'btn-success' : 'btn-outline-secondary'}"
-                                    onclick="toggleStatus(${brand.brand_id}, '${brand.status}')"
-                                    style="min-width: 90px;">
-                                ${brand.status === 'active' ? 'Active' : 'Inactive'}
-                            </button>
-                        </td>
-                        <td>
-                            <div class="dropdown">
-                                <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                                    <i class="bx bx-dots-vertical-rounded"></i>
-                                </button>
-                                <div class="dropdown-menu">
-                                    <a class="dropdown-item" href="javascript:void(0);" onclick='editBrand(${JSON.stringify(brand)})'>
-                                        <i class="bx bx-edit-alt me-1"></i> Edit
-                                    </a>
-                                    <a class="dropdown-item text-danger" href="javascript:void(0);" onclick="deleteBrand(${brand.brand_id})">
-                                        <i class="bx bx-trash me-1"></i> Delete
-                                    </a>
+                            <div class="d-flex align-items-center">
+                                <div class="flex-shrink-0 me-3">
+                                    ${brand.logo_url ? 
+                                        `<img src="${brand.logo_url}" class="rounded" style="width: 50px; height: 50px; object-fit: contain;">` : 
+                                        `<div class="rounded bg-light text-center" style="width: 50px; height: 50px; line-height: 50px;">
+                                            <i class="bx bx-buildings text-secondary"></i>
+                                        </div>`
+                                    }
                                 </div>
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-0">${brand.name}</h6>
+                                    <a href="${brand.website}" target="_blank" class="text-muted small">${brand.website || ''}</a>
+                                    <div class="mt-1">
+                                        <span class="badge bg-${brand.status === 'active' ? 'success' : 'secondary'}">
+                                            ${brand.status}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-column">
+                                <span class="fw-semibold">${brand.product_count || 0}</span>
+                                <small class="text-muted">Products</small>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-column">
+                                <span class="fw-semibold">$${(brand.total_earnings || 0).toLocaleString()}</span>
+                                <small class="text-muted">Revenue</small>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="d-flex">
+                                <button type="button" class="btn btn-icon btn-sm btn-primary me-2" onclick='editBrand(${JSON.stringify(brand)})'>
+                                    <i class="bx bx-edit"></i>
+                                </button>
+                                <button type="button" class="btn btn-icon btn-sm btn-danger" onclick="deleteBrand(${brand.brand_id})">
+                                    <i class="bx bx-trash"></i>
+                                </button>
                             </div>
                         </td>
                     </tr>
@@ -525,6 +539,96 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Initial load
     loadBrands(1);
+});
+
+// Add these functions after your existing functions
+function toggleSelectAll() {
+    const selectAllCheckbox = document.getElementById('selectAll');
+    const brandCheckboxes = document.querySelectorAll('.brand-checkbox');
+    
+    brandCheckboxes.forEach(checkbox => {
+        checkbox.checked = selectAllCheckbox.checked;
+    });
+    
+    updateBulkActions();
+}
+
+function updateBulkActions() {
+    const selectedCount = document.querySelectorAll('.brand-checkbox:checked').length;
+    const bulkActionsDiv = document.getElementById('bulkActions');
+    
+    if (selectedCount > 0) {
+        bulkActionsDiv.innerHTML = `
+            <button type="button" class="btn btn-danger" onclick="bulkDelete()">
+                <i class="bx bx-trash me-1"></i> Delete Selected (${selectedCount})
+            </button>
+        `;
+    } else {
+        bulkActionsDiv.innerHTML = '';
+    }
+}
+
+function bulkDelete() {
+    const selectedIds = Array.from(document.querySelectorAll('.brand-checkbox:checked'))
+        .map(checkbox => checkbox.value);
+    
+    if (!selectedIds.length) return;
+    
+    Swal.fire({
+        title: 'Delete Brands',
+        text: `Are you sure you want to delete ${selectedIds.length} selected brands?`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Yes, delete them!'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            const deletePromises = selectedIds.map(id =>
+                fetch('/api/brands.php?action=delete', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ brand_id: id })
+                }).then(res => res.json())
+            );
+
+            Promise.all(deletePromises)
+                .then(results => {
+                    const successCount = results.filter(r => r.status === 'success').length;
+                    const failCount = selectedIds.length - successCount;
+
+                    loadBrands(getCurrentPage());
+                    document.getElementById('selectAll').checked = false;
+                    updateBulkActions();
+
+                    Swal.fire({
+                        icon: successCount ? 'success' : 'info',
+                        title: 'Deletion Complete',
+                        text: `Successfully deleted ${successCount} brands${failCount ? `, ${failCount} failed` : ''}`,
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                })
+                .catch(error => {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Failed to delete brands'
+                    });
+                });
+        }
+    });
+}
+
+// Add these event listeners to your existing listeners
+document.getElementById('selectAll').addEventListener('change', toggleSelectAll);
+document.addEventListener('change', function(e) {
+    if (e.target.classList.contains('brand-checkbox')) {
+        const allCheckboxes = document.querySelectorAll('.brand-checkbox');
+        const checkedCheckboxes = document.querySelectorAll('.brand-checkbox:checked');
+        document.getElementById('selectAll').checked = allCheckboxes.length === checkedCheckboxes.length;
+        updateBulkActions();
+    }
 });
 </script>
 </div>
