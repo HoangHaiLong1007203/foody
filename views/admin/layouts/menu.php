@@ -66,7 +66,7 @@
 
     <!-- Brands -->
     <li class="menu-item">
-      <a href="brands/index.php" class="menu-link">
+      <a href="/views/admin/pages/brands/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-bookmark"></i>
         <div>Brands</div>
       </a>

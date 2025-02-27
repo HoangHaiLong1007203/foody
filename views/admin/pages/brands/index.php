@@ -1,0 +1,530 @@
+<?php
+session_start();
+require_once $_SERVER['DOCUMENT_ROOT'] . '/config/database.php';
+
+// Check authentication
+if (!isset($_SESSION['admin_user_id'])) {
+    header('Location: /views/admin/auth/login.php');
+    exit();
+}
+
+$pageTitle = "Brands Management";
+include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/header.php';
+include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
+?>
+
+<style>
+    #logo_preview img {
+        max-width: 100%;
+        max-height: 100px;
+        object-fit: contain;
+    }
+    
+    /* Add these new styles */
+    .swal2-container {
+        z-index: 9999 !important;
+    }
+    
+    .swal2-toast-shown .swal2-container {
+        right: 1rem;
+        top: 1rem;
+    }
+</style>
+
+<!-- Layout page -->
+<div class="layout-page">
+    <?php include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/navbar.php'; ?>
+
+    <!-- Content wrapper -->
+    <div class="content-wrapper">
+        <!-- Content -->
+        <div class="container-xxl flex-grow-1 container-p-y">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Manage Brands</h5>
+                    <button type="button" class="btn btn-primary" onclick="resetForm()" data-bs-toggle="modal" data-bs-target="#brandModal">
+                        <i class="bx bx-plus me-1"></i> Add Brand
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bx bx-search"></i></span>
+                                <input type="text" class="form-control" id="searchInput" placeholder="Search brands...">
+                                <button class="btn btn-outline-primary" type="button" onclick="loadBrands(1)">Search</button>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <select class="form-select" id="pageSizeSelect" onchange="loadBrands(1)">
+                                <option value="10">10 per page</option>
+                                <option value="25">25 per page</option>
+                                <option value="50">50 per page</option>
+                                <option value="100">100 per page</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive text-nowrap">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Logo</th>
+                                    <th>Name</th>
+                                    <th>Website</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="brandsTable"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div class="row mt-4">
+                        <div class="col-sm-12 col-md-5">
+                            <div class="dataTables_info" id="pagination-info"></div>
+                        </div>
+                        <div class="col-sm-12 col-md-7">
+                            <div class="dataTables_paginate paging_simple_numbers" id="pagination-controls">
+                                <ul class="pagination justify-content-end"></ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Brand Modal -->
+            <div class="modal fade" id="brandModal" tabindex="-1">
+                <div class="modal-dialog">
+                    <form id="brandForm" class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Brand Details</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" id="brand_id">
+                            <div class="mb-3">
+                                <label class="form-label">Brand Name</label>
+                                <input type="text" class="form-control" id="name" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Website</label>
+                                <input type="url" class="form-control" id="website" placeholder="https://">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Description</label>
+                                <textarea class="form-control" id="description" rows="3"></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Logo</label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control" id="logo_url" readonly>
+                                    <input type="file" class="d-none" id="logo_upload" accept="image/*">
+                                    <button class="btn btn-outline-primary" type="button" onclick="document.getElementById('logo_upload').click()">
+                                        <i class="bx bx-upload"></i>
+                                    </button>
+                                    <button class="btn btn-outline-secondary" type="button" onclick="previewLogo()">
+                                        <i class="bx bx-show"></i>
+                                    </button>
+                                </div>
+                                <div id="logo_preview" class="mt-2 d-none">
+                                    <img src="" class="img-thumbnail">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Status</label>
+                                <select class="form-select" id="status">
+                                    <option value="active">Active</option>
+                                    <option value="inactive">Inactive</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                            <button type="submit" class="btn btn-primary">Save Changes</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <?php include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/footer.php'; ?>
+    </div>
+</div>
+
+<script>
+// Add debounce function
+function debounce(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+        const later = () => {
+            clearTimeout(timeout);
+            func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);s
+    };
+}
+
+// Load brands function
+function loadBrands(page = 1) {
+    const search = document.getElementById('searchInput').value;
+    const limit = document.getElementById('pageSizeSelect').value;
+    
+    fetch(`/api/brands.php?action=list&page=${page}&limit=${limit}&search=${encodeURIComponent(search)}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                // Update table body
+                const tbody = document.getElementById('brandsTable');
+                tbody.innerHTML = data.data.map(brand => `
+                    <tr>
+                        <td style="width: 80px">
+                            ${brand.logo_url ? 
+                                `<img src="${brand.logo_url}" class="rounded" style="width: 50px; height: 50px; object-fit: contain;">` : 
+                                `<div class="rounded bg-light text-center" style="width: 50px; height: 50px; line-height: 50px;">
+                                    <i class="bx bx-image text-secondary"></i>
+                                </div>`
+                            }
+                        </td>
+                        <td>
+                            <div class="text-wrap" style="max-width: 200px;">
+                                ${brand.name}
+                                <br>
+                                <small class="text-muted">${brand.slug}</small>
+                            </div>
+                        </td>
+                        <td>
+                            ${brand.website ? 
+                                `<a href="${brand.website}" target="_blank">${brand.website}</a>` : 
+                                '-'
+                            }
+                        </td>
+                        <td>
+                            <button class="btn btn-sm ${brand.status === 'active' ? 'btn-success' : 'btn-outline-secondary'}"
+                                    onclick="toggleStatus(${brand.brand_id}, '${brand.status}')"
+                                    style="min-width: 90px;">
+                                ${brand.status === 'active' ? 'Active' : 'Inactive'}
+                            </button>
+                        </td>
+                        <td>
+                            <div class="dropdown">
+                                <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
+                                    <i class="bx bx-dots-vertical-rounded"></i>
+                                </button>
+                                <div class="dropdown-menu">
+                                    <a class="dropdown-item" href="javascript:void(0);" onclick='editBrand(${JSON.stringify(brand)})'>
+                                        <i class="bx bx-edit-alt me-1"></i> Edit
+                                    </a>
+                                    <a class="dropdown-item text-danger" href="javascript:void(0);" onclick="deleteBrand(${brand.brand_id})">
+                                        <i class="bx bx-trash me-1"></i> Delete
+                                    </a>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+
+                // Update pagination
+                updatePagination(data.pagination);
+            }
+        });
+}
+
+// Reset form
+function resetForm() {
+    document.getElementById('brandForm').reset();
+    document.getElementById('brand_id').value = '';
+    document.getElementById('logo_preview').classList.add('d-none');
+    document.getElementById('logo_url').value = '';
+}
+
+// Edit brand
+function editBrand(brand) {
+    document.getElementById('brand_id').value = brand.brand_id;
+    document.getElementById('name').value = brand.name;
+    document.getElementById('website').value = brand.website || '';
+    document.getElementById('description').value = brand.description || '';
+    document.getElementById('logo_url').value = brand.logo_url || '';
+    document.getElementById('status').value = brand.status;
+    
+    if (brand.logo_url) {
+        document.getElementById('logo_preview').classList.remove('d-none');
+        document.querySelector('#logo_preview img').src = brand.logo_url;
+    } else {
+        document.getElementById('logo_preview').classList.add('d-none');
+    }
+    
+    new bootstrap.Modal(document.getElementById('brandModal')).show();
+}
+
+// Toggle status
+function toggleStatus(id, currentStatus) {
+    const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
+    
+    fetch('/api/brands.php?action=update', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            brand_id: id,
+            status: newStatus
+        })
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.status === 'success') {
+            loadBrands(getCurrentPage());
+            Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 1500,
+                timerProgressBar: true,
+                didOpen: (toast) => {
+                    toast.addEventListener('mouseenter', Swal.stopTimer);
+                    toast.addEventListener('mouseleave', Swal.resumeTimer);
+                }
+            }).fire({
+                icon: 'success',
+                title: `Status changed to ${newStatus}`,
+                customClass: {
+                    container: 'position-fixed'
+                },
+                style: 'z-index: 9999'
+            });
+        }
+    })
+    .catch(error => {
+        Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: error.message
+        });
+    });
+}
+
+// Delete brand
+function deleteBrand(id) {
+    Swal.fire({
+        title: 'Delete Brand',
+        text: 'Are you sure you want to delete this brand?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Yes, delete it!'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            fetch('/api/brands.php?action=delete', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ brand_id: id })
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.status === 'success') {
+                    loadBrands(getCurrentPage());
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Deleted!',
+                        text: result.message,
+                        timer: 1500,
+                        showConfirmButton: false,
+                        customClass: {
+                            container: 'position-fixed'
+                        },
+                        style: 'z-index: 9999'
+                    });
+                }
+            })
+            .catch(error => {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: error.message
+                });
+            });
+        }
+    });
+}
+
+// Handle form submission
+document.getElementById('brandForm').onsubmit = function(e) {
+    e.preventDefault();
+    
+    const brandId = document.getElementById('brand_id').value;
+    const formData = {
+        name: document.getElementById('name').value,
+        website: document.getElementById('website').value,
+        description: document.getElementById('description').value,
+        logo_url: document.getElementById('logo_url').value,
+        status: document.getElementById('status').value
+    };
+
+    if (brandId) {
+        formData.brand_id = brandId;
+    }
+
+    fetch('/api/brands.php?action=' + (brandId ? 'update' : 'create'), {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(formData)
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.status === 'success') {
+            bootstrap.Modal.getInstance(document.getElementById('brandModal')).hide();
+            loadBrands(getCurrentPage());
+            Swal.fire({
+                icon: 'success',
+                title: 'Success',
+                text: result.message,
+                timer: 1500,
+                showConfirmButton: false,
+                customClass: {
+                    container: 'position-fixed'
+                },
+                style: 'z-index: 9999'
+            });
+        }
+    })
+    .catch(error => {
+        Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: error.message
+        });
+    });
+};
+
+// Handle logo upload
+function handleLogoUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    fetch('/api/upload.php?type=brands', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.status === 'success') {
+            document.getElementById('logo_url').value = result.url;
+            document.querySelector('#logo_preview img').src = result.url;
+            document.getElementById('logo_preview').classList.remove('d-none');
+        }
+    })
+    .catch(error => {
+        Swal.fire({
+            icon: 'error',
+            title: 'Upload Failed',
+            text: error.message
+        });
+    });
+}
+
+// Preview logo
+function previewLogo() {
+    const url = document.getElementById('logo_url').value;
+    if (url) {
+        document.querySelector('#logo_preview img').src = url;
+        document.getElementById('logo_preview').classList.remove('d-none');
+    }
+}
+
+// Helper functions
+function getCurrentPage() {
+    const activePage = document.querySelector('.pagination .active a');
+    return activePage ? parseInt(activePage.textContent) : 1;
+}
+
+function updatePagination(pagination) {
+    // Update info
+    const info = document.getElementById('pagination-info');
+    const start = ((pagination.page - 1) * pagination.limit) + 1;
+    const end = Math.min(start + pagination.limit - 1, pagination.total);
+    info.textContent = `Showing ${start} to ${end} of ${pagination.total} entries`;
+
+    // Update controls
+    const paginationEl = document.getElementById('pagination-controls').querySelector('ul');
+    let html = '';
+
+    // Previous button
+    html += `
+        <li class="page-item ${pagination.page === 1 ? 'disabled' : ''}">
+            <a class="page-link" href="javascript:void(0);" onclick="loadBrands(${pagination.page - 1})">
+                <i class="bx bx-chevrons-left"></i>
+            </a>
+        </li>
+    `;
+
+    // Page numbers
+    for (let i = 1; i <= pagination.total_pages; i++) {
+        if (
+            i === 1 || 
+            i === pagination.total_pages || 
+            (i >= pagination.page - 2 && i <= pagination.page + 2)
+        ) {
+            html += `
+                <li class="page-item ${i === pagination.page ? 'active' : ''}">
+                    <a class="page-link" href="javascript:void(0);" onclick="loadBrands(${i})">${i}</a>
+                </li>
+            `;
+        } else if (i === pagination.page - 3 || i === pagination.page + 3) {
+            html += `<li class="page-item disabled"><a class="page-link">...</a></li>`;
+        }
+    }
+
+    // Next button
+    html += `
+        <li class="page-item ${pagination.page === pagination.total_pages ? 'disabled' : ''}">
+            <a class="page-link" href="javascript:void(0);" onclick="loadBrands(${pagination.page + 1})">
+                <i class="bx bx-chevrons-right"></i>
+            </a>
+        </li>
+    `;
+
+    paginationEl.innerHTML = html;
+}
+
+// Event listeners
+document.getElementById('logo_upload').addEventListener('change', handleLogoUpload);
+document.getElementById('searchInput').addEventListener('input', debounce(() => loadBrands(1), 500));
+document.getElementById('pageSizeSelect').addEventListener('change', () => loadBrands(1));
+
+// Initial load
+loadBrands(1);
+
+// Add this at the end of your script section
+document.addEventListener('DOMContentLoaded', function() {
+    // Check if all required elements exist
+    const requiredElements = [
+        'searchInput',
+        'pageSizeSelect',
+        'brandsTable',
+        'pagination-info',
+        'pagination-controls',
+        'brandModal',
+        'brandForm',
+        'logo_upload'
+    ];
+
+    const missingElements = requiredElements.filter(id => !document.getElementById(id));
+    if (missingElements.length > 0) {
+        console.error('Missing required elements:', missingElements);
+        return;
+    }
+
+    // Initialize event listeners
+    document.getElementById('logo_upload').addEventListener('change', handleLogoUpload);
+    document.getElementById('searchInput').addEventListener('input', debounce(() => loadBrands(1), 500));
+    document.getElementById('pageSizeSelect').addEventListener('change', () => loadBrands(1));
+
+    // Initial load
+    loadBrands(1);
+});
+</script>
+</div>
