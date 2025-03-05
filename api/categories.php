@@ -27,27 +27,26 @@ try {
             // Get total records
             $stmt = $pdo->prepare("
                 SELECT COUNT(*) 
-                FROM Categories c 
+                FROM Categories c
                 $whereClause
             ");
             $stmt->execute($params);
             $total = $stmt->fetchColumn();
 
-            // Get paginated data
+            // Get paginated data with parent category and product count
             $stmt = $pdo->prepare("
-                SELECT 
-                    c.*,
-                    p.name as parent_name,
-                    (SELECT COUNT(*) FROM Products WHERE category_id = c.category_id) as product_count,
-                    COALESCE((
-                        SELECT SUM(oi.total)
-                        FROM Order_Items oi
-                        JOIN Products pr ON oi.product_id = pr.product_id
-                        WHERE pr.category_id = c.category_id
-                        AND oi.created_at >= DATE_SUB(CURRENT_DATE, INTERVAL 30 DAY)
-                    ), 0) as total_earnings
+                SELECT c.*,
+                       pc.name as parent_name,
+                       (SELECT COUNT(*) FROM Products p WHERE p.category_id = c.category_id AND p.deleted_at IS NULL) as product_count,
+                       (SELECT COALESCE(SUM(oi.price * oi.quantity), 0)
+                        FROM Order_Items oi 
+                        JOIN Products p ON oi.product_id = p.product_id
+                        JOIN Orders o ON oi.order_id = o.order_id
+                        WHERE p.category_id = c.category_id 
+                        AND o.status = 'completed'
+                        AND p.deleted_at IS NULL) as total_earnings
                 FROM Categories c
-                LEFT JOIN Categories p ON c.parent_id = p.category_id
+                LEFT JOIN Categories pc ON c.parent_id = pc.category_id
                 $whereClause
                 ORDER BY c.position, c.name
                 LIMIT ? OFFSET ?
@@ -69,22 +68,52 @@ try {
             ]);
             break;
 
+        case 'get-parents':
+            $stmt = $pdo->prepare("
+                SELECT category_id, name, level 
+                FROM Categories 
+                WHERE deleted_at IS NULL 
+                ORDER BY position, name
+            ");
+            $stmt->execute();
+            
+            echo json_encode([
+                'status' => 'success',
+                'data' => $stmt->fetchAll()
+            ]);
+            break;
+
         case 'create':
             $data = json_decode(file_get_contents('php://input'), true);
+            
+            if (empty($data['name'])) {
+                throw new Exception('Category name is required');
+            }
             
             // Generate slug
             $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $data['name'])));
             
+            // Check for duplicate name/slug
+            $stmt = $pdo->prepare("SELECT COUNT(*) FROM Categories WHERE (name = ? OR slug = ?) AND deleted_at IS NULL");
+            $stmt->execute([$data['name'], $slug]);
+            if ($stmt->fetchColumn() > 0) {
+                throw new Exception('A category with this name already exists');
+            }
+
+            // Get parent level
+            $level = 0;
+            if (!empty($data['parent_id'])) {
+                $stmt = $pdo->prepare("SELECT level FROM Categories WHERE category_id = ?");
+                $stmt->execute([$data['parent_id']]);
+                $parentLevel = $stmt->fetchColumn();
+                $level = $parentLevel + 1;
+            }
+            
             $stmt = $pdo->prepare("
                 INSERT INTO Categories (
-                    name, slug, description, image_url, parent_id,
-                    level, position, is_featured, meta_title,
-                    meta_description, status
-                ) VALUES (
-                    ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?,
-                    ?, ?
-                )
+                    name, slug, description, image_url,
+                    parent_id, level, position, status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ");
             
             $stmt->execute([
@@ -92,12 +121,9 @@ try {
                 $slug,
                 $data['description'] ?? null,
                 $data['image_url'] ?? null,
-                $data['parent_id'] ?? null,
-                $data['level'] ?? 0,
+                $data['parent_id'] ?: null,
+                $level,
                 $data['position'] ?? 0,
-                $data['is_featured'] ?? false,
-                $data['meta_title'] ?? $data['name'],
-                $data['meta_description'] ?? null,
                 $data['status'] ?? 'active'
             ]);
             
@@ -115,9 +141,21 @@ try {
                 throw new Exception('Category ID is required');
             }
             
-            // Validate status value
-            if (isset($data['status']) && !in_array($data['status'], ['active', 'inactive'])) {
-                throw new Exception('Invalid status value');
+            // Generate new slug if name is being updated
+            if (isset($data['name'])) {
+                $data['slug'] = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $data['name'])));
+            }
+            
+            // Update level if parent is changed
+            if (isset($data['parent_id'])) {
+                $level = 0;
+                if ($data['parent_id']) {
+                    $stmt = $pdo->prepare("SELECT level FROM Categories WHERE category_id = ?");
+                    $stmt->execute([$data['parent_id']]);
+                    $parentLevel = $stmt->fetchColumn();
+                    $level = $parentLevel + 1;
+                }
+                $data['level'] = $level;
             }
             
             // Build update query
@@ -126,25 +164,31 @@ try {
             
             foreach ($data as $key => $value) {
                 if ($key !== 'category_id' && in_array($key, [
-                    'name', 'slug', 'description', 'image_url', 'parent_id',
-                    'level', 'position', 'is_featured', 'meta_title',
-                    'meta_description', 'status'
+                    'name', 'slug', 'description', 'image_url',
+                    'parent_id', 'level', 'position', 'status'
                 ])) {
                     $updateFields[] = "`$key` = ?";
-                    $params[] = $value;
+                    $params[] = $value === '' ? null : $value;
                 }
+            }
+            
+            if (empty($updateFields)) {
+                throw new Exception('No fields to update');
             }
             
             $params[] = $data['category_id'];
             
             $stmt = $pdo->prepare("
                 UPDATE Categories 
-                SET " . implode(', ', $updateFields) . ",
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE category_id = ?
+                SET " . implode(', ', $updateFields) . "
+                WHERE category_id = ? AND deleted_at IS NULL
             ");
             
             $stmt->execute($params);
+            
+            if ($stmt->rowCount() === 0) {
+                throw new Exception('Category not found or no changes made');
+            }
             
             echo json_encode([
                 'status' => 'success',
@@ -154,84 +198,51 @@ try {
 
         case 'delete':
             $data = json_decode(file_get_contents('php://input'), true);
-            $id = $data['category_id'] ?? null;
             
-            if (!$id) {
+            if (!isset($data['category_id'])) {
                 throw new Exception('Category ID is required');
             }
             
-            try {
-                // Check if category exists
-                $stmt = $pdo->prepare("SELECT COUNT(*) FROM Categories WHERE category_id = ?");
-                $stmt->execute([$id]);
-                if ($stmt->fetchColumn() == 0) {
-                    throw new Exception('Category not found');
-                }
-                
-                // Check if category has products
-                $stmt = $pdo->prepare("SELECT COUNT(*) FROM Products WHERE category_id = ?");
-                $stmt->execute([$id]);
-                if ($stmt->fetchColumn() > 0) {
-                    throw new Exception('Cannot delete category: There are products using this category');
-                }
-                
-                // Check if category has child categories
-                $stmt = $pdo->prepare("SELECT COUNT(*) FROM Categories WHERE parent_id = ?");
-                $stmt->execute([$id]);
-                if ($stmt->fetchColumn() > 0) {
-                    throw new Exception('Cannot delete category: There are subcategories linked to this category');
-                }
-                
-                // Soft delete the category
-                $stmt = $pdo->prepare("UPDATE Categories SET deleted_at = CURRENT_TIMESTAMP WHERE category_id = ?");
-                $stmt->execute([$id]);
-                
-                echo json_encode([
-                    'status' => 'success',
-                    'message' => 'Category deleted successfully'
-                ]);
-            } catch (PDOException $e) {
-                throw new Exception('Database error: ' . $e->getMessage());
-            }
-            break;
-
-        case 'get-tree':
-            // Get category tree for dropdowns
-            function buildTree($categories, $parentId = null) {
-                $branch = [];
-                foreach ($categories as $category) {
-                    if ($category['parent_id'] === $parentId) {
-                        $children = buildTree($categories, $category['category_id']);
-                        if ($children) {
-                            $category['children'] = $children;
-                        }
-                        $branch[] = $category;
-                    }
-                }
-                return $branch;
+            // Check if category has child categories
+            $stmt = $pdo->prepare("
+                SELECT COUNT(*) FROM Categories 
+                WHERE parent_id = ? AND deleted_at IS NULL
+            ");
+            $stmt->execute([$data['category_id']]);
+            if ($stmt->fetchColumn() > 0) {
+                throw new Exception('Cannot delete category with child categories');
             }
             
-            $stmt = $pdo->query("
-                SELECT category_id, name, parent_id, level 
-                FROM Categories 
-                WHERE deleted_at IS NULL AND status = 'active'
-                ORDER BY position, name
+            // Check if category has associated products
+            $stmt = $pdo->prepare("
+                SELECT COUNT(*) FROM Products 
+                WHERE category_id = ? AND deleted_at IS NULL
             ");
-            $categories = $stmt->fetchAll();
-            $tree = buildTree($categories);
+            $stmt->execute([$data['category_id']]);
+            if ($stmt->fetchColumn() > 0) {
+                throw new Exception('Cannot delete category with associated products');
+            }
+            
+            // Soft delete
+            $stmt = $pdo->prepare("
+                UPDATE Categories 
+                SET deleted_at = CURRENT_TIMESTAMP 
+                WHERE category_id = ? AND deleted_at IS NULL
+            ");
+            $stmt->execute([$data['category_id']]);
+            
+            if ($stmt->rowCount() === 0) {
+                throw new Exception('Category not found');
+            }
             
             echo json_encode([
                 'status' => 'success',
-                'data' => $tree
+                'message' => 'Category deleted successfully'
             ]);
             break;
 
         default:
-            http_response_code(400);
-            echo json_encode([
-                'status' => 'error',
-                'message' => 'Invalid action'
-            ]);
+            throw new Exception('Invalid action');
     }
 } catch(Exception $e) {
     http_response_code(500);

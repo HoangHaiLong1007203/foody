@@ -13,6 +13,23 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/header.php';
 include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
 ?>
 
+<style>
+    #image_preview img {
+        max-width: 100%;
+        max-height: 100px;
+        object-fit: contain;
+    }
+    
+    .swal2-container {
+        z-index: 9999 !important;
+    }
+    
+    .swal2-toast-shown .swal2-container {
+        right: 1rem;
+        top: 1rem;
+    }
+</style>
+
 <!-- Layout page -->
 <div class="layout-page">
     <?php include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/navbar.php'; ?>
@@ -21,8 +38,6 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
     <div class="content-wrapper">
         <!-- Content -->
         <div class="container-xxl flex-grow-1 container-p-y">
-            
-
             <div class="card">
                 <div class="card-header">
                     <div class="d-flex justify-content-between align-items-center">
@@ -35,16 +50,13 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                         </button>
                     </div>
                 </div>
+
                 <div class="card-body">
                     <div class="row mb-4">
                         <div class="col-md-6">
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bx bx-search"></i></span>
-                                <input type="text" 
-                                       class="form-control" 
-                                       id="searchInput" 
-                                       placeholder="Search categories..."
-                                       value="">
+                                <input type="text" class="form-control" id="searchInput" placeholder="Search categories...">
                                 <button class="btn btn-outline-primary" type="button" onclick="loadCategories(1)">Search</button>
                             </div>
                         </div>
@@ -64,12 +76,13 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                                 <tr>
                                     <th width="5%">
                                         <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                                            <input class="form-check-input" type="checkbox" id="selectAll">
                                         </div>
                                     </th>
-                                    <th width="45%">Category Details</th>
+                                    <th width="35%">Category Details</th>
+                                    <th width="15%">Parent Category</th>
                                     <th width="15%">Total Products</th>
-                                    <th width="20%">Total Earnings</th>
+                                    <th width="15%">Total Earnings</th>
                                     <th width="15%">Actions</th>
                                 </tr>
                             </thead>
@@ -93,75 +106,54 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
 
             <!-- Category Modal -->
             <div class="modal fade" id="categoryModal" tabindex="-1">
-                <div class="modal-dialog modal-lg">
+                <div class="modal-dialog">
                     <form id="categoryForm" class="modal-content">
                         <div class="modal-header">
                             <h5 class="modal-title">Category Details</h5>
-                            <button type="button" class="btn btn-close" data-bs-dismiss="modal"></button>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
                         <div class="modal-body">
                             <input type="hidden" id="category_id">
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label">Category Name</label>
-                                    <input type="text" class="form-control" id="name" required>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label">Parent Category</label>
-                                    <select class="form-select" id="parent_id">
-                                        <option value="">None</option>
-                                    </select>
-                                </div>
+                            <div class="mb-3">
+                                <label class="form-label">Category Name</label>
+                                <input type="text" class="form-control" id="name" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Parent Category</label>
+                                <select class="form-select" id="parent_id">
+                                    <option value="">None</option>
+                                </select>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Description</label>
                                 <textarea class="form-control" id="description" rows="3"></textarea>
                             </div>
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label">Image</label>
-                                    <div class="input-group">
-                                        <input type="text" class="form-control" id="image_url" readonly>
-                                        <input type="file" class="d-none" id="image_upload" accept="image/*">
-                                        <button class="btn btn-outline-primary" type="button" onclick="document.getElementById('image_upload').click()">
-                                            <i class="bx bx-upload"></i>
-                                        </button>
-                                        <button class="btn btn-outline-secondary" type="button" onclick="previewImage()">
-                                            <i class="bx bx-show"></i>
-                                        </button>
-                                    </div>
-                                    <div id="image_preview" class="mt-2 d-none">
-                                        <img src="" class="img-thumbnail" style="max-height: 100px">
-                                    </div>
+                            <div class="mb-3">
+                                <label class="form-label">Image</label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control" id="image_url" readonly>
+                                    <input type="file" class="d-none" id="image_upload" accept="image/*">
+                                    <button class="btn btn-outline-primary" type="button" onclick="document.getElementById('image_upload').click()">
+                                        <i class="bx bx-upload"></i>
+                                    </button>
+                                    <button class="btn btn-outline-secondary" type="button" onclick="previewImage()">
+                                        <i class="bx bx-show"></i>
+                                    </button>
                                 </div>
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label">Position</label>
-                                    <input type="number" class="form-control" id="position" value="0">
-                                </div>
-                            </div>
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label">Status</label>
-                                    <select class="form-select" id="status">
-                                        <option value="active">Active</option>
-                                        <option value="inactive">Inactive</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label">Featured Category</label>
-                                    <select class="form-select" id="is_featured">
-                                        <option value="0">Not Featured</option>
-                                        <option value="1">Featured</option>
-                                    </select>
+                                <div id="image_preview" class="mt-2 d-none">
+                                    <img src="" class="img-thumbnail">
                                 </div>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Meta Title</label>
-                                <input type="text" class="form-control" id="meta_title">
+                                <label class="form-label">Position</label>
+                                <input type="number" class="form-control" id="position" min="0" value="0">
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Meta Description</label>
-                                <textarea class="form-control" id="meta_description" rows="2"></textarea>
+                                <label class="form-label">Status</label>
+                                <select class="form-select" id="status">
+                                    <option value="active">Active</option>
+                                    <option value="inactive">Inactive</option>
+                                </select>
                             </div>
                         </div>
                         <div class="modal-footer">
@@ -172,75 +164,12 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                 </div>
             </div>
         </div>
-
         <?php include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/footer.php'; ?>
     </div>
 </div>
 
 <script>
-// Add these functions before loadCategories()
-function toggleStatus(id, currentStatus) {
-    const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
-    
-    fetch('/api/categories.php?action=update', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-            category_id: id,
-            status: newStatus
-        })
-    })
-    .then(response => response.json())
-    .then(result => {
-        if (result.status === 'success') {
-            loadCategories(getCurrentPage());
-            
-            // Show toast notification
-            Swal.mixin({
-                toast: true,
-                position: 'top-end',
-                showConfirmButton: false,
-                timer: 1500,
-                timerProgressBar: true
-            }).fire({
-                icon: 'success',
-                title: `Status changed to ${newStatus}`
-            });
-        }
-    })
-    .catch(error => {
-        Swal.fire({
-            icon: 'error',
-            title: 'Error',
-            text: error.message
-        });
-    });
-}
-
-// Add helper function to get current page
-function getCurrentPage() {
-    const activePage = document.querySelector('.pagination .active a');
-    return activePage ? parseInt(activePage.textContent) : 1;
-}
-
-function toggleFeatured(id, currentValue) {
-    fetch('/api/categories.php?action=update', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-            category_id: id,
-            is_featured: currentValue ? 0 : 1
-        })
-    })
-    .then(response => response.json())
-    .then(result => {
-        if (result.status === 'success') {
-            loadCategories();
-        }
-    });
-}
-
-// Add debounce function for search
+// Add debounce function
 function debounce(func, wait) {
     let timeout;
     return function executedFunction(...args) {
@@ -253,7 +182,7 @@ function debounce(func, wait) {
     };
 }
 
-// Update loadCategories function
+// Load categories function
 function loadCategories(page = 1) {
     const search = document.getElementById('searchInput').value;
     const limit = document.getElementById('pageSizeSelect').value;
@@ -262,7 +191,6 @@ function loadCategories(page = 1) {
         .then(response => response.json())
         .then(data => {
             if (data.status === 'success') {
-                // Update table body
                 const tbody = document.getElementById('categoriesTable');
                 tbody.innerHTML = data.data.map(category => `
                     <tr>
@@ -275,26 +203,25 @@ function loadCategories(page = 1) {
                             <div class="d-flex align-items-center">
                                 <div class="flex-shrink-0 me-3">
                                     ${category.image_url ? 
-                                        `<img src="${category.image_url}" class="rounded" style="width: 50px; height: 50px; object-fit: cover;">` : 
+                                        `<img src="${category.image_url}" class="rounded" style="width: 50px; height: 50px; object-fit: contain;">` : 
                                         `<div class="rounded bg-light text-center" style="width: 50px; height: 50px; line-height: 50px;">
-                                            <i class="bx bx-image text-secondary"></i>
+                                            <i class="bx bx-category text-secondary"></i>
                                         </div>`
                                     }
                                 </div>
                                 <div class="flex-grow-1">
                                     <h6 class="mb-0">${category.name}</h6>
-                                    <small class="text-muted">${category.parent_name || 'No parent'}</small>
+                                    <small class="text-muted">${category.description || ''}</small>
                                     <div class="mt-1">
-                                        <span class="badge bg-${category.status === 'active' ? 'success' : 'secondary'} me-1">
+                                        <span class="badge bg-${category.status === 'active' ? 'success' : 'secondary'}">
                                             ${category.status}
                                         </span>
-                                        ${category.is_featured == 1 ? 
-                                            '<span class="badge bg-warning">Featured</span>' : 
-                                            ''
-                                        }
                                     </div>
                                 </div>
                             </div>
+                        </td>
+                        <td>
+                            ${category.parent_name || '<span class="text-muted">None</span>'}
                         </td>
                         <td>
                             <div class="d-flex flex-column">
@@ -304,110 +231,65 @@ function loadCategories(page = 1) {
                         </td>
                         <td>
                             <div class="d-flex flex-column">
-                                <span class="fw-semibold">$${(category.total_earnings || 0).toLocaleString()}</span>
+                                <span class="fw-semibold">$${(parseFloat(category.total_earnings) || 0).toLocaleString()}</span>
                                 <small class="text-muted">Revenue</small>
                             </div>
                         </td>
                         <td>
-                            <div class="dropdown">
-                                <button type="button" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                                    <i class="bx bx-dots-vertical-rounded"></i>
+                            <div class="d-flex">
+                                <button type="button" class="btn btn-icon btn-sm btn-primary me-2" onclick='editCategory(${JSON.stringify(category)})'>
+                                    <i class="bx bx-edit"></i>
                                 </button>
-                                <ul class="dropdown-menu">
-                                    <li>
-                                        <a class="dropdown-item d-flex align-items-center" href="javascript:void(0);" onclick='editCategory(${JSON.stringify(category)})'>
-                                            <i class="bx bx-edit-alt me-2"></i> Edit
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <a class="dropdown-item d-flex align-items-center text-danger" href="javascript:void(0);" onclick="deleteCategory(${category.category_id})">
-                                            <i class="bx bx-trash me-2"></i> Delete
-                                        </a>
-                                    </li>
-                                </ul>
+                                <button type="button" class="btn btn-icon btn-sm btn-danger" onclick="deleteCategory(${category.category_id})">
+                                    <i class="bx bx-trash"></i>
+                                </button>
                             </div>
                         </td>
                     </tr>
                 `).join('');
 
-                // Update pagination info
-                const info = document.getElementById('pagination-info');
-                const start = ((data.pagination.page - 1) * data.pagination.limit) + 1;
-                const end = Math.min(start + data.pagination.limit - 1, data.pagination.total);
-                info.textContent = `Showing ${start} to ${end} of ${data.pagination.total} entries`;
-
-                // Update pagination controls
-                const pagination = document.getElementById('pagination-controls').querySelector('ul');
-                let paginationHtml = '';
-
-                // Previous button
-                paginationHtml += `
-                    <li class="page-item ${data.pagination.page === 1 ? 'disabled' : ''}">
-                        <a class="page-link" href="javascript:void(0);" onclick="loadCategories(${data.pagination.page - 1})">
-                            <i class="bx bx-chevrons-left"></i>
-                        </a>
-                    </li>
-                `;
-
-                // Page numbers
-                for (let i = 1; i <= data.pagination.total_pages; i++) {
-                    if (
-                        i === 1 || 
-                        i === data.pagination.total_pages || 
-                        (i >= data.pagination.page - 2 && i <= data.pagination.page + 2)
-                    ) {
-                        paginationHtml += `
-                            <li class="page-item ${i === data.pagination.page ? 'active' : ''}">
-                                <a class="page-link" href="javascript:void(0);" onclick="loadCategories(${i})">${i}</a>
-                            </li>
-                        `;
-                    } else if (
-                        i === data.pagination.page - 3 || 
-                        i === data.pagination.page + 3
-                    ) {
-                        paginationHtml += `<li class="page-item disabled"><a class="page-link">...</a></li>`;
-                    }
-                }
-
-                // Next button
-                paginationHtml += `
-                    <li class="page-item ${data.pagination.page === data.pagination.total_pages ? 'disabled' : ''}">
-                        <a class="page-link" href="javascript:void(0);" onclick="loadCategories(${data.pagination.page + 1})">
-                            <i class="bx bx-chevrons-right"></i>
-                        </a>
-                    </li>
-                `;
-
-                pagination.innerHTML = paginationHtml;
-
-                // Update parent category dropdown
-                updateParentDropdown(data.data);
+                // Update pagination
+                updatePagination(data.pagination);
             }
         });
 }
 
-// Add search input event listener with debounce
-document.getElementById('searchInput').addEventListener('input', debounce(() => {
-    loadCategories(1);
-}, 500));
+// Load parent categories for select
+function loadParentCategories(selectedId = null) {
+    fetch('/api/categories.php?action=get-parents')
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                const select = document.getElementById('parent_id');
+                select.innerHTML = '<option value="">None</option>' + 
+                    data.data.map(category => 
+                        `<option value="${category.category_id}" ${selectedId == category.category_id ? 'selected' : ''}>
+                            ${'- '.repeat(category.level)}${category.name}
+                        </option>`
+                    ).join('');
+            }
+        });
+}
 
+// Reset form
 function resetForm() {
     document.getElementById('categoryForm').reset();
     document.getElementById('category_id').value = '';
     document.getElementById('image_preview').classList.add('d-none');
+    document.getElementById('image_url').value = '';
+    loadParentCategories();
 }
 
+// Edit category
 function editCategory(category) {
     document.getElementById('category_id').value = category.category_id;
     document.getElementById('name').value = category.name;
     document.getElementById('description').value = category.description || '';
     document.getElementById('image_url').value = category.image_url || '';
-    document.getElementById('parent_id').value = category.parent_id || '';
     document.getElementById('position').value = category.position || 0;
-    document.getElementById('is_featured').value = category.is_featured ? 1 : 0;
     document.getElementById('status').value = category.status;
-    document.getElementById('meta_title').value = category.meta_title || '';
-    document.getElementById('meta_description').value = category.meta_description || '';
+    
+    loadParentCategories(category.parent_id);
     
     if (category.image_url) {
         document.getElementById('image_preview').classList.remove('d-none');
@@ -419,40 +301,86 @@ function editCategory(category) {
     new bootstrap.Modal(document.getElementById('categoryModal')).show();
 }
 
-// In the categoryForm onsubmit handler
+// Delete category
+function deleteCategory(id) {
+    Swal.fire({
+        title: 'Delete Category',
+        text: 'Are you sure you want to delete this category?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Yes, delete it!'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            fetch('/api/categories.php?action=delete', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ category_id: id })
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.status === 'success') {
+                    loadCategories(getCurrentPage());
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Deleted!',
+                        text: result.message,
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+                } else {
+                    throw new Error(result.message);
+                }
+            })
+            .catch(error => {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: error.message
+                });
+            });
+        }
+    });
+}
+
+// Handle form submission
 document.getElementById('categoryForm').onsubmit = function(e) {
     e.preventDefault();
     
-    const data = {
+    const categoryId = document.getElementById('category_id').value;
+    const formData = {
         name: document.getElementById('name').value,
+        parent_id: document.getElementById('parent_id').value,
         description: document.getElementById('description').value,
         image_url: document.getElementById('image_url').value,
-        parent_id: document.getElementById('parent_id').value || null,
         position: document.getElementById('position').value,
-        is_featured: document.getElementById('is_featured').value,
-        status: document.getElementById('status').value,
-        meta_title: document.getElementById('meta_title').value,
-        meta_description: document.getElementById('meta_description').value
+        status: document.getElementById('status').value
     };
 
-    const id = document.getElementById('category_id').value;
-    if (id) data.category_id = id;
+    if (categoryId) {
+        formData.category_id = categoryId;
+    }
 
-    fetch(`/api/categories.php?action=${id ? 'update' : 'create'}`, {
+    fetch('/api/categories.php?action=' + (categoryId ? 'update' : 'create'), {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(data)
+        body: JSON.stringify(formData)
     })
     .then(response => response.json())
     .then(result => {
         if (result.status === 'success') {
             bootstrap.Modal.getInstance(document.getElementById('categoryModal')).hide();
-            loadCategories();
+            loadCategories(getCurrentPage());
             Swal.fire({
                 icon: 'success',
                 title: 'Success',
-                text: result.message
+                text: result.message,
+                timer: 1500,
+                showConfirmButton: false
             });
+        } else {
+            throw new Error(result.message);
         }
     })
     .catch(error => {
@@ -464,16 +392,15 @@ document.getElementById('categoryForm').onsubmit = function(e) {
     });
 };
 
-// Add to your existing script section
-// Image upload handling
+// Handle image upload
 function handleImageUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
 
     const formData = new FormData();
-    formData.append('image', file);
+    formData.append('file', file);
 
-    fetch('/api/upload.php', {
+    fetch('/api/upload.php?type=categories', {
         method: 'POST',
         body: formData
     })
@@ -483,6 +410,8 @@ function handleImageUpload(event) {
             document.getElementById('image_url').value = result.url;
             document.querySelector('#image_preview img').src = result.url;
             document.getElementById('image_preview').classList.remove('d-none');
+        } else {
+            throw new Error(result.message);
         }
     })
     .catch(error => {
@@ -497,164 +426,133 @@ function handleImageUpload(event) {
 // Preview image
 function previewImage() {
     const url = document.getElementById('image_url').value;
-    const preview = document.getElementById('image_preview');
-    const img = preview.querySelector('img');
-    
     if (url) {
-        img.src = url;
-        preview.classList.remove('d-none');
-    } else {
-        preview.classList.add('d-none');
+        document.querySelector('#image_preview img').src = url;
+        document.getElementById('image_preview').classList.remove('d-none');
     }
 }
 
-// Quick status toggle
-function toggleStatus(id, isActive) {
-    fetch('/api/categories.php?action=update', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-            category_id: id,
-            status: isActive ? 'active' : 'inactive'
-        })
-    })
-    .then(response => response.json())
-    .then(result => {
-        if (result.status === 'success') {
-            loadCategories(getCurrentPage());
-            Swal.fire({
-                icon: 'success',
-                title: 'Status Updated',
-                text: result.message,
-                timer: 1000,
-                showConfirmButton: false
-            });
-        }
-    })
-    .catch(error => {
-        Swal.fire({
-            icon: 'error',
-            title: 'Error',
-            text: error.message
-        });
-    });
+// Helper functions
+function getCurrentPage() {
+    const activePage = document.querySelector('.pagination .active a');
+    return activePage ? parseInt(activePage.textContent) : 1;
 }
 
-// Replace the deleteCategory function
-function deleteCategory(id) {
-    if (typeof Swal === 'undefined') {
-        if (confirm('Are you sure you want to delete this category?')) {
-            performDelete(id);
+function updatePagination(pagination) {
+    // Update info
+    const info = document.getElementById('pagination-info');
+    const start = ((pagination.page - 1) * pagination.limit) + 1;
+    const end = Math.min(start + pagination.limit - 1, pagination.total);
+    info.textContent = `Showing ${start} to ${end} of ${pagination.total} entries`;
+
+    // Update controls
+    const paginationEl = document.getElementById('pagination-controls').querySelector('ul');
+    let html = '';
+
+    // Previous button
+    html += `
+        <li class="page-item ${pagination.page === 1 ? 'disabled' : ''}">
+            <a class="page-link" href="javascript:void(0);" onclick="loadCategories(${pagination.page - 1})">
+                <i class="bx bx-chevrons-left"></i>
+            </a>
+        </li>
+    `;
+
+    // Page numbers
+    for (let i = 1; i <= pagination.total_pages; i++) {
+        if (
+            i === 1 || 
+            i === pagination.total_pages || 
+            (i >= pagination.page - 2 && i <= pagination.page + 2)
+        ) {
+            html += `
+                <li class="page-item ${i === pagination.page ? 'active' : ''}">
+                    <a class="page-link" href="javascript:void(0);" onclick="loadCategories(${i})">${i}</a>
+                </li>
+            `;
+        } else if (i === pagination.page - 3 || i === pagination.page + 3) {
+            html += `<li class="page-item disabled"><a class="page-link">...</a></li>`;
         }
+    }
+
+    // Next button
+    html += `
+        <li class="page-item ${pagination.page === pagination.total_pages ? 'disabled' : ''}">
+            <a class="page-link" href="javascript:void(0);" onclick="loadCategories(${pagination.page + 1})">
+                <i class="bx bx-chevrons-right"></i>
+            </a>
+        </li>
+    `;
+
+    paginationEl.innerHTML = html;
+}
+
+// Event listeners
+document.addEventListener('DOMContentLoaded', function() {
+    // Check if all required elements exist
+    const requiredElements = [
+        'searchInput',
+        'pageSizeSelect',
+        'categoriesTable',
+        'pagination-info',
+        'pagination-controls',
+        'categoryModal',
+        'categoryForm',
+        'image_upload'
+    ];
+
+    const missingElements = requiredElements.filter(id => !document.getElementById(id));
+    if (missingElements.length > 0) {
+        console.error('Missing required elements:', missingElements);
         return;
     }
-    
-    Swal.fire({
-        title: 'Delete Category',
-        text: 'Are you sure you want to delete this category?',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#d33',
-        cancelButtonColor: '#3085d6',
-        confirmButtonText: 'Yes, delete it!'
-    }).then((result) => {
-        if (result.isConfirmed) {
-            performDelete(id);
+
+    // Initialize event listeners
+    document.getElementById('image_upload').addEventListener('change', handleImageUpload);
+    document.getElementById('searchInput').addEventListener('input', debounce(() => loadCategories(1), 500));
+    document.getElementById('pageSizeSelect').addEventListener('change', () => loadCategories(1));
+    document.getElementById('selectAll').addEventListener('change', toggleSelectAll);
+    document.addEventListener('change', function(e) {
+        if (e.target.classList.contains('category-checkbox')) {
+            const allCheckboxes = document.querySelectorAll('.category-checkbox');
+            const checkedCheckboxes = document.querySelectorAll('.category-checkbox:checked');
+            document.getElementById('selectAll').checked = allCheckboxes.length === checkedCheckboxes.length;
+            updateBulkActions();
         }
     });
-}
 
-function performDelete(id) {
-    fetch('/api/categories.php?action=delete', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            category_id: id
-        })
-    })
-    .then(response => response.json())
-    .then(result => {
-        if (result.status === 'success') {
-            loadCategories(getCurrentPage());
-            
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Deleted!',
-                    text: result.message,
-                    timer: 1500,
-                    showConfirmButton: false
-                });
-            } else {
-                alert('Category deleted successfully');
-            }
-        } else {
-            throw new Error(result.message);
-        }
-    })
-    .catch(error => {
-        if (typeof Swal !== 'undefined') {
-            Swal.fire({
-                icon: 'error',
-                title: 'Error',
-                text: error.message
-            });
-        } else {
-            alert('Error: ' + error.message);
-        }
-    });
-}
-
-// Add event listener for image upload
-document.getElementById('image_upload').addEventListener('change', handleImageUpload);
-
-// Initial load
-loadCategories(1);
-
-function updateParentDropdown(categories) {
-    const parentSelect = document.getElementById('parent_id');
-    const currentId = document.getElementById('category_id').value;
-    
-    // Clear current options
-    parentSelect.innerHTML = '<option value="">None</option>';
-    
-    // Add categories except the current one and its children
-    categories.forEach(category => {
-        if (category.category_id != currentId) {
-            parentSelect.innerHTML += `
-                <option value="${category.category_id}">${category.name}</option>
-            `;
-        }
-    });
-}
-
-// Add this after your existing event listeners
-const debouncedSearch = debounce(() => {
+    // Initial loads
     loadCategories(1);
-}, 500);
+    loadParentCategories();
+});
 
-document.getElementById('searchInput').addEventListener('input', debouncedSearch);
-document.getElementById('pageSizeSelect').addEventListener('change', () => loadCategories(1));
+// Bulk actions
+function toggleSelectAll() {
+    const selectAllCheckbox = document.getElementById('selectAll');
+    const categoryCheckboxes = document.querySelectorAll('.category-checkbox');
+    
+    categoryCheckboxes.forEach(checkbox => {
+        checkbox.checked = selectAllCheckbox.checked;
+    });
+    
+    updateBulkActions();
+}
 
-// Add bulk delete button to the card header
 function updateBulkActions() {
     const selectedCount = document.querySelectorAll('.category-checkbox:checked').length;
-    let bulkActionsHtml = '';
+    const bulkActionsDiv = document.getElementById('bulkActions');
     
     if (selectedCount > 0) {
-        bulkActionsHtml = `
-            <button type="button" class="btn btn-danger me-2" onclick="bulkDelete()">
+        bulkActionsDiv.innerHTML = `
+            <button type="button" class="btn btn-danger" onclick="bulkDelete()">
                 <i class="bx bx-trash me-1"></i> Delete Selected (${selectedCount})
             </button>
         `;
+    } else {
+        bulkActionsDiv.innerHTML = '';
     }
-    
-    document.getElementById('bulkActions').innerHTML = bulkActionsHtml;
 }
 
-// Add this function for bulk delete
 function bulkDelete() {
     const selectedIds = Array.from(document.querySelectorAll('.category-checkbox:checked'))
         .map(checkbox => checkbox.value);
@@ -671,90 +569,39 @@ function bulkDelete() {
         confirmButtonText: 'Yes, delete them!'
     }).then((result) => {
         if (result.isConfirmed) {
-            Promise.all(selectedIds.map(id => 
+            const deletePromises = selectedIds.map(id =>
                 fetch('/api/categories.php?action=delete', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({ category_id: id })
                 }).then(res => res.json())
-            ))
-            .then(results => {
-                const success = results.filter(r => r.status === 'success').length;
-                const failed = results.length - success;
-                
-                loadCategories(getCurrentPage());
-                document.getElementById('selectAll').checked = false;
-                updateBulkActions();
-                
-                Swal.fire({
-                    icon: success ? 'success' : 'info',
-                    title: 'Delete Complete',
-                    text: `Successfully deleted ${success} categories${failed ? `, ${failed} failed` : ''}`,
-                    timer: 2000,
-                    showConfirmButton: false
+            );
+
+            Promise.all(deletePromises)
+                .then(results => {
+                    const successCount = results.filter(r => r.status === 'success').length;
+                    const failCount = selectedIds.length - successCount;
+
+                    loadCategories(getCurrentPage());
+                    document.getElementById('selectAll').checked = false;
+                    updateBulkActions();
+
+                    Swal.fire({
+                        icon: successCount ? 'success' : 'info',
+                        title: 'Deletion Complete',
+                        text: `Successfully deleted ${successCount} categories${failCount ? `, ${failCount} failed` : ''}`,
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                })
+                .catch(error => {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Failed to delete categories'
+                    });
                 });
-            })
-            .catch(error => {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Error',
-                    text: error.message
-                });
-            });
         }
     });
 }
-
-// Modify the toggleSelectAll function
-function toggleSelectAll() {
-    const selectAllCheckbox = document.getElementById('selectAll');
-    const categoryCheckboxes = document.querySelectorAll('.category-checkbox');
-    
-    categoryCheckboxes.forEach(checkbox => {
-        checkbox.checked = selectAllCheckbox.checked;
-    });
-    
-    updateBulkActions();
-}
-
-// Add click event listener for individual checkboxes
-document.addEventListener('change', function(e) {
-    if (e.target.classList.contains('category-checkbox')) {
-        updateBulkActions();
-    }
-});
-</script>
-
-<!-- Add this CSS to fix dropdown menu and button styles -->
-<style>
-.table-responsive {
-    overflow-x: visible !important;
-}
-.dropdown-menu {
-    z-index: 1021;
-    min-width: 8rem;
-}
-.dropdown-item {
-    padding: 0.5rem 1rem;
-    cursor: pointer;
-}
-.dropdown-item i {
-    font-size: 1.1rem;
-}
-.dropdown-item:active,
-.dropdown-item:focus {
-    background-color: #eee;
-    color: inherit;
-}
-.dropdown-item.text-danger:hover {
-    background-color: #fee;
-}
-.btn-icon {
-    padding: 0.5rem;
-    line-height: 1;
-    border-radius: 0.375rem;
-}
-.table td {
-    vertical-align: middle;
-}
-</style>
+</script> 
