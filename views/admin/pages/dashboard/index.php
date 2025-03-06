@@ -22,23 +22,30 @@ if ($_SESSION['admin_role'] !== 'admin' && $_SESSION['admin_role'] !== 'staff') 
     exit();
 }
 
-// Verify session token
+// Kiểm tra người dùng còn hoạt động và hợp lệ
 $stmt = $pdo->prepare("
-    SELECT * FROM Sessions 
+    SELECT * FROM Users 
     WHERE user_id = ? 
-    AND token = ? 
-    AND (last_activity > DATE_SUB(NOW(), INTERVAL 2 HOUR))
+    AND status = 'active' 
+    AND deleted_at IS NULL 
+    AND remember_token = ?
+    AND (role = 'admin' OR role = 'staff')
 ");
-$stmt->execute([$_SESSION['admin_user_id'], $_SESSION['admin_session_token']]);
+
+$stmt->execute([
+    $_SESSION['admin_user_id'], 
+    $_SESSION['admin_remember_token'] ?? ''
+]);
+
 if (!$stmt->fetch()) {
     session_destroy();
     header('Location: /views/admin/pages/auth/login.php?error=session_expired');
     exit();
 }
 
-// Update last activity
-$stmt = $pdo->prepare("UPDATE Sessions SET last_activity = NOW() WHERE token = ?");
-$stmt->execute([$_SESSION['admin_session_token']]);
+// Cập nhật last_login
+$stmt = $pdo->prepare("UPDATE Users SET last_login = CURRENT_TIMESTAMP WHERE user_id = ?");
+$stmt->execute([$_SESSION['admin_user_id']]);
 
 $pageTitle = "Dashboard";
 include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/header.php';

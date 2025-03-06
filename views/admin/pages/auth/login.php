@@ -33,8 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($attempts > 5) {
                 $error = 'Too many failed attempts. Please try again later.';
             } else {
-                // Verify credentials
-                $stmt = $pdo->prepare("SELECT * FROM Users WHERE username = ? AND status = 'active' AND (role = 'admin' OR role = 'staff')");
+                // Verify credentials with updated SQL query
+                $stmt = $pdo->prepare("SELECT * FROM Users WHERE username = ? AND status = 'active' AND (role = 'admin' OR role = 'staff') AND deleted_at IS NULL");
                 $stmt->execute([$username]);
                 $user = $stmt->fetch();
 
@@ -44,17 +44,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['admin_username'] = $user['username'];
                     $_SESSION['admin_role'] = $user['role'];
 
-                    // Create session token
-                    $token = bin2hex(random_bytes(32));
-                    $stmt = $pdo->prepare("INSERT INTO Sessions (user_id, token, ip_address, user_agent) VALUES (?, ?, ?, ?)");
-                    $stmt->execute([
-                        $user['user_id'],
-                        $token,
-                        $_SERVER['REMOTE_ADDR'],
-                        $_SERVER['HTTP_USER_AGENT']
-                    ]);
+                    // Update last_login timestamp and remember_token
+                    $remember_token = bin2hex(random_bytes(32));
+                    $stmt = $pdo->prepare("UPDATE Users SET last_login = CURRENT_TIMESTAMP, remember_token = ? WHERE user_id = ?");
+                    $stmt->execute([$remember_token, $user['user_id']]);
 
-                    $_SESSION['admin_session_token'] = $token;
+                    $_SESSION['admin_remember_token'] = $remember_token;
 
                     header('Location: /views/admin/pages/dashboard/index.php');
                     exit();
