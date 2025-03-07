@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS Products (
     status ENUM('active', 'inactive', 'out_of_stock') DEFAULT 'active',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    deleted_at TIMESTAMP NULL,
+   
     FOREIGN KEY (category_id) REFERENCES Categories(category_id) ON DELETE SET NULL,
     FOREIGN KEY (brand_id) REFERENCES Brands(brand_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,14 +1,27 @@
 <?php
 session_start();
-require_once $_SERVER['DOCUMENT_ROOT'] . '/config/database.php';
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
 
-// Check authentication
-if (!isset($_SESSION['admin_user_id'])) {
-    header('Location: /views/admin/auth/login.php');
+try {
+    $pdo = require_once $_SERVER['DOCUMENT_ROOT'] . '/config/database.php';
+} catch(Exception $e) {
+    die("Database connection failed: " . $e->getMessage());
+}
+
+// Kiểm tra đăng nhập và quyền
+if (!isset($_SESSION['admin_user_id']) || !isset($_SESSION['admin_role'])) {
+    header('Location: /views/admin/pages/auth/login.php');
     exit();
 }
 
-$pageTitle = "Products Management";
+// Kiểm tra role
+if ($_SESSION['admin_role'] !== 'admin' && $_SESSION['admin_role'] !== 'staff') {
+    header('Location: /views/admin/pages/auth/login.php?error=unauthorized');
+    exit();
+}
+
+$pageTitle = "Quản lý Sản phẩm";
 include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/header.php';
 include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
 ?>
@@ -18,6 +31,7 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
         width: 60px;
         height: 60px;
         object-fit: cover;
+        border-radius: 4px;
     }
     
     .image-preview {
@@ -33,6 +47,36 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
     .swal2-container {
         z-index: 9999 !important;
     }
+    
+    .table > :not(caption) > * > * {
+        padding: 1rem 0.75rem;
+    }
+    
+    .table td {
+        vertical-align: middle;
+    }
+    
+    .status-badge {
+        padding: 0.35rem 0.5rem;
+        font-size: 0.75rem;
+        font-weight: 500;
+        border-radius: 0.25rem;
+    }
+    
+    .content-backdrop {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(67, 89, 113, 0.5);
+        z-index: 999;
+        display: none;
+    }
+    
+    .content-backdrop.show {
+        display: block;
+    }
 </style>
 
 <!-- Layout page -->
@@ -45,58 +89,63 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
         <div class="container-xxl flex-grow-1 container-p-y">
             <div class="card">
                 <div class="card-header">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div class="d-flex align-items-center">
-                            <h5 class="mb-0 me-3">Manage Products</h5>
-                            <div id="bulkActions"></div>
+                    <div class="d-flex justify-content-between align-items-center row">
+                        <div class="col-md-4">
+                            <h5 class="mb-0">Danh sách sản phẩm</h5>
                         </div>
-                        <button type="button" class="btn btn-primary" onclick="resetForm()" data-bs-toggle="modal" data-bs-target="#productModal">
-                            <i class="bx bx-plus me-1"></i> Add Product
-                        </button>
+                        <div class="col-md-8 text-end">
+                            <div id="bulkActions" class="d-inline-block me-2"></div>
+                            <a href="/views/admin/pages/products/form.php" class="btn btn-primary">
+                                <i class="bx bx-plus me-1"></i> Thêm sản phẩm
+                            </a>
+                        </div>
                     </div>
                 </div>
 
                 <div class="card-body">
-                    <div class="row mb-4">
+                    <!-- Filters -->
+                    <div class="row mb-4 g-3">
                         <div class="col-md-3">
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bx bx-search"></i></span>
-                                <input type="text" class="form-control" id="searchInput" placeholder="Search products...">
+                                <input type="text" class="form-control" id="searchInput" 
+                                       placeholder="Tìm theo tên, SKU...">
                             </div>
                         </div>
                         <div class="col-md-2">
                             <select class="form-select" id="categoryFilter">
-                                <option value="">All Categories</option>
+                                <option value="">Tất cả danh mục</option>
                             </select>
                         </div>
                         <div class="col-md-2">
                             <select class="form-select" id="brandFilter">
-                                <option value="">All Brands</option>
+                                <option value="">Tất cả thương hiệu</option>
                             </select>
                         </div>
                         <div class="col-md-2">
                             <select class="form-select" id="statusFilter">
-                                <option value="">All Status</option>
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                                <option value="out_of_stock">Out of Stock</option>
+                                <option value="">Tất cả trạng thái</option>
+                                <option value="active">Đang bán</option>
+                                <option value="inactive">Tạm ẩn</option>
+                                <option value="out_of_stock">Hết hàng</option>
                             </select>
                         </div>
                         <div class="col-md-2">
                             <select class="form-select" id="pageSizeSelect">
-                                <option value="10">10 per page</option>
-                                <option value="25">25 per page</option>
-                                <option value="50">50 per page</option>
-                                <option value="100">100 per page</option>
+                                <option value="10">10 sản phẩm</option>
+                                <option value="25">25 sản phẩm</option>
+                                <option value="50">50 sản phẩm</option>
+                                <option value="100">100 sản phẩm</option>
                             </select>
                         </div>
                         <div class="col-md-1">
                             <button class="btn btn-outline-primary w-100" onclick="loadProducts(1)">
-                                Filter
+                                <i class="bx bx-filter-alt"></i>
                             </button>
                         </div>
                     </div>
 
+                    <!-- Products table -->
                     <div class="table-responsive">
                         <table class="table table-hover">
                             <thead>
@@ -106,11 +155,11 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                                             <input class="form-check-input" type="checkbox" id="selectAll">
                                         </div>
                                     </th>
-                                    <th width="40%">Product Details</th>
-                                    <th width="15%">Category</th>
-                                    <th width="10%">Stock</th>
-                                    <th width="15%">Price</th>
-                                    <th width="15%">Actions</th>
+                                    <th width="40%">Thông tin sản phẩm</th>
+                                    <th width="15%">Danh mục</th>
+                                    <th width="10%">Tồn kho</th>
+                                    <th width="15%">Giá bán</th>
+                                    <th width="15%">Thao tác</th>
                                 </tr>
                             </thead>
                             <tbody id="productsTable"></tbody>
@@ -123,133 +172,20 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                             <div class="dataTables_info" id="pagination-info"></div>
                         </div>
                         <div class="col-sm-12 col-md-7">
-                            <div class="dataTables_paginate paging_simple_numbers" id="pagination-controls">
-                                <ul class="pagination justify-content-end"></ul>
+                            <div class="dataTables_paginate paging_simple_numbers">
+                                <ul class="pagination justify-content-end" id="pagination"></ul>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-
-            <!-- Product Modal -->
-            <div class="modal fade" id="productModal" tabindex="-1">
-                <div class="modal-dialog modal-lg">
-                    <form id="productForm" class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title">Product Details</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
-                        <div class="modal-body">
-                            <input type="hidden" id="product_id">
-                            
-                            <!-- Basic Info -->
-                            <div class="row mb-3">
-                                <div class="col-md-6">
-                                    <label class="form-label">Product Name</label>
-                                    <input type="text" class="form-control" id="name" required>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label">SKU</label>
-                                    <input type="text" class="form-control" id="sku">
-                                </div>
-                            </div>
+        <!-- / Content -->
 
-                            <div class="row mb-3">
-                                <div class="col-md-6">
-                                    <label class="form-label">Category</label>
-                                    <select class="form-select" id="category_id" required>
-                                        <option value="">Select Category</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label">Brand</label>
-                                    <select class="form-select" id="brand_id">
-                                        <option value="">Select Brand</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <!-- Pricing -->
-                            <div class="row mb-3">
-                                <div class="col-md-4">
-                                    <label class="form-label">Regular Price</label>
-                                    <input type="number" class="form-control" id="price" step="0.01" required>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">Sale Price</label>
-                                    <input type="number" class="form-control" id="sale_price" step="0.01">
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">Cost Price</label>
-                                    <input type="number" class="form-control" id="cost_price" step="0.01">
-                                </div>
-                            </div>
-
-                            <!-- Stock -->
-                            <div class="row mb-3">
-                                <div class="col-md-4">
-                                    <label class="form-label">Stock Quantity</label>
-                                    <input type="number" class="form-control" id="stock" required>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">Status</label>
-                                    <select class="form-select" id="status">
-                                        <option value="active">Active</option>
-                                        <option value="inactive">Inactive</option>
-                                        <option value="out_of_stock">Out of Stock</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">Featured</label>
-                                    <div class="form-check form-switch mt-2">
-                                        <input class="form-check-input" type="checkbox" id="is_featured">
-                                        <label class="form-check-label">Mark as Featured</label>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Description -->
-                            <div class="mb-3">
-                                <label class="form-label">Short Description</label>
-                                <textarea class="form-control" id="short_description" rows="2"></textarea>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Full Description</label>
-                                <textarea class="form-control" id="description" rows="3"></textarea>
-                            </div>
-
-                            <!-- Images -->
-                            <div class="mb-3">
-                                <label class="form-label">Product Images</label>
-                                <div class="input-group">
-                                    <input type="file" class="form-control" id="image_upload" accept="image/*" multiple>
-                                    <button class="btn btn-outline-primary" type="button" onclick="uploadImages()">
-                                        <i class="bx bx-upload"></i> Upload
-                                    </button>
-                                </div>
-                                <div id="image_preview" class="row mt-2"></div>
-                            </div>
-
-                            <!-- Variants -->
-                            <div class="mb-3">
-                                <label class="form-label d-flex justify-content-between">
-                                    <span>Product Variants</span>
-                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="addVariantRow()">
-                                        <i class="bx bx-plus"></i> Add Variant
-                                    </button>
-                                </label>
-                                <div id="variants_container"></div>
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                            <button type="submit" class="btn btn-primary">Save Changes</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
         <?php include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/footer.php'; ?>
+
+        <!-- Loading backdrop -->
+        <div class="content-backdrop fade"></div>
     </div>
 </div>
 
@@ -267,39 +203,36 @@ function debounce(func, wait) {
     };
 }
 
-// Load filters (categories and brands)
-function loadFilters() {
-    fetch('/api/products.php?action=get-filters')
-        .then(response => response.json())
-        .then(data => {
+// Load filters
+async function loadFilters() {
+    try {
+        const response = await fetch('/api/products.php?action=get-filters');
+        const data = await response.json();
+        
             if (data.status === 'success') {
                 // Load categories
-                const categorySelect = document.getElementById('categoryFilter');
-                const modalCategorySelect = document.getElementById('category_id');
-                const categoryOptions = data.data.categories.map(category => 
-                    `<option value="${category.category_id}">
-                        ${'- '.repeat(category.level)}${category.name}
-                    </option>`
+            const categories = data.data.categories.map(cat => 
+                `<option value="${cat.category_id}">${'- '.repeat(cat.level)}${cat.name}</option>`
                 ).join('');
-                
-                categorySelect.innerHTML = '<option value="">All Categories</option>' + categoryOptions;
-                modalCategorySelect.innerHTML = '<option value="">Select Category</option>' + categoryOptions;
+            document.getElementById('categoryFilter').innerHTML += categories;
 
                 // Load brands
-                const brandSelect = document.getElementById('brandFilter');
-                const modalBrandSelect = document.getElementById('brand_id');
-                const brandOptions = data.data.brands.map(brand => 
+            const brands = data.data.brands.map(brand => 
                     `<option value="${brand.brand_id}">${brand.name}</option>`
                 ).join('');
-                
-                brandSelect.innerHTML = '<option value="">All Brands</option>' + brandOptions;
-                modalBrandSelect.innerHTML = '<option value="">Select Brand</option>' + brandOptions;
-            }
-        });
+            document.getElementById('brandFilter').innerHTML += brands;
+        }
+    } catch (error) {
+        console.error('Error loading filters:', error);
+        showAlert('error', 'Không thể tải bộ lọc');
+    }
 }
 
 // Load products
-function loadProducts(page = 1) {
+async function loadProducts(page = 1) {
+    try {
+        showLoading();
+        
     const search = document.getElementById('searchInput').value;
     const category = document.getElementById('categoryFilter').value;
     const brand = document.getElementById('brandFilter').value;
@@ -307,6 +240,7 @@ function loadProducts(page = 1) {
     const limit = document.getElementById('pageSizeSelect').value;
     
     const queryParams = new URLSearchParams({
+            action: 'list',
         page,
         limit,
         search,
@@ -315,324 +249,121 @@ function loadProducts(page = 1) {
         status
     });
     
-    fetch(`/api/products.php?action=list&${queryParams}`)
-        .then(response => response.json())
-        .then(data => {
+        const response = await fetch(`/api/products.php?${queryParams}`);
+        const data = await response.json();
+        
             if (data.status === 'success') {
-                const tbody = document.getElementById('productsTable');
-                tbody.innerHTML = data.data.map(product => `
-                    <tr>
-                        <td>
-                            <div class="form-check">
-                                <input class="form-check-input product-checkbox" type="checkbox" value="${product.product_id}">
-                            </div>
-                        </td>
-                        <td>
-                            <div class="d-flex align-items-center">
-                                <div class="flex-shrink-0 me-3">
-                                    ${product.images.length ? 
-                                        `<img src="${product.images[0]}" class="product-image rounded">` : 
-                                        `<div class="rounded bg-light text-center" style="width: 60px; height: 60px; line-height: 60px;">
-                                            <i class="bx bx-camera text-secondary"></i>
-                                        </div>`
-                                    }
-                                </div>
-                                <div class="flex-grow-1">
-                                    <h6 class="mb-0">${product.name}</h6>
-                                    <small class="text-muted">SKU: ${product.sku || 'N/A'}</small>
-                                    ${product.variant_count > 0 ? 
-                                        `<div class="mt-1">
-                                            <span class="badge bg-info">${product.variant_count} variants</span>
-                                        </div>` : ''
-                                    }
-                                    <div class="mt-1">
-                                        <span class="badge bg-${getStatusBadgeColor(product.status)}">
-                                            ${product.status}
-                                        </span>
-                                        ${product.is_featured ? 
-                                            '<span class="badge bg-warning ms-1">Featured</span>' : ''
-                                        }
-                                    </div>
-                                </div>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="d-flex flex-column">
-                                <span>${product.category_name || 'Uncategorized'}</span>
-                                <small class="text-muted">${product.brand_name || 'No Brand'}</small>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="d-flex flex-column">
-                                <span class="fw-semibold">${product.stock}</span>
-                                <small class="text-muted">in stock</small>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="d-flex flex-column">
-                                <span class="fw-semibold">$${parseFloat(product.price).toLocaleString()}</span>
-                                ${product.sale_price ? 
-                                    `<small class="text-danger">Sale: $${parseFloat(product.sale_price).toLocaleString()}</small>` : ''
-                                }
-                            </div>
-                        </td>
-                        <td>
-                            <div class="d-flex">
-                                <button type="button" class="btn btn-icon btn-sm btn-primary me-2" onclick='editProduct(${JSON.stringify(product)})'>
-                                    <i class="bx bx-edit"></i>
-                                </button>
-                                <button type="button" class="btn btn-icon btn-sm btn-danger" onclick="deleteProduct(${product.product_id})">
-                                    <i class="bx bx-trash"></i>
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                `).join('');
-
-                updatePagination(data.pagination);
-            }
-        });
-}
-
-// Reset form
-function resetForm() {
-    document.getElementById('productForm').reset();
-    document.getElementById('product_id').value = '';
-    document.getElementById('image_preview').innerHTML = '';
-    document.getElementById('variants_container').innerHTML = '';
-}
-
-// Edit product
-function editProduct(product) {
-    document.getElementById('product_id').value = product.product_id;
-    document.getElementById('name').value = product.name;
-    document.getElementById('sku').value = product.sku || '';
-    document.getElementById('category_id').value = product.category_id || '';
-    document.getElementById('brand_id').value = product.brand_id || '';
-    document.getElementById('price').value = product.price;
-    document.getElementById('sale_price').value = product.sale_price || '';
-    document.getElementById('cost_price').value = product.cost_price || '';
-    document.getElementById('stock').value = product.stock;
-    document.getElementById('status').value = product.status;
-    document.getElementById('is_featured').checked = product.is_featured;
-    document.getElementById('short_description').value = product.short_description || '';
-    document.getElementById('description').value = product.description || '';
-    
-    // Load images
-    const imagePreview = document.getElementById('image_preview');
-    imagePreview.innerHTML = product.images.map((url, index) => `
-        <div class="col-md-3 mb-2">
-            <div class="position-relative">
-                <img src="${url}" class="img-thumbnail image-preview">
-                <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0" 
-                        onclick="removeImage(${index})">
-                    <i class="bx bx-x"></i>
-                </button>
-            </div>
-        </div>
-    `).join('');
-
-    // Load variants
-    const variantsContainer = document.getElementById('variants_container');
-    variantsContainer.innerHTML = '';
-    if (product.variants) {
-        product.variants.forEach(variant => addVariantRow(variant));
+            renderProducts(data.data);
+            updatePagination(data.pagination);
+        }
+    } catch (error) {
+        console.error('Error loading products:', error);
+        showAlert('error', 'Không thể tải danh sách sản phẩm');
+    } finally {
+        hideLoading();
     }
-    
-    new bootstrap.Modal(document.getElementById('productModal')).show();
 }
 
-// Add variant row
-function addVariantRow(data = null) {
-    const container = document.getElementById('variants_container');
-    const rowId = Date.now();
-    
-    container.insertAdjacentHTML('beforeend', `
-        <div class="row mb-2 variant-row p-2" id="variant-${rowId}">
-            <div class="col-md-3">
-                <input type="text" class="form-control" placeholder="Variant Name" 
-                       value="${data ? data.name : ''}" name="variant_name">
-            </div>
-            <div class="col-md-2">
-                <input type="text" class="form-control" placeholder="SKU" 
-                       value="${data ? data.sku : ''}" name="variant_sku">
-            </div>
-            <div class="col-md-2">
-                <input type="number" class="form-control" placeholder="Price Adj." 
-                       value="${data ? data.price_adjustment : '0'}" name="variant_price">
-            </div>
-            <div class="col-md-2">
-                <input type="number" class="form-control" placeholder="Stock" 
-                       value="${data ? data.stock : '0'}" name="variant_stock">
-            </div>
-            <div class="col-md-3">
-                <button type="button" class="btn btn-sm btn-danger" onclick="removeVariant(${rowId})">
-                    <i class="bx bx-trash"></i>
-                </button>
-            </div>
-        </div>
-    `);
-}
-
-// Remove variant
-function removeVariant(rowId) {
-    document.getElementById(`variant-${rowId}`).remove();
-}
-
-// Handle image upload
-function uploadImages() {
-    const files = document.getElementById('image_upload').files;
-    if (!files.length) return;
-
-    const formData = new FormData();
-    Array.from(files).forEach(file => {
-        formData.append('files[]', file);
-    });
-
-    fetch('/api/upload.php?type=products', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(result => {
-        if (result.status === 'success') {
-            const imagePreview = document.getElementById('image_preview');
-            result.urls.forEach(url => {
-                const index = imagePreview.children.length;
-                imagePreview.insertAdjacentHTML('beforeend', `
-                    <div class="col-md-3 mb-2">
-                        <div class="position-relative">
-                            <img src="${url}" class="img-thumbnail image-preview">
-                            <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0" 
-                                    onclick="removeImage(${index})">
-                                <i class="bx bx-x"></i>
-                            </button>
+// Render products table
+function renderProducts(products) {
+    const tbody = document.getElementById('productsTable');
+    tbody.innerHTML = products.map(product => `
+        <tr>
+            <td>
+                <div class="form-check">
+                    <input class="form-check-input product-checkbox" type="checkbox" value="${product.product_id}">
+                </div>
+            </td>
+            <td>
+                <div class="d-flex align-items-center">
+                    <img src="${product.primary_image || '/assets/img/no-image.png'}" 
+                         class="product-image me-3" alt="${product.name}">
+                    <div>
+                        <h6 class="mb-0">${product.name}</h6>
+                        <small class="text-muted">SKU: ${product.sku || 'N/A'}</small>
+                        <div class="mt-1">
+                            <span class="badge bg-${getStatusBadge(product.status)}">
+                                ${getStatusText(product.status)}
+                            </span>
+                            ${product.is_featured ? '<span class="badge bg-warning ms-1">Nổi bật</span>' : ''}
+                            ${product.variant_count > 0 ? 
+                                `<span class="badge bg-info ms-1">${product.variant_count} biến thể</span>` : ''}
                         </div>
                     </div>
-                `);
-            });
-        }
-    });
+                </div>
+            </td>
+            <td>
+                ${product.category_name || 'Chưa phân loại'}<br>
+                <small class="text-muted">${product.brand_name || 'Không có'}</small>
+            </td>
+            <td>
+                <div class="d-flex flex-column">
+                    <span class="fw-semibold">${product.stock}</span>
+                    <small class="text-muted">trong kho</small>
+                </div>
+            </td>
+            <td>
+                <div class="d-flex flex-column">
+                    <span class="fw-semibold">${formatPrice(product.price)}</span>
+                    ${product.sale_price ? 
+                        `<small class="text-danger">${formatPrice(product.sale_price)}</small>` : ''}
+                </div>
+            </td>
+            <td>
+                <button class="btn btn-sm ${product.status === 'active' ? 'btn-success' : 'btn-secondary'} me-1" 
+                        onclick="toggleStatus(${product.product_id}, this)">
+                    <i class="bx ${product.status === 'active' ? 'bx-check' : 'bx-x'}"></i>
+                </button>
+                <a href="/views/admin/pages/products/form.php?id=${product.product_id}" 
+                   class="btn btn-sm btn-primary me-1">
+                    <i class="bx bx-edit"></i>
+                </a>
+                <button class="btn btn-sm btn-danger" onclick="deleteProduct(${product.product_id})">
+                    <i class="bx bx-trash"></i>
+                </button>
+            </td>
+        </tr>
+    `).join('') || '<tr><td colspan="6" class="text-center">Không có sản phẩm nào</td></tr>';
+
+    updateBulkActions();
 }
-
-// Remove image
-function removeImage(index) {
-    const imagePreview = document.getElementById('image_preview');
-    imagePreview.children[index].remove();
-}
-
-// Delete product
-function deleteProduct(id) {
-    Swal.fire({
-        title: 'Delete Product',
-        text: 'Are you sure you want to delete this product?',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#d33',
-        cancelButtonColor: '#3085d6',
-        confirmButtonText: 'Yes, delete it!'
-    }).then((result) => {
-        if (result.isConfirmed) {
-            fetch('/api/products.php?action=delete', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ product_id: id })
-            })
-            .then(response => response.json())
-            .then(result => {
-                if (result.status === 'success') {
-                    loadProducts(getCurrentPage());
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Deleted!',
-                        text: result.message,
-                        timer: 1500,
-                        showConfirmButton: false
-                    });
-                }
-            });
-        }
-    });
-}
-
-// Handle form submission
-document.getElementById('productForm').onsubmit = function(e) {
-    e.preventDefault();
-    
-    const productId = document.getElementById('product_id').value;
-    const formData = {
-        name: document.getElementById('name').value,
-        sku: document.getElementById('sku').value,
-        category_id: document.getElementById('category_id').value,
-        brand_id: document.getElementById('brand_id').value,
-        price: document.getElementById('price').value,
-        sale_price: document.getElementById('sale_price').value,
-        cost_price: document.getElementById('cost_price').value,
-        stock: document.getElementById('stock').value,
-        status: document.getElementById('status').value,
-        is_featured: document.getElementById('is_featured').checked,
-        short_description: document.getElementById('short_description').value,
-        description: document.getElementById('description').value,
-        images: Array.from(document.getElementById('image_preview').children).map(
-            div => div.querySelector('img').src
-        ),
-        variants: Array.from(document.getElementById('variants_container').children).map(row => ({
-            name: row.querySelector('[name="variant_name"]').value,
-            sku: row.querySelector('[name="variant_sku"]').value,
-            price_adjustment: row.querySelector('[name="variant_price"]').value,
-            stock: row.querySelector('[name="variant_stock"]').value
-        }))
-    };
-
-    if (productId) {
-        formData.product_id = productId;
-    }
-
-    fetch('/api/products.php?action=' + (productId ? 'update' : 'create'), {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(formData)
-    })
-    .then(response => response.json())
-    .then(result => {
-        if (result.status === 'success') {
-            bootstrap.Modal.getInstance(document.getElementById('productModal')).hide();
-            loadProducts(getCurrentPage());
-            Swal.fire({
-                icon: 'success',
-                title: 'Success',
-                text: result.message,
-                timer: 1500,
-                showConfirmButton: false
-            });
-        }
-    });
-};
 
 // Helper functions
-function getStatusBadgeColor(status) {
-    switch(status) {
-        case 'active': return 'success';
-        case 'inactive': return 'secondary';
-        case 'out_of_stock': return 'danger';
-        default: return 'secondary';
-    }
+function getStatusBadge(status) {
+    const badges = {
+        'active': 'success',
+        'inactive': 'secondary',
+        'out_of_stock': 'danger'
+    };
+    return badges[status] || 'secondary';
 }
 
-function getCurrentPage() {
-    const activePage = document.querySelector('.pagination .active a');
-    return activePage ? parseInt(activePage.textContent) : 1;
+function getStatusText(status) {
+    const texts = {
+        'active': 'Đang bán',
+        'inactive': 'Tạm ẩn',
+        'out_of_stock': 'Hết hàng'
+    };
+    return texts[status] || status;
 }
 
+function formatPrice(price) {
+    return new Intl.NumberFormat('vi-VN', {
+        style: 'currency',
+        currency: 'VND'
+    }).format(price);
+}
+
+// Update pagination
 function updatePagination(pagination) {
-    // Update info
-    const info = document.getElementById('pagination-info');
+    // Update info text
     const start = ((pagination.page - 1) * pagination.limit) + 1;
     const end = Math.min(start + pagination.limit - 1, pagination.total);
-    info.textContent = `Showing ${start} to ${end} of ${pagination.total} entries`;
+    document.getElementById('pagination-info').textContent = 
+        `Hiển thị ${start} đến ${end} trong tổng số ${pagination.total} sản phẩm`;
 
-    // Update controls
-    const paginationEl = document.getElementById('pagination-controls').querySelector('ul');
+    // Update pagination controls
+    const paginationEl = document.getElementById('pagination');
     let html = '';
 
     // Previous button
@@ -673,6 +404,136 @@ function updatePagination(pagination) {
     paginationEl.innerHTML = html;
 }
 
+// Delete product
+function deleteProduct(id) {
+    Swal.fire({
+        title: 'Xác nhận xóa',
+        text: 'Sản phẩm sẽ bị xóa vĩnh viễn và không thể khôi phục. Bạn có chắc chắn muốn xóa?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Xóa vĩnh viễn',
+        cancelButtonText: 'Hủy'
+    }).then(async (result) => {
+        if (result.isConfirmed) {
+            try {
+                showLoading();
+                
+                const response = await fetch('/api/products.php?action=delete', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ product_id: id })
+                });
+                
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    showAlert('success', data.message);
+                    loadProducts(getCurrentPage());
+                } else {
+                    throw new Error(data.message);
+                }
+            } catch (error) {
+                showAlert('error', error.message || 'Không thể xóa sản phẩm');
+            } finally {
+                hideLoading();
+            }
+        }
+    });
+}
+
+// Bulk actions
+function updateBulkActions() {
+    const selectedCount = document.querySelectorAll('.product-checkbox:checked').length;
+    const bulkActions = document.getElementById('bulkActions');
+    
+    if (selectedCount > 0) {
+        bulkActions.innerHTML = `
+            <button type="button" class="btn btn-danger" onclick="deleteSelectedProducts()">
+                <i class="bx bx-trash me-1"></i> Xóa ${selectedCount} sản phẩm
+            </button>
+        `;
+    } else {
+        bulkActions.innerHTML = '';
+    }
+}
+
+// Delete multiple products
+async function deleteSelectedProducts() {
+    const selectedProducts = Array.from(document.querySelectorAll('.product-checkbox:checked'))
+        .map(checkbox => checkbox.value);
+    
+    if (selectedProducts.length === 0) return;
+
+    try {
+        const result = await Swal.fire({
+            title: 'Xác nhận xóa',
+            text: `Bạn có chắc chắn muốn xóa ${selectedProducts.length} sản phẩm đã chọn?`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Xóa',
+            cancelButtonText: 'Hủy'
+        });
+
+        if (result.isConfirmed) {
+            showLoading();
+
+            const response = await fetch('/api/products.php?action=bulk-delete', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    product_ids: selectedProducts
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.status === 'success') {
+                showAlert('success', data.message);
+                document.getElementById('selectAll').checked = false;
+                loadProducts(getCurrentPage());
+            } else {
+                throw new Error(data.message);
+            }
+        }
+    } catch (error) {
+        showAlert('error', error.message || 'Không thể xóa sản phẩm');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Helper functions
+function getCurrentPage() {
+    const activePage = document.querySelector('.pagination .active a');
+    return activePage ? parseInt(activePage.textContent) : 1;
+}
+
+function showLoading() {
+    document.querySelector('.content-backdrop').classList.add('show');
+}
+
+function hideLoading() {
+    document.querySelector('.content-backdrop').classList.remove('show');
+}
+
+function showAlert(icon, text) {
+    Swal.fire({
+        icon: icon,
+        title: icon === 'success' ? 'Thành công' : 'Lỗi',
+        text: text,
+        showConfirmButton: false,
+        timer: 2000,
+        position: 'top-end',
+        toast: true
+    });
+}
+
 // Initialize
 document.addEventListener('DOMContentLoaded', function() {
     loadFilters();
@@ -682,5 +543,57 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('searchInput').addEventListener('input', 
         debounce(() => loadProducts(1), 500)
     );
+    
+    document.getElementById('selectAll').addEventListener('change', function() {
+        const checkboxes = document.querySelectorAll('.product-checkbox');
+        checkboxes.forEach(checkbox => checkbox.checked = this.checked);
+        updateBulkActions();
+    });
+
+    // Add filter change listeners
+    ['categoryFilter', 'brandFilter', 'statusFilter', 'pageSizeSelect'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => loadProducts(1));
+    });
+
+    // Add checkbox delegation
+    document.getElementById('productsTable').addEventListener('change', function(e) {
+        if (e.target.classList.contains('product-checkbox')) {
+            updateBulkActions();
+        }
+    });
 });
+
+// Toggle status
+async function toggleStatus(productId, button) {
+    try {
+        showLoading();
+        
+        const response = await fetch('/api/products.php?action=toggle-status', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ product_id: productId })
+        });
+        
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            // Cập nhật giao diện nút
+            const isActive = button.classList.contains('btn-secondary');
+            button.classList.remove(isActive ? 'btn-secondary' : 'btn-success');
+            button.classList.add(isActive ? 'btn-success' : 'btn-secondary');
+            button.querySelector('i').classList.remove(isActive ? 'bx-x' : 'bx-check');
+            button.querySelector('i').classList.add(isActive ? 'bx-check' : 'bx-x');
+            
+            showAlert('success', data.message);
+        } else {
+            throw new Error(data.message);
+        }
+    } catch (error) {
+        showAlert('error', error.message);
+    } finally {
+        hideLoading();
+    }
+}
 </script>
