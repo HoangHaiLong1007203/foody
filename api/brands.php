@@ -13,7 +13,7 @@ try {
             $offset = ($page - 1) * $limit;
 
             // Build where clause
-            $where = ["deleted_at IS NULL"];
+            $where = ["1=1"];
             $params = [];
 
             if ($search !== '') {
@@ -33,10 +33,16 @@ try {
             $stmt->execute($params);
             $total = $stmt->fetchColumn();
 
-            // Get paginated data with product count
+            // Get paginated data with product count and earnings
             $stmt = $pdo->prepare("
                 SELECT b.*,
-                       (SELECT COUNT(*) FROM Products p WHERE p.brand_id = b.brand_id AND p.deleted_at IS NULL) as product_count
+                       (SELECT COUNT(*) FROM Products p WHERE p.brand_id = b.brand_id) as product_count,
+                       (SELECT COALESCE(SUM(oi.price * oi.quantity), 0)
+                        FROM Order_Items oi 
+                        JOIN Products p ON oi.product_id = p.product_id
+                        JOIN Orders o ON oi.order_id = o.order_id
+                        WHERE p.brand_id = b.brand_id 
+                        AND o.status = 'completed') as total_earnings
                 FROM Brands b
                 $whereClause
                 ORDER BY b.name
@@ -154,6 +160,30 @@ try {
             ]);
             break;
 
+        case 'toggle-status':
+            $data = json_decode(file_get_contents('php://input'), true);
+            
+            if (!isset($data['brand_id'])) {
+                throw new Exception('Brand ID is required');
+            }
+            
+            $stmt = $pdo->prepare("
+                UPDATE Brands 
+                SET status = CASE 
+                    WHEN status = 'active' THEN 'inactive' 
+                    ELSE 'active' 
+                END
+                WHERE brand_id = ?
+            ");
+            
+            $stmt->execute([$data['brand_id']]);
+            
+            echo json_encode([
+                'status' => 'success',
+                'message' => 'Brand status updated successfully'
+            ]);
+            break;
+
         case 'delete':
             $data = json_decode(file_get_contents('php://input'), true);
             
@@ -164,24 +194,16 @@ try {
             // Check if brand has associated products
             $stmt = $pdo->prepare("
                 SELECT COUNT(*) FROM Products 
-                WHERE brand_id = ? AND deleted_at IS NULL
+                WHERE brand_id = ?
             ");
             $stmt->execute([$data['brand_id']]);
             if ($stmt->fetchColumn() > 0) {
                 throw new Exception('Cannot delete brand with associated products');
             }
             
-            // Soft delete
-            $stmt = $pdo->prepare("
-                UPDATE Brands 
-                SET deleted_at = CURRENT_TIMESTAMP 
-                WHERE brand_id = ? AND deleted_at IS NULL
-            ");
+            // Delete permanently
+            $stmt = $pdo->prepare("DELETE FROM Brands WHERE brand_id = ?");
             $stmt->execute([$data['brand_id']]);
-            
-            if ($stmt->rowCount() === 0) {
-                throw new Exception('Brand not found');
-            }
             
             echo json_encode([
                 'status' => 'success',

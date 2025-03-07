@@ -13,7 +13,7 @@ try {
             $offset = ($page - 1) * $limit;
 
             // Build where clause
-            $where = ["c.deleted_at IS NULL"];
+            $where = ["1=1"];
             $params = [];
 
             if ($search !== '') {
@@ -33,18 +33,17 @@ try {
             $stmt->execute($params);
             $total = $stmt->fetchColumn();
 
-            // Get paginated data with parent category and product count
+            // Get paginated data
             $stmt = $pdo->prepare("
                 SELECT c.*,
                        pc.name as parent_name,
-                       (SELECT COUNT(*) FROM Products p WHERE p.category_id = c.category_id AND p.deleted_at IS NULL) as product_count,
+                       (SELECT COUNT(*) FROM Products p WHERE p.category_id = c.category_id) as product_count,
                        (SELECT COALESCE(SUM(oi.price * oi.quantity), 0)
                         FROM Order_Items oi 
                         JOIN Products p ON oi.product_id = p.product_id
                         JOIN Orders o ON oi.order_id = o.order_id
                         WHERE p.category_id = c.category_id 
-                        AND o.status = 'completed'
-                        AND p.deleted_at IS NULL) as total_earnings
+                        AND o.status = 'completed') as total_earnings
                 FROM Categories c
                 LEFT JOIN Categories pc ON c.parent_id = pc.category_id
                 $whereClause
@@ -196,6 +195,30 @@ try {
             ]);
             break;
 
+        case 'toggle-status':
+            $data = json_decode(file_get_contents('php://input'), true);
+            
+            if (!isset($data['category_id'])) {
+                throw new Exception('Category ID is required');
+            }
+            
+            $stmt = $pdo->prepare("
+                UPDATE Categories 
+                SET status = CASE 
+                    WHEN status = 'active' THEN 'inactive' 
+                    ELSE 'active' 
+                END
+                WHERE category_id = ?
+            ");
+            
+            $stmt->execute([$data['category_id']]);
+            
+            echo json_encode([
+                'status' => 'success',
+                'message' => 'Category status updated successfully'
+            ]);
+            break;
+
         case 'delete':
             $data = json_decode(file_get_contents('php://input'), true);
             
@@ -206,7 +229,7 @@ try {
             // Check if category has child categories
             $stmt = $pdo->prepare("
                 SELECT COUNT(*) FROM Categories 
-                WHERE parent_id = ? AND deleted_at IS NULL
+                WHERE parent_id = ?
             ");
             $stmt->execute([$data['category_id']]);
             if ($stmt->fetchColumn() > 0) {
@@ -216,24 +239,16 @@ try {
             // Check if category has associated products
             $stmt = $pdo->prepare("
                 SELECT COUNT(*) FROM Products 
-                WHERE category_id = ? AND deleted_at IS NULL
+                WHERE category_id = ?
             ");
             $stmt->execute([$data['category_id']]);
             if ($stmt->fetchColumn() > 0) {
                 throw new Exception('Cannot delete category with associated products');
             }
             
-            // Soft delete
-            $stmt = $pdo->prepare("
-                UPDATE Categories 
-                SET deleted_at = CURRENT_TIMESTAMP 
-                WHERE category_id = ? AND deleted_at IS NULL
-            ");
+            // Delete category
+            $stmt = $pdo->prepare("DELETE FROM Categories WHERE category_id = ?");
             $stmt->execute([$data['category_id']]);
-            
-            if ($stmt->rowCount() === 0) {
-                throw new Exception('Category not found');
-            }
             
             echo json_encode([
                 'status' => 'success',

@@ -205,33 +205,40 @@ function loadBrands(page = 1) {
                                 </div>
                                 <div class="flex-grow-1">
                                     <h6 class="mb-0">${brand.name}</h6>
-                                    <a href="${brand.website}" target="_blank" class="text-muted small">${brand.website || ''}</a>
-                                    <div class="mt-1">
-                                        <span class="badge bg-${brand.status === 'active' ? 'success' : 'secondary'}">
-                                            ${brand.status}
-                                        </span>
-                                    </div>
+                                    <small class="text-muted">${brand.description || ''}</small>
+                                    ${brand.website ? 
+                                        `<br><a href="${brand.website}" target="_blank" class="text-muted small">${brand.website}</a>` : 
+                                        ''
+                                    }
                                 </div>
                             </div>
                         </td>
                         <td>
                             <div class="d-flex flex-column">
                                 <span class="fw-semibold">${brand.product_count || 0}</span>
-                                <small class="text-muted">Products</small>
+                                <small class="text-muted">Sản phẩm</small>
                             </div>
                         </td>
                         <td>
                             <div class="d-flex flex-column">
-                                <span class="fw-semibold">$${(brand.total_earnings || 0).toLocaleString()}</span>
-                                <small class="text-muted">Revenue</small>
+                                <span class="fw-semibold">${formatCurrency(brand.total_earnings || 0)}</span>
+                                <small class="text-muted">Doanh thu</small>
                             </div>
                         </td>
                         <td>
                             <div class="d-flex">
-                                <button type="button" class="btn btn-icon btn-sm btn-primary me-2" onclick='editBrand(${JSON.stringify(brand)})'>
+                                <button type="button" 
+                                        class="btn btn-icon btn-sm ${brand.status === 'active' ? 'btn-success' : 'btn-secondary'} me-2" 
+                                        onclick="toggleStatus(${brand.brand_id}, this)"
+                                        title="${brand.status === 'active' ? 'Đang hiện' : 'Đang ẩn'}">
+                                    <i class="bx ${brand.status === 'active' ? 'bx-check' : 'bx-x'}"></i>
+                                </button>
+                                <button type="button" class="btn btn-icon btn-sm btn-primary me-2" 
+                                        onclick='editBrand(${JSON.stringify(brand)})'>
                                     <i class="bx bx-edit"></i>
                                 </button>
-                                <button type="button" class="btn btn-icon btn-sm btn-danger" onclick="deleteBrand(${brand.brand_id})">
+                                <button type="button" class="btn btn-icon btn-sm btn-danger" 
+                                        onclick="deleteBrand(${brand.brand_id})">
                                     <i class="bx bx-trash"></i>
                                 </button>
                             </div>
@@ -273,60 +280,46 @@ function editBrand(brand) {
 }
 
 // Toggle status
-function toggleStatus(id, currentStatus) {
-    const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
-    
-    fetch('/api/brands.php?action=update', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-            brand_id: id,
-            status: newStatus
-        })
-    })
-    .then(response => response.json())
-    .then(result => {
-        if (result.status === 'success') {
-            loadBrands(getCurrentPage());
-            Swal.mixin({
-                toast: true,
-                position: 'top-end',
-                showConfirmButton: false,
-                timer: 1500,
-                timerProgressBar: true,
-                didOpen: (toast) => {
-                    toast.addEventListener('mouseenter', Swal.stopTimer);
-                    toast.addEventListener('mouseleave', Swal.resumeTimer);
-                }
-            }).fire({
-                icon: 'success',
-                title: `Status changed to ${newStatus}`,
-                customClass: {
-                    container: 'position-fixed'
-                },
-                style: 'z-index: 9999'
-            });
-        }
-    })
-    .catch(error => {
-        Swal.fire({
-            icon: 'error',
-            title: 'Error',
-            text: error.message
+async function toggleStatus(brandId, button) {
+    try {
+        const response = await fetch('/api/brands.php?action=toggle-status', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ brand_id: brandId })
         });
-    });
+        
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            const isActive = button.classList.contains('btn-secondary');
+            button.classList.remove(isActive ? 'btn-secondary' : 'btn-success');
+            button.classList.add(isActive ? 'btn-success' : 'btn-secondary');
+            button.querySelector('i').classList.remove(isActive ? 'bx-x' : 'bx-check');
+            button.querySelector('i').classList.add(isActive ? 'bx-check' : 'bx-x');
+            button.title = isActive ? 'Đang hiện' : 'Đang ẩn';
+            
+            showAlert('success', 'Cập nhật trạng thái thành công');
+        } else {
+            throw new Error(data.message);
+        }
+    } catch (error) {
+        showAlert('error', error.message);
+    }
 }
 
 // Delete brand
 function deleteBrand(id) {
     Swal.fire({
-        title: 'Delete Brand',
-        text: 'Are you sure you want to delete this brand?',
+        title: 'Xóa thương hiệu',
+        text: 'Thương hiệu sẽ bị xóa vĩnh viễn và không thể khôi phục. Bạn có chắc chắn muốn xóa?',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#d33',
         cancelButtonColor: '#3085d6',
-        confirmButtonText: 'Yes, delete it!'
+        confirmButtonText: 'Xóa vĩnh viễn',
+        cancelButtonText: 'Hủy'
     }).then((result) => {
         if (result.isConfirmed) {
             fetch('/api/brands.php?action=delete', {
@@ -630,5 +623,24 @@ document.addEventListener('change', function(e) {
         updateBulkActions();
     }
 });
+
+// Thêm hàm formatCurrency
+function formatCurrency(amount) {
+    return new Intl.NumberFormat('vi-VN', {
+        style: 'currency',
+        currency: 'VND'
+    }).format(amount);
+}
+
+// Thêm hàm showAlert
+function showAlert(type, message) {
+    Swal.fire({
+        icon: type,
+        title: type.charAt(0).toUpperCase() + type.slice(1),
+        text: message,
+        timer: 2000,
+        showConfirmButton: false
+    });
+}
 </script>
 </div>

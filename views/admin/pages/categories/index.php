@@ -212,17 +212,10 @@ function loadCategories(page = 1) {
                                 <div class="flex-grow-1">
                                     <h6 class="mb-0">${category.name}</h6>
                                     <small class="text-muted">${category.description || ''}</small>
-                                    <div class="mt-1">
-                                        <span class="badge bg-${category.status === 'active' ? 'success' : 'secondary'}">
-                                            ${category.status}
-                                        </span>
-                                    </div>
                                 </div>
                             </div>
                         </td>
-                        <td>
-                            ${category.parent_name || '<span class="text-muted">None</span>'}
-                        </td>
+                        <td>${category.parent_name || '<span class="text-muted">None</span>'}</td>
                         <td>
                             <div class="d-flex flex-column">
                                 <span class="fw-semibold">${category.product_count || 0}</span>
@@ -231,16 +224,24 @@ function loadCategories(page = 1) {
                         </td>
                         <td>
                             <div class="d-flex flex-column">
-                                <span class="fw-semibold">$${(parseFloat(category.total_earnings) || 0).toLocaleString()}</span>
+                                <span class="fw-semibold">${formatCurrency(category.total_earnings || 0)}</span>
                                 <small class="text-muted">Revenue</small>
                             </div>
                         </td>
                         <td>
                             <div class="d-flex">
-                                <button type="button" class="btn btn-icon btn-sm btn-primary me-2" onclick='editCategory(${JSON.stringify(category)})'>
+                                <button type="button" 
+                                        class="btn btn-icon btn-sm ${category.status === 'active' ? 'btn-success' : 'btn-secondary'} me-2" 
+                                        onclick="toggleStatus(${category.category_id}, this)"
+                                        title="${category.status === 'active' ? 'Active' : 'Inactive'}">
+                                    <i class="bx ${category.status === 'active' ? 'bx-check' : 'bx-x'}"></i>
+                                </button>
+                                <button type="button" class="btn btn-icon btn-sm btn-primary me-2" 
+                                        onclick='editCategory(${JSON.stringify(category)})'>
                                     <i class="bx bx-edit"></i>
                                 </button>
-                                <button type="button" class="btn btn-icon btn-sm btn-danger" onclick="deleteCategory(${category.category_id})">
+                                <button type="button" class="btn btn-icon btn-sm btn-danger" 
+                                        onclick="deleteCategory(${category.category_id})">
                                     <i class="bx bx-trash"></i>
                                 </button>
                             </div>
@@ -304,13 +305,14 @@ function editCategory(category) {
 // Delete category
 function deleteCategory(id) {
     Swal.fire({
-        title: 'Delete Category',
-        text: 'Are you sure you want to delete this category?',
+        title: 'Xóa danh mục',
+        text: 'Danh mục sẽ bị xóa vĩnh viễn và không thể khôi phục. Bạn có chắc chắn muốn xóa?',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#d33',
         cancelButtonColor: '#3085d6',
-        confirmButtonText: 'Yes, delete it!'
+        confirmButtonText: 'Xóa vĩnh viễn',
+        cancelButtonText: 'Hủy'
     }).then((result) => {
         if (result.isConfirmed) {
             fetch('/api/categories.php?action=delete', {
@@ -602,6 +604,55 @@ function bulkDelete() {
                     });
                 });
         }
+    });
+}
+
+// Thêm hàm toggleStatus
+async function toggleStatus(categoryId, button) {
+    try {
+        const response = await fetch('/api/categories.php?action=toggle-status', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ category_id: categoryId })
+        });
+        
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            const isActive = button.classList.contains('btn-secondary');
+            button.classList.remove(isActive ? 'btn-secondary' : 'btn-success');
+            button.classList.add(isActive ? 'btn-success' : 'btn-secondary');
+            button.querySelector('i').classList.remove(isActive ? 'bx-x' : 'bx-check');
+            button.querySelector('i').classList.add(isActive ? 'bx-check' : 'bx-x');
+            button.title = isActive ? 'Active' : 'Inactive';
+            
+            showAlert('success', data.message);
+        } else {
+            throw new Error(data.message);
+        }
+    } catch (error) {
+        showAlert('error', error.message);
+    }
+}
+
+// Thêm hàm formatCurrency
+function formatCurrency(amount) {
+    return new Intl.NumberFormat('vi-VN', {
+        style: 'currency',
+        currency: 'VND'
+    }).format(amount);
+}
+
+// Thêm hàm showAlert
+function showAlert(type, message) {
+    Swal.fire({
+        icon: type,
+        title: type.charAt(0).toUpperCase() + type.slice(1),
+        text: message,
+        timer: 2000,
+        showConfirmButton: false
     });
 }
 </script> 
