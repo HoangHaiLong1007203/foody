@@ -44,8 +44,292 @@ include_once __DIR__ . '/views/user/layouts/navbar.php';
 // Load menu danh mục
 include_once __DIR__ . '/views/user/layouts/menu.php';
 
-
 ?>
+
+<style>
+    /* Biến CSS để dễ quản lý màu sắc */
+    :root {
+        --primary-color: #3f51b5;
+        --secondary-color: #ff4081;
+        --success-color: #4CAF50;
+        --danger-color: #f44336;
+        --warning-color: #ff9800;
+        --info-color: #2196F3;
+        --dark-color: #212121;
+        --light-color: #f5f5f5;
+        --grey-color: #9e9e9e;
+        --body-bg: #f8f9fa;
+        --card-shadow: 0 1px 20px 0 rgba(0,0,0,0.05);
+        --hover-shadow: 0 5px 25px 0 rgba(0,0,0,0.1);
+        --transition-speed: 0.3s;
+    }
+
+    /* Product Card Design */
+    .product-card {
+        background-color: #fff;
+        border-radius: 10px;
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+        transition: all var(--transition-speed);
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .product-card:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--hover-shadow);
+    }
+    
+    .product-img {
+        position: relative;
+        overflow: hidden;
+        padding-top: 100%; /* 1:1 Aspect Ratio */
+    }
+    
+    .product-img img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform var(--transition-speed);
+    }
+    
+    .product-card:hover .product-img img {
+        transform: scale(1.05);
+    }
+    
+    /* Nhãn sản phẩm */
+    .new-badge {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background-color: var(--success-color);
+        color: white;
+        font-size: 10px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 3px;
+        z-index: 2;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        text-transform: uppercase;
+    }
+    
+    .featured-badge {
+        position: absolute;
+        top: 40px;
+        right: 10px;
+        background-color: var(--warning-color);
+        color: white;
+        font-size: 10px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 3px;
+        z-index: 2;
+        text-transform: uppercase;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .discount-tag {
+        position: absolute;
+        top: 10px;
+        left: -5px;
+        z-index: 3;
+        background-color: var(--danger-color);
+        color: white;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        border-radius: 0 4px 4px 0;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        display: inline-block !important;
+    }
+    
+    .discount-tag:before {
+        content: '';
+        position: absolute;
+        left: 0;
+        bottom: -5px;
+        border-top: 5px solid #b71c1c;
+        border-left: 5px solid transparent;
+        filter: brightness(0.8);
+    }
+    
+    /* Buttons trong sản phẩm */
+    .product-buttons {
+        position: absolute;
+        bottom: -50px;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        padding: 12px;
+        background-color: rgba(255, 255, 255, 0.9);
+        transition: all 0.3s ease;
+        z-index: 2;
+    }
+    
+    .product-card:hover .product-buttons {
+        bottom: 0;
+    }
+    
+    .btn-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        outline: none;
+        background-color: #f5f5f5;
+        color: #555;
+        font-size: 20px;
+        cursor: pointer;
+        transition: all var(--transition-speed);
+    }
+    
+    .btn-icon:hover {
+        background-color: var(--primary-color);
+        color: #fff;
+    }
+    
+    .btn-icon.add-to-wishlist.active {
+        background-color: var(--danger-color);
+        color: #fff;
+    }
+    
+    .btn-icon.add-to-cart {
+        background-color: var(--primary-color);
+        color: #fff;
+    }
+    
+    .btn-icon.add-to-cart:hover {
+        background-color: #303f9f;
+    }
+    
+    /* Thông tin sản phẩm */
+    .product-info {
+        padding: 20px;
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .product-brand {
+        font-size: 12px;
+        color: #888;
+        margin-bottom: 5px;
+    }
+    
+    .product-brand a {
+        color: #888;
+        text-decoration: none;
+    }
+    
+    .product-brand a:hover {
+        color: var(--primary-color);
+    }
+    
+    .product-name {
+        font-size: 16px;
+        font-weight: 600;
+        margin-bottom: 10px;
+        line-height: 1.4;
+        height: 45px;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+    
+    .product-name a {
+        color: var(--dark-color);
+        text-decoration: none;
+        transition: color var(--transition-speed);
+    }
+    
+    .product-name a:hover {
+        color: var(--primary-color);
+    }
+    
+    /* Giá sản phẩm */
+    .product-price {
+        display: flex;
+        flex-direction: column;
+        margin-top: 10px;
+    }
+    
+    .price-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    
+    .current-price {
+        color: var(--danger-color);
+        font-weight: 700;
+        font-size: 18px;
+    }
+    
+    .old-price {
+        color: var(--grey-color);
+        text-decoration: line-through;
+        font-size: 14px;
+    }
+    
+    .save-amount {
+        color: var(--success-color);
+        font-size: 12px;
+        font-weight: 500;
+        margin-top: 4px;
+        display: block;
+    }
+    
+    .discount-percent {
+        background-color: var(--success-color);
+        color: white;
+        font-size: 11px;
+        padding: 2px 6px;
+        border-radius: 2px;
+        margin-left: 5px;
+        font-weight: 600;
+    }
+    
+    /* Sản phẩm đang giảm giá */
+    .product-card.on-sale {
+        border: 1px solid rgba(244, 67, 54, 0.15);
+        box-shadow: 0 3px 10px rgba(244, 67, 54, 0.1);
+    }
+    
+    .product-card.on-sale:hover {
+        box-shadow: 0 5px 20px rgba(244, 67, 54, 0.15);
+    }
+    
+    /* Ẩn các nhãn cũ */
+    .product-badge.bg-success,
+    .product-badge.bg-danger {
+        display: none;
+    }
+    
+    /* Responsive */
+    @media (max-width: 767.98px) {
+        .product-buttons {
+            bottom: 0;
+            opacity: 1;
+        }
+        
+        .btn-icon {
+            width: 35px;
+            height: 35px;
+            font-size: 16px;
+        }
+    }
+</style>
 
 <!-- Nội dung trang chủ -->
 <main class="home-page">
@@ -108,7 +392,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
 
                     foreach ($featuredCategories as $index => $category) {
                         echo '<div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="' . ($index * 100) . '">';
-                        echo '<a href="/category.php?slug=' . htmlspecialchars($category['slug']) . '" class="category-card">';
+                        echo '<a href="/views/user/pages/category.php?slug=' . htmlspecialchars($category['slug']) . '" class="category-card">';
                         echo '<div class="category-img">';
                         if (!empty($category['image_url'])) {
                             echo '<img src="' . htmlspecialchars($category['image_url']) . '" alt="' . htmlspecialchars($category['name']) . '" class="img-fluid">';
@@ -160,28 +444,33 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                         $now = time();
                         $saleActive = false;
                         
-                        if (!empty($product['sale_price']) && 
-                            (!empty($product['sale_start_date']) && !empty($product['sale_end_date']))) {
-                            $saleStartDate = strtotime($product['sale_start_date']);
-                            $saleEndDate = strtotime($product['sale_end_date']);
-                            
-                            if ($now >= $saleStartDate && $now <= $saleEndDate) {
+                        if (!empty($product['sale_price']) && $product['sale_price'] > 0 && $product['sale_price'] < $product['price']) {
+                            if (!empty($product['sale_start_date']) && !empty($product['sale_end_date'])) {
+                                $saleStartDate = strtotime($product['sale_start_date']);
+                                $saleEndDate = strtotime($product['sale_end_date']);
+                                
+                                if ($now >= $saleStartDate && $now <= $saleEndDate) {
+                                    $saleActive = true;
+                                }
+                            } else {
                                 $saleActive = true;
                             }
                         }
                         
                         // Tính phần trăm giảm giá nếu có
                         $discountPercent = 0;
+                        $saveAmount = 0;
                         if ($saleActive && $product['sale_price'] < $product['price']) {
                             $discountPercent = round(($product['price'] - $product['sale_price']) / $product['price'] * 100);
+                            $saveAmount = $product['price'] - $product['sale_price'];
                         }
                         
                         echo '<div class="col-6 col-md-4 col-lg-3" data-aos="fade-up" data-aos-delay="' . ($index * 50) . '">';
-                        echo '<div class="product-card">';
+                        echo '<div class="product-card h-100 ' . ($saleActive ? 'on-sale' : '') . '">';
                         
                         // Ảnh sản phẩm
                         echo '<div class="product-img">';
-                        echo '<a href="/product.php?slug=' . htmlspecialchars($product['slug']) . '">';
+                        echo '<a href="/views/user/pages/product.php?slug=' . htmlspecialchars($product['slug']) . '">';
                         if (!empty($product['primary_image'])) {
                             echo '<img src="' . htmlspecialchars($product['primary_image']) . '" alt="' . htmlspecialchars($product['name']) . '" class="img-fluid">';
                         } else {
@@ -189,38 +478,49 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                         }
                         echo '</a>';
                         
-                        // Badge sản phẩm mới
+                        // Nhãn sản phẩm mới
                         if ($product['is_new']) {
-                            echo '<span class="product-badge bg-success">Mới</span>';
+                            echo '<span class="new-badge">Mới</span>';
                         }
                         
-                        // Badge giảm giá nếu có
+                        // Nhãn sản phẩm nổi bật - nếu có
+                        if (isset($product['is_featured']) && $product['is_featured']) {
+                            echo '<span class="featured-badge">Nổi bật</span>';
+                        }
+                        
+                        // Nhãn giảm giá
                         if ($saleActive && $discountPercent > 0) {
-                            echo '<span class="product-badge bg-danger" style="' . ($product['is_new'] ? 'top: 40px;' : '') . '">-' . $discountPercent . '%</span>';
+                            echo '<div class="discount-tag">Giảm ' . $discountPercent . '%</div>';
                         }
                         
-                        // Buttons: wishlist, quick view, add to cart
+                        // Nút hành động
                         echo '<div class="product-buttons">';
-                        echo '<button class="btn btn-icon btn-sm btn-light add-to-wishlist" data-product-id="' . $product['product_id'] . '"><i class="bx bx-heart"></i></button>';
-                        echo '<button class="btn btn-icon btn-sm btn-light quick-view" data-product-id="' . $product['product_id'] . '"><i class="bx bx-search"></i></button>';
-                        echo '<button class="btn btn-icon btn-sm btn-primary add-to-cart" data-product-id="' . $product['product_id'] . '"><i class="bx bx-cart"></i></button>';
+                        echo '<button class="btn btn-icon add-to-wishlist" data-product-id="' . $product['product_id'] . '"><i class="bx bx-heart"></i></button>';
+                        echo '<button class="btn btn-icon quick-view" data-product-id="' . $product['product_id'] . '"><i class="bx bx-search"></i></button>';
+                        echo '<button class="btn btn-icon add-to-cart" data-product-id="' . $product['product_id'] . '"><i class="bx bx-cart"></i></button>';
                         echo '</div>';
                         echo '</div>';
                         
                         // Thông tin sản phẩm
-                        echo '<div class="product-info p-3">';
+                        echo '<div class="product-info">';
                         if (!empty($product['brand_name'])) {
-                            echo '<div class="product-brand"><a href="/brand.php?slug=' . htmlspecialchars($product['brand_slug']) . '">' . htmlspecialchars($product['brand_name']) . '</a></div>';
+                            echo '<div class="product-brand"><a href="/views/user/pages/brand.php?slug=' . htmlspecialchars($product['brand_slug']) . '">' . htmlspecialchars($product['brand_name']) . '</a></div>';
                         }
-                        echo '<h3 class="product-name"><a href="/product.php?slug=' . htmlspecialchars($product['slug']) . '">' . htmlspecialchars($product['name']) . '</a></h3>';
+                        echo '<h3 class="product-name"><a href="/views/user/pages/product.php?slug=' . htmlspecialchars($product['slug']) . '">' . htmlspecialchars($product['name']) . '</a></h3>';
                         
-                        // Giá
+                        // Giá sản phẩm
                         echo '<div class="product-price">';
                         if ($saleActive) {
-                            echo '<span class="old-price">' . number_format($product['price'], 0, ',', '.') . '₫</span>';
+                            echo '<div class="price-row">';
                             echo '<span class="current-price">' . number_format($product['sale_price'], 0, ',', '.') . '₫</span>';
+                            echo '<span class="old-price">' . number_format($product['price'], 0, ',', '.') . '₫</span>';
+                            echo '<span class="discount-percent">-' . $discountPercent . '%</span>';
+                            echo '</div>';
+                            echo '<span class="save-amount">Tiết kiệm: ' . number_format($saveAmount, 0, ',', '.') . '₫</span>';
                         } else {
+                            echo '<div class="price-row">';
                             echo '<span class="current-price">' . number_format($product['price'], 0, ',', '.') . '₫</span>';
+                            echo '</div>';
                         }
                         echo '</div>';
                         echo '</div>';
@@ -249,7 +549,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                         <div class="promo-content">
                             <h3 class="promo-title">Điện thoại</h3>
                             <p class="promo-text">Mẫu mới nhất 2023</p>
-                            <a href="/category.php?slug=dien-thoai" class="btn btn-outline-light btn-hover-white">Mua sắm ngay</a>
+                            <a href="/views/user/pages/category.php?slug=dien-thoai" class="btn btn-outline-light btn-hover-white">Mua sắm ngay</a>
                         </div>
                     </div>
                 </div>
@@ -258,7 +558,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                         <div class="promo-content">
                             <h3 class="promo-title">Laptop</h3>
                             <p class="promo-text">Sản phẩm mới nhất</p>
-                            <a href="/category.php?slug=laptop" class="btn btn-outline-light btn-hover-white">Mua sắm ngay</a>
+                            <a href="/views/user/pages/category.php?slug=laptop" class="btn btn-outline-light btn-hover-white">Mua sắm ngay</a>
                         </div>
                     </div>
                 </div>
@@ -299,28 +599,33 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                             $now = time();
                             $saleActive = false;
                             
-                            if (!empty($product['sale_price']) && 
-                                (!empty($product['sale_start_date']) && !empty($product['sale_end_date']))) {
-                                $saleStartDate = strtotime($product['sale_start_date']);
-                                $saleEndDate = strtotime($product['sale_end_date']);
-                                
-                                if ($now >= $saleStartDate && $now <= $saleEndDate) {
+                            if (!empty($product['sale_price']) && $product['sale_price'] > 0 && $product['sale_price'] < $product['price']) {
+                                if (!empty($product['sale_start_date']) && !empty($product['sale_end_date'])) {
+                                    $saleStartDate = strtotime($product['sale_start_date']);
+                                    $saleEndDate = strtotime($product['sale_end_date']);
+                                    
+                                    if ($now >= $saleStartDate && $now <= $saleEndDate) {
+                                        $saleActive = true;
+                                    }
+                                } else {
                                     $saleActive = true;
                                 }
                             }
                             
                             // Tính phần trăm giảm giá nếu có
                             $discountPercent = 0;
+                            $saveAmount = 0;
                             if ($saleActive && $product['sale_price'] < $product['price']) {
                                 $discountPercent = round(($product['price'] - $product['sale_price']) / $product['price'] * 100);
+                                $saveAmount = $product['price'] - $product['sale_price'];
                             }
                             
                             echo '<div class="swiper-slide">';
-                            echo '<div class="product-card h-100">';
+                            echo '<div class="product-card h-100 ' . ($saleActive ? 'on-sale' : '') . '">';
                             
                             // Ảnh sản phẩm
                             echo '<div class="product-img">';
-                            echo '<a href="/product.php?slug=' . htmlspecialchars($product['slug']) . '">';
+                            echo '<a href="/views/user/pages/product.php?slug=' . htmlspecialchars($product['slug']) . '">';
                             if (!empty($product['primary_image'])) {
                                 echo '<img src="' . htmlspecialchars($product['primary_image']) . '" alt="' . htmlspecialchars($product['name']) . '" class="img-fluid">';
                             } else {
@@ -328,36 +633,49 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                             }
                             echo '</a>';
                             
-                            // Badge sản phẩm mới
-                            echo '<span class="product-badge bg-success">Mới</span>';
-                            
-                            // Badge giảm giá nếu có
-                            if ($saleActive && $discountPercent > 0) {
-                                echo '<span class="product-badge bg-danger" style="top: 40px;">-' . $discountPercent . '%</span>';
+                            // Nhãn sản phẩm mới
+                            if ($product['is_new']) {
+                                echo '<span class="new-badge">Mới</span>';
                             }
                             
-                            // Buttons
+                            // Nhãn sản phẩm nổi bật - nếu có
+                            if (isset($product['is_featured']) && $product['is_featured']) {
+                                echo '<span class="featured-badge">Nổi bật</span>';
+                            }
+                            
+                            // Nhãn giảm giá
+                            if ($saleActive && $discountPercent > 0) {
+                                echo '<div class="discount-tag">Giảm ' . $discountPercent . '%</div>';
+                            }
+                            
+                            // Nút hành động
                             echo '<div class="product-buttons">';
-                            echo '<button class="btn btn-icon btn-sm btn-light add-to-wishlist" data-product-id="' . $product['product_id'] . '"><i class="bx bx-heart"></i></button>';
-                            echo '<button class="btn btn-icon btn-sm btn-light quick-view" data-product-id="' . $product['product_id'] . '"><i class="bx bx-search"></i></button>';
-                            echo '<button class="btn btn-icon btn-sm btn-primary add-to-cart" data-product-id="' . $product['product_id'] . '"><i class="bx bx-cart"></i></button>';
+                            echo '<button class="btn btn-icon add-to-wishlist" data-product-id="' . $product['product_id'] . '"><i class="bx bx-heart"></i></button>';
+                            echo '<button class="btn btn-icon quick-view" data-product-id="' . $product['product_id'] . '"><i class="bx bx-search"></i></button>';
+                            echo '<button class="btn btn-icon add-to-cart" data-product-id="' . $product['product_id'] . '"><i class="bx bx-cart"></i></button>';
                             echo '</div>';
                             echo '</div>';
                             
                             // Thông tin sản phẩm
-                            echo '<div class="product-info p-3">';
+                            echo '<div class="product-info">';
                             if (!empty($product['brand_name'])) {
-                                echo '<div class="product-brand"><a href="/brand.php?slug=' . htmlspecialchars($product['brand_slug']) . '">' . htmlspecialchars($product['brand_name']) . '</a></div>';
+                                echo '<div class="product-brand"><a href="/views/user/pages/brand.php?slug=' . htmlspecialchars($product['brand_slug']) . '">' . htmlspecialchars($product['brand_name']) . '</a></div>';
                             }
-                            echo '<h3 class="product-name"><a href="/product.php?slug=' . htmlspecialchars($product['slug']) . '">' . htmlspecialchars($product['name']) . '</a></h3>';
+                            echo '<h3 class="product-name"><a href="/views/user/pages/product.php?slug=' . htmlspecialchars($product['slug']) . '">' . htmlspecialchars($product['name']) . '</a></h3>';
                             
-                            // Giá
+                            // Giá sản phẩm
                             echo '<div class="product-price">';
                             if ($saleActive) {
-                                echo '<span class="old-price">' . number_format($product['price'], 0, ',', '.') . '₫</span>';
+                                echo '<div class="price-row">';
                                 echo '<span class="current-price">' . number_format($product['sale_price'], 0, ',', '.') . '₫</span>';
+                                echo '<span class="old-price">' . number_format($product['price'], 0, ',', '.') . '₫</span>';
+                                echo '<span class="discount-percent">-' . $discountPercent . '%</span>';
+                                echo '</div>';
+                                echo '<span class="save-amount">Tiết kiệm: ' . number_format($saveAmount, 0, ',', '.') . '₫</span>';
                             } else {
+                                echo '<div class="price-row">';
                                 echo '<span class="current-price">' . number_format($product['price'], 0, ',', '.') . '₫</span>';
+                                echo '</div>';
                             }
                             echo '</div>';
                             echo '</div>';
@@ -401,7 +719,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
 
                         foreach ($brands as $brand) {
                             echo '<div class="swiper-slide text-center">';
-                            echo '<a href="/brand.php?slug=' . htmlspecialchars($brand['slug']) . '" class="brand-item">';
+                            echo '<a href="/views/user/pages/brand.php?slug=' . htmlspecialchars($brand['slug']) . '" class="brand-item">';
                             if (!empty($brand['logo_url'])) {
                                 echo '<img src="' . htmlspecialchars($brand['logo_url']) . '" alt="' . htmlspecialchars($brand['name']) . '" class="img-fluid">';
                             } else {
@@ -671,7 +989,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const quickViewContent = document.getElementById('quickViewContent');
 
     quickViewButtons.forEach(button => {
-        button.addEventListener('click', function() {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
             const productId = this.getAttribute('data-product-id');
             
             // Clear previous content and show loader
@@ -680,6 +1001,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="spinner-border text-primary" role="status">
                         <span class="visually-hidden">Đang tải...</span>
                     </div>
+                    <p class="ms-3 mb-0">Đang tải thông tin sản phẩm...</p>
                 </div>
             `;
             
@@ -688,30 +1010,40 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Fetch product data
             fetch(`/api/user/products.php?action=quick-view&id=${productId}`)
-                .then(response => response.json())
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
                 .then(data => {
                     if (data.status === 'success') {
                         quickViewContent.innerHTML = data.html;
                         
-                        // Initialize product gallery if needed
-                        if (window.Swiper && document.querySelector('.product-gallery-slider')) {
-                            new Swiper('.product-gallery-slider', {
-                                slidesPerView: 1,
-                                spaceBetween: 0,
-                                pagination: {
-                                    el: '.product-gallery-slider .swiper-pagination',
-                                    clickable: true,
-                                },
-                            });
-                        }
-                        
-                        // Xử lý sự kiện thêm vào giỏ hàng từ quick view
-                        setupQuickViewAddToCart();
+                        // Add a small delay to ensure DOM is updated
+                        setTimeout(() => {
+                            // Initialize product gallery if needed
+                            if (window.Swiper && document.querySelector('.product-gallery-slider')) {
+                                new Swiper('.product-gallery-slider', {
+                                    slidesPerView: 1,
+                                    spaceBetween: 0,
+                                    pagination: {
+                                        el: '.product-gallery-slider .swiper-pagination',
+                                        clickable: true,
+                                    },
+                                });
+                            }
+                            
+                            // Xử lý sự kiện thêm vào giỏ hàng từ quick view
+                            setupQuickViewAddToCart();
+                        }, 100);
                     } else {
                         quickViewContent.innerHTML = `
                             <div class="text-center py-4">
                                 <i class="bx bx-error-circle fs-1 text-danger"></i>
                                 <p class="mt-2">Không thể tải thông tin sản phẩm</p>
+                                <p class="text-muted">${data.message || 'Đã xảy ra lỗi'}</p>
+                                <button class="btn btn-primary mt-2" data-bs-dismiss="modal">Đóng</button>
                             </div>
                         `;
                     }
@@ -722,6 +1054,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <div class="text-center py-4">
                             <i class="bx bx-error-circle fs-1 text-danger"></i>
                             <p class="mt-2">Đã xảy ra lỗi, vui lòng thử lại sau</p>
+                            <button class="btn btn-primary mt-2" data-bs-dismiss="modal">Đóng</button>
                         </div>
                     `;
                 });
@@ -801,8 +1134,16 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Hàm thêm sản phẩm vào giỏ hàng
-    function addToCart(productId, quantity = 1) {
+    // Hàm thêm sản phẩm vào giỏ hàng - cải thiện phản hồi người dùng
+    function addToCart(productId, quantity = 1, button = null) {
+        // Lưu trạng thái ban đầu của nút nếu có
+        let originalContent = '';
+        if (button) {
+            originalContent = button.innerHTML;
+            button.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i>';
+            button.disabled = true;
+        }
+        
         const formData = new FormData();
         formData.append('product_id', productId);
         formData.append('quantity', quantity);
@@ -817,6 +1158,15 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Cập nhật số lượng giỏ hàng
                 updateCartCount(result.cart_count);
                 
+                // Hiệu ứng thành công nếu có nút
+                if (button) {
+                    button.innerHTML = '<i class="bx bx-check"></i>';
+                    setTimeout(() => {
+                        button.innerHTML = originalContent;
+                        button.disabled = false;
+                    }, 1000);
+                }
+                
                 // Thông báo thành công
                 Swal.fire({
                     title: 'Thành công!',
@@ -828,11 +1178,24 @@ document.addEventListener('DOMContentLoaded', function() {
                     toast: true
                 });
             } else {
+                // Khôi phục nút nếu có
+                if (button) {
+                    button.innerHTML = originalContent;
+                    button.disabled = false;
+                }
+                
                 handleApiError(result);
             }
         })
         .catch(error => {
             console.error('Error:', error);
+            
+            // Khôi phục nút nếu có
+            if (button) {
+                button.innerHTML = originalContent;
+                button.disabled = false;
+            }
+            
             Swal.fire({
                 title: 'Lỗi!',
                 text: 'Đã xảy ra lỗi, vui lòng thử lại sau',
@@ -840,6 +1203,17 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
     }
+
+    // Cập nhật sự kiện cho nút add-to-cart
+    document.querySelectorAll('.add-to-cart').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const productId = this.getAttribute('data-product-id');
+            addToCart(productId, 1, this);
+        });
+    });
 
     // Hàm cập nhật số lượng giỏ hàng
     function updateCartCount(count) {
@@ -958,117 +1332,6 @@ document.addEventListener('DOMContentLoaded', function() {
             })
             .catch(error => console.error('Error fetching wishlist count:', error));
     }
-
-    // Add to cart handler
-    const addToCartForms = document.querySelectorAll('.add-to-cart-form, .quick-view-form');
-    addToCartForms.forEach(form => {
-        form.addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const formData = new FormData(this);
-            
-            fetch('/api/user/cart.php?action=add', {
-                method: 'POST',
-                body: formData
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    // Update cart count
-                    refreshCartCount();
-                    
-                    Swal.fire({
-                        toast: true,
-                        position: 'top-end',
-                        showConfirmButton: false,
-                        timer: 3000,
-                        icon: 'success',
-                        title: data.message
-                    });
-                    
-                    // Close modal if exists
-                    const modal = bootstrap.Modal.getInstance(document.querySelector('#quickViewModal'));
-                    if (modal) modal.hide();
-                } else if (data.code === 'login_required') {
-                    window.location.href = `/views/user/pages/login.php?redirect=${encodeURIComponent(window.location.href)}`;
-                } else {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Lỗi',
-                        text: data.message
-                    });
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Lỗi',
-                    text: 'Đã có lỗi xảy ra khi thêm sản phẩm vào giỏ hàng.'
-                });
-            });
-        });
-    });
-
-    // Add to wishlist handler
-    const addToWishlistBtns = document.querySelectorAll('.add-to-wishlist-btn');
-    addToWishlistBtns.forEach(btn => {
-        btn.addEventListener('click', function() {
-            const productId = this.getAttribute('data-product-id');
-            
-            fetch('/api/user/wishlist.php?action=toggle', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: `product_id=${productId}`
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    // Update wishlist count
-                    refreshWishlistCount();
-                    
-                    // Update button appearance
-                    const icon = this.querySelector('i');
-                    if (data.in_wishlist) {
-                        icon.className = 'bx bxs-heart';
-                        this.classList.add('btn-danger');
-                        this.classList.remove('btn-outline-primary');
-                    } else {
-                        icon.className = 'bx bx-heart';
-                        this.classList.remove('btn-danger');
-                        this.classList.add('btn-outline-primary');
-                    }
-                    
-                    Swal.fire({
-                        toast: true,
-                        position: 'top-end',
-                        showConfirmButton: false,
-                        timer: 3000,
-                        icon: 'success',
-                        title: data.message
-                    });
-                } else if (data.code === 'login_required') {
-                    window.location.href = `/views/user/pages/login.php?redirect=${encodeURIComponent(window.location.href)}`;
-                } else {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Lỗi',
-                        text: data.message
-                    });
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Lỗi',
-                    text: 'Đã có lỗi xảy ra khi thêm sản phẩm vào danh sách yêu thích.'
-                });
-            });
-        });
-    });
 
     // Initial counts refresh
     refreshCartCount();
