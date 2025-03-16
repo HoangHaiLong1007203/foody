@@ -571,7 +571,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
         <div class="container">
             <div class="section-heading text-center mb-4" data-aos="fade-up">
                 <h2 class="section-title">Sản Phẩm Mới</h2>
-                <p class="section-subtitle">Khám phá những sản phẩm mới nhất của chúng tôi</p>
+                
             </div>
             
             <div class="swiper new-products-slider" data-aos="fade-up">

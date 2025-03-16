@@ -5,8 +5,8 @@
             <div class="container-fluid px-0">
                 <!-- Logo -->
                 <a class="navbar-brand" href="/">
-                    <img src="/assets/img/logo.png" alt="WebSaler Logo" height="40" class="d-inline-block align-text-top me-2">
-                    <span class="fw-bold text-primary">Web<span class="text-dark">Saler</span></span>
+                    <!-- <img src="/assets/img/logo.png" alt="WebSaler Logo" height="40" class="d-inline-block align-text-top me-2"> -->
+                    <span class="fw-bold text-primary">Wis<span class="text-dark">Tron</span></span>
                 </a>
                 
                 <!-- Mobile Toggle -->
@@ -139,4 +139,36 @@
             </div>
         </nav>
     </div>
-</header> 
+</header>
+
+<script>
+// Cập nhật số lượng sản phẩm trong giỏ hàng
+function updateCartCount() {
+    <?php if (isset($_SESSION['user_id'])): ?>
+    fetch('/api/cart.php?count=true')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const cartCountElement = document.querySelector('.cart-count');
+                if (cartCountElement) {
+                    cartCountElement.textContent = data.total_quantity || 0;
+                    
+                    // Hiển thị hoặc ẩn badge dựa trên số lượng
+                    if (data.total_quantity > 0) {
+                        cartCountElement.style.display = 'flex';
+                    } else {
+                        cartCountElement.style.display = 'none';
+                    }
+                }
+            }
+        })
+        .catch(error => console.error('Lỗi khi cập nhật số lượng giỏ hàng:', error));
+    <?php endif; ?>
+}
+
+// Cập nhật khi tải trang
+document.addEventListener('DOMContentLoaded', updateCartCount);
+
+// Cập nhật sau khi thêm sản phẩm vào giỏ hàng
+document.addEventListener('cart:updated', updateCartCount);
+</script> 
