@@ -79,42 +79,11 @@
 
     <!-- Orders -->
     <li class="menu-item">
-      <a href="javascript:void(0)" class="menu-link menu-toggle">
+      <a href="/views/admin/pages/orders/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-cart"></i>
         <div>Orders</div>
       </a>
-      <ul class="menu-sub">
-        <li class="menu-item">
-          <a href="/views/admin/pages/orders/index.php" class="menu-link">
-            <div>All Orders</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="/views/admin/pages/orders/pending.php" class="menu-link">
-            <div>Pending</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="orders/processing.php" class="menu-link">
-            <div>Processing</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="orders/shipping.php" class="menu-link">
-            <div>Shipping</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="orders/completed.php" class="menu-link">
-            <div>Completed</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="orders/cancelled.php" class="menu-link">
-            <div>Cancelled</div>
-          </a>
-        </li>
-      </ul>
+      
     </li>
 
     <!-- Finance -->

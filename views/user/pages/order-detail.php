@@ -1045,8 +1045,8 @@ $paymentStatusInfo = getPaymentStatusLabel($order['payment_status']);
                             <i class="bx bx-printer"></i> In đơn hàng
                         </a>
                         
-                        <?php if (in_array($order['status'], ['delivered', 'completed']) && !isset($order['is_reviewed'])): ?>
-                        <a href="/views/user/pages/review.php?order=<?php echo $orderId; ?>" class="btn btn-primary">
+                        <?php if (in_array($order['status'], ['delivered', 'completed'])): ?>
+                        <a href="/views/user/pages/review.php?order=<?php echo $orderId; ?>" class="btn btn-primary" onclick="showLoadingMessage(event)">
                             <i class="bx bx-star"></i> Đánh giá sản phẩm
                         </a>
                         <?php endif; ?>
@@ -1269,6 +1269,13 @@ document.addEventListener('DOMContentLoaded', function() {
         document.body.classList.remove('preparing-to-print', 'printing');
     });
 });
+
+function showLoadingMessage(event) {
+    // Hiển thị thông báo loading trước khi chuyển trang
+    if (!confirm('Đang tải trang đánh giá, quá trình này có thể mất một chút thời gian. Bạn có muốn tiếp tục?')) {
+        event.preventDefault();
+    }
+}
 </script>
 
 <style>
