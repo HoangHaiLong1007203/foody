@@ -259,6 +259,14 @@
         </li>
       </ul>
     </li>
+
+    <!-- Liên kết đến trang mã giảm giá -->
+    <li class="menu-item">
+      <a href="/views/admin/pages/coupons/index.php" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-purchase-tag"></i>
+        <div data-i18n="Mã giảm giá">Mã giảm giá</div>
+      </a>
+    </li>
   </ul>
 </aside>
 <!-- / Menu -->
