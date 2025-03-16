@@ -136,7 +136,7 @@
                 <a href="/search.php" class="mobile-action-btn">
                     <i class="bx bx-search"></i>
                 </a>
-                <a href="/account/wishlist.php" class="mobile-action-btn">
+                <a href="/views/user/pages/wishlist.php" class="mobile-action-btn">
                     <i class="bx bx-heart"></i>
                     <?php
                     $wishlistCount = 0;
@@ -144,7 +144,7 @@
                         try {
                             $stmt = $pdo->prepare("SELECT COUNT(*) FROM Wishlist WHERE user_id = ?");
                             $stmt->execute([$_SESSION['user_id']]);
-                            $wishlistCount = $stmt->fetchColumn();
+                            $wishlistCount = $stmt->fetchColumn() ?: 0;
                         } catch (Exception $e) {
                             // Silent fail
                         }
@@ -204,19 +204,19 @@
         <!-- User Quick Access -->
         <div class="mobile-user-actions">
             <?php if (isset($_SESSION['user_id'])): ?>
-                <a href="/account/profile.php" class="mobile-user-btn">
+                <a href="/views/user/pages/profile.php" class="mobile-user-btn">
                     <i class="bx bx-user"></i>
                     <span>Tài khoản</span>
                 </a>
-                <a href="/account/orders.php" class="mobile-user-btn">
+                <a href="/views/user/pages/orders.php" class="mobile-user-btn">
                     <i class="bx bx-package"></i>
                     <span>Đơn hàng</span>
                 </a>
-                <a href="/account/wishlist.php" class="mobile-user-btn">
+                <a href="/views/user/pages/wishlist.php" class="mobile-user-btn">
                     <i class="bx bx-heart"></i>
                     <span>Yêu thích</span>
                 </a>
-                <a href="/cart.php" class="mobile-user-btn">
+                <a href="/views/user/pages/cart.php" class="mobile-user-btn">
                     <i class="bx bx-cart"></i>
                     <span>Giỏ hàng</span>
                 </a>

@@ -1,5 +1,3 @@
-
-
 <!-- Main Header -->
 <header class="main-header sticky-top">
     <div class="container">
@@ -13,7 +11,7 @@
                 
                 <!-- Mobile Toggle -->
                 <div class="d-flex align-items-center d-lg-none ms-auto me-2">
-                    <a href="/account/wishlist.php" class="nav-icon me-3 position-relative">
+                    <a href="/views/user/pages/wishlist.php" class="nav-icon me-3 position-relative">
                         <i class="bx bx-heart fs-5"></i>
                         <?php
                         $wishlistCount = 0;
@@ -35,7 +33,7 @@
                         <?php endif; ?>
                     </a>
                     
-                    <a href="/cart.php" class="nav-icon position-relative">
+                    <a href="/views/user/pages/cart.php" class="nav-icon position-relative">
                         <i class="bx bx-cart fs-5"></i>
                         <?php
                         $cartCount = 0;
@@ -77,7 +75,7 @@
                     <!-- Navigation Icons -->
                     <ul class="navbar-nav ms-auto mb-2 mb-lg-0 nav-icons">
                         <li class="nav-item d-none d-lg-block">
-                            <a class="nav-link nav-icon" href="/account/wishlist.php" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Sản phẩm yêu thích">
+                            <a class="nav-link nav-icon" href="/views/user/pages/wishlist.php" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Sản phẩm yêu thích">
                                 <div class="position-relative">
                                     <i class="bx bx-heart fs-5"></i>
                                     <?php if ($wishlistCount > 0): ?>
@@ -89,7 +87,7 @@
                             </a>
                         </li>
                         <li class="nav-item d-none d-lg-block ms-2">
-                            <a class="nav-link nav-icon" href="/cart.php" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Giỏ hàng">
+                            <a class="nav-link nav-icon" href="/views/user/pages/cart.php" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Giỏ hàng">
                                 <div class="position-relative">
                                     <i class="bx bx-cart fs-5"></i>
                                     <?php if ($cartCount > 0): ?>
@@ -118,10 +116,10 @@
                                             </div>
                                         </div>
                                     </li>
-                                    <li><a class="dropdown-item py-2" href="/account/profile.php"><i class="bx bx-user me-2 text-primary"></i>Thông tin tài khoản</a></li>
-                                    <li><a class="dropdown-item py-2" href="/account/orders.php"><i class="bx bx-package me-2 text-primary"></i>Đơn hàng của tôi</a></li>
-                                    <li><a class="dropdown-item py-2" href="/account/addresses.php"><i class="bx bx-map me-2 text-primary"></i>Địa chỉ giao hàng</a></li>
-                                    <li><a class="dropdown-item py-2" href="/account/wishlist.php"><i class="bx bx-heart me-2 text-primary"></i>Sản phẩm yêu thích</a></li>
+                                    <li><a class="dropdown-item py-2" href="/views/user/pages/profile.php"><i class="bx bx-user me-2 text-primary"></i>Thông tin tài khoản</a></li>
+                                    <li><a class="dropdown-item py-2" href="/views/user/pages/orders.php"><i class="bx bx-package me-2 text-primary"></i>Đơn hàng của tôi</a></li>
+                                    <li><a class="dropdown-item py-2" href="/views/user/pages/addresses.php"><i class="bx bx-map me-2 text-primary"></i>Địa chỉ giao hàng</a></li>
+                                    <li><a class="dropdown-item py-2" href="/views/user/pages/wishlist.php"><i class="bx bx-heart me-2 text-primary"></i>Sản phẩm yêu thích</a></li>
                                     <li><hr class="dropdown-divider"></li>
                                     <li><a class="dropdown-item py-2" href="/views/user/pages/logout.php"><i class="bx bx-log-out me-2 text-danger"></i>Đăng xuất</a></li>
                                 <?php else: ?>

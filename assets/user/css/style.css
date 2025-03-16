@@ -204,7 +204,7 @@
 }
 
 .preloader.fade-out {
-    opacity: 0;
+        opacity: 0;
     visibility: hidden;
 }
 
@@ -252,13 +252,13 @@
 
 /* Hiệu ứng animation cho các phần tử */
 [data-aos] {
-    opacity: 0;
+        opacity: 0;
     transition-property: opacity, transform;
-}
+    }
 
 [data-aos].aos-animate {
-    opacity: 1;
-}
+        opacity: 1;
+    }
 
 [data-aos="fade-up"] {
     transform: translate3d(0, 30px, 0);
@@ -369,12 +369,12 @@
 }
 
 .category-name {
-    font-size: 1rem;
+        font-size: 1rem;
     font-weight: 600;
     color: var(--dark-color);
     margin: 0;
     transition: color 0.3s ease;
-}
+    }
 
 .category-card:hover .category-name {
     color: var(--primary-color);
