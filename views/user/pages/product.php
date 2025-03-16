@@ -848,6 +848,29 @@ include_once __DIR__ . '/../layouts/navbar.php';
     .loading-element {
         animation: pulse 1.5s infinite;
     }
+    
+    @keyframes heartBeat {
+        0% { transform: scale(1); }
+        14% { transform: scale(1.3); }
+        28% { transform: scale(1); }
+        42% { transform: scale(1.3); }
+        70% { transform: scale(1); }
+    }
+    
+    .heart-beat {
+        animation: heartBeat 0.8s;
+        color: #fff;
+    }
+    
+    .clicking {
+        transform: scale(0.95);
+        transition: transform 0.2s;
+    }
+    
+    .product-card .add-to-wishlist.active {
+        background-color: #dc3545;
+        color: #fff;
+    }
 </style>
 
 <main class="product-page py-5">
@@ -1912,35 +1935,230 @@ document.addEventListener('DOMContentLoaded', function() {
             
             const productId = this.getAttribute('data-product-id');
             
+            // Lưu trạng thái ban đầu để khôi phục nếu có lỗi
+            const originalState = {
+                classes: Array.from(this.classList),
+                content: this.innerHTML,
+                disabled: this.disabled
+            };
+            
             // Hiệu ứng phản hồi ngay lập tức
             this.classList.add('clicking');
             setTimeout(() => this.classList.remove('clicking'), 200);
             
-            // Chuyển đổi trạng thái trước khi gửi AJAX
-            if (this.classList.contains('btn-danger')) {
-                this.classList.remove('btn-danger');
-                this.classList.add('btn-outline-primary');
-                this.querySelector('i').classList.remove('bxs-heart');
-                this.querySelector('i').classList.add('bx-heart');
-            } else {
-                this.classList.remove('btn-outline-primary');
-                this.classList.add('btn-danger');
-                this.querySelector('i').classList.remove('bx-heart');
-                this.querySelector('i').classList.add('bxs-heart');
-            }
+            // Hiển thị trạng thái loading
+            this.disabled = true;
+            const originalIcon = this.querySelector('i').className;
+            this.querySelector('i').className = 'bx bx-loader-alt bx-spin me-1';
             
-            // AJAX xử lý trong nền
-            fetch('/api/wishlist.php', {
+            // Gửi request đến chính trang hiện tại thay vì API riêng biệt
+            const formData = new FormData();
+            formData.append('action', 'toggle_wishlist');
+            formData.append('product_id', productId);
+            
+            fetch(window.location.href, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: `product_id=${productId}&action=toggle`
-            }).catch(error => {
+                body: formData
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`Network response was not ok: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(result => {
+                if (result.status === 'success') {
+                    // Cập nhật trạng thái nút dựa trên phản hồi
+                    if (result.added) {
+                        this.classList.remove('btn-outline-primary');
+                        this.classList.add('btn-danger');
+                        this.innerHTML = '<i class="bx bxs-heart me-1"></i> <span class="d-none d-md-inline">Đã yêu thích</span>';
+                        
+                        // Hiệu ứng heart beat
+                        const heartIcon = this.querySelector('i');
+                        heartIcon.classList.add('heart-beat');
+                        setTimeout(() => heartIcon.classList.remove('heart-beat'), 800);
+                        
+                        // Hiển thị thông báo
+                        showToast('success', 'Đã thêm vào danh sách yêu thích');
+                    } else {
+                        this.classList.remove('btn-danger');
+                        this.classList.add('btn-outline-primary');
+                        this.innerHTML = '<i class="bx bx-heart me-1"></i> <span class="d-none d-md-inline">Yêu thích</span>';
+                        
+                        // Hiển thị thông báo
+                        showToast('info', 'Đã xóa khỏi danh sách yêu thích');
+                    }
+                } else if (result.error === 'login_required') {
+                    // Khôi phục trạng thái ban đầu
+                    restoreButtonState(this, originalState);
+                    
+                    // Hiển thị yêu cầu đăng nhập
+                    Swal.fire({
+                        title: 'Cần đăng nhập',
+                        text: 'Vui lòng đăng nhập để sử dụng tính năng này',
+                        icon: 'info',
+                        showCancelButton: true,
+                        confirmButtonText: 'Đăng nhập ngay',
+                        cancelButtonText: 'Để sau'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            window.location.href = '/views/user/pages/login.php?redirect=' + encodeURIComponent(window.location.href);
+                        }
+                    });
+                } else {
+                    // Xử lý lỗi khác
+                    throw new Error(result.message || 'Đã xảy ra lỗi không xác định');
+                }
+            })
+            .catch(error => {
                 console.error('Lỗi khi cập nhật wishlist:', error);
+                
+                // Khôi phục trạng thái ban đầu
+                restoreButtonState(this, originalState);
+                
+                // Hiển thị thông báo lỗi
+                showToast('error', 'Không thể cập nhật yêu thích. Vui lòng thử lại sau.');
+            })
+            .finally(() => {
+                // Mở khóa nút
+                this.disabled = false;
             });
         });
     }
+    
+    // Thêm hàm khôi phục trạng thái nút
+    function restoreButtonState(button, originalState) {
+        // Xóa tất cả các class
+        button.className = '';
+        
+        // Thêm lại các class ban đầu
+        originalState.classes.forEach(cls => button.classList.add(cls));
+        
+        // Khôi phục nội dung
+        button.innerHTML = originalState.content;
+        
+        // Khôi phục trạng thái disabled
+        button.disabled = originalState.disabled;
+    }
+    
+    // Thêm hàm hiển thị toast
+    function showToast(icon, message) {
+        if (typeof Swal !== 'undefined') {
+            const Toast = Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 3000,
+                timerProgressBar: true,
+                didOpen: (toast) => {
+                    toast.addEventListener('mouseenter', Swal.stopTimer)
+                    toast.addEventListener('mouseleave', Swal.resumeTimer)
+                }
+            });
+            
+            Toast.fire({
+                icon: icon,
+                title: message
+            });
+        } else {
+            // Fallback nếu không có SweetAlert
+            alert(message);
+        }
+    }
+    
+    // Hiệu ứng cho nút yêu thích trong sản phẩm liên quan cũng cần được cập nhật
+    document.querySelectorAll('.related-products .add-to-wishlist').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const productId = this.getAttribute('data-product-id');
+            const originalContent = this.innerHTML;
+            
+            // Hiển thị loading
+            this.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i>';
+            this.disabled = true;
+            
+            // Tạo form data
+            const formData = new FormData();
+            formData.append('action', 'toggle_wishlist');
+            formData.append('product_id', productId);
+            
+            // Gửi request
+            fetch(window.location.href, {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.status === 'success') {
+                    if (result.added) {
+                        this.innerHTML = '<i class="bx bxs-heart"></i>';
+                        this.classList.add('active');
+                        showToast('success', 'Đã thêm vào danh sách yêu thích');
+                    } else {
+                        this.innerHTML = '<i class="bx bx-heart"></i>';
+                        this.classList.remove('active');
+                        showToast('info', 'Đã xóa khỏi danh sách yêu thích');
+                    }
+                } else if (result.error === 'login_required') {
+                    this.innerHTML = originalContent;
+                    
+                    Swal.fire({
+                        title: 'Cần đăng nhập',
+                        text: 'Vui lòng đăng nhập để sử dụng tính năng này',
+                        icon: 'info',
+                        showCancelButton: true,
+                        confirmButtonText: 'Đăng nhập ngay',
+                        cancelButtonText: 'Để sau'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            window.location.href = '/views/user/pages/login.php?redirect=' + encodeURIComponent(window.location.href);
+                        }
+                    });
+                } else {
+                    throw new Error(result.message || 'Đã xảy ra lỗi');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                this.innerHTML = originalContent;
+                showToast('error', 'Không thể cập nhật yêu thích');
+            })
+            .finally(() => {
+                this.disabled = false;
+            });
+        });
+    });
+    
+    // Thêm CSS cho hiệu ứng heart beat
+    const style = document.createElement('style');
+    style.innerHTML = `
+        @keyframes heartBeat {
+            0% { transform: scale(1); }
+            14% { transform: scale(1.3); }
+            28% { transform: scale(1); }
+            42% { transform: scale(1.3); }
+            70% { transform: scale(1); }
+        }
+        
+        .heart-beat {
+            animation: heartBeat 0.8s;
+            color: #fff;
+        }
+        
+        .clicking {
+            transform: scale(0.95);
+            transition: transform 0.2s;
+        }
+        
+        .product-card .add-to-wishlist.active {
+            background-color: #dc3545;
+            color: #fff;
+        }
+    `;
+    document.head.appendChild(style);
     
     // Khởi tạo và sửa lỗi sự kiện click trên tất cả các nút
     document.querySelectorAll('button, .btn').forEach(button => {

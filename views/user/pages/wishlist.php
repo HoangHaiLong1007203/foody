@@ -614,38 +614,284 @@ document.addEventListener('DOMContentLoaded', function() {
     // Chạy lại sau khi trang đã load hoàn toàn
     window.addEventListener('load', fixAlignment);
     
-    // Xử lý các nút thêm vào giỏ hàng
+    // Toast notification function
+    function showToast(icon, message) {
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 3000,
+            timerProgressBar: true,
+            didOpen: (toast) => {
+                toast.addEventListener('mouseenter', Swal.stopTimer)
+                toast.addEventListener('mouseleave', Swal.resumeTimer)
+            }
+        });
+        
+        Toast.fire({
+            icon: icon,
+            title: message
+        });
+    }
+    
+    // Xử lý các nút thêm vào giỏ hàng với AJAX
     document.querySelectorAll('[name="action"][value="add_to_cart"]').forEach(input => {
         const form = input.form;
         const submitButton = form.querySelector('button[type="submit"]');
         
         form.addEventListener('submit', function(e) {
+            e.preventDefault(); // Prevent traditional form submit
+            
+            const productId = this.querySelector('[name="product_id"]').value;
             const originalText = submitButton.innerHTML;
+            
+            // Show loading state
             submitButton.innerHTML = '<i class="bx bx-loader-alt bx-spin me-1"></i> Đang thêm...';
             submitButton.disabled = true;
             
-            // Đặt lại nút sau khi form đã submit
-            setTimeout(() => {
+            // Send AJAX request to add to cart
+            fetch('/views/user/pages/wishlist.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `action=add_to_cart&product_id=${productId}`
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                // Success animation
                 submitButton.innerHTML = '<i class="bx bx-check me-1"></i> Đã thêm';
+                showToast('success', 'Đã thêm sản phẩm vào giỏ hàng');
                 
-                // Phục hồi nút sau 2 giây
+                // Update cart count if there's a cart counter in header
+                updateCartCounter();
+                
+                // Restore button after delay
                 setTimeout(() => {
                     submitButton.innerHTML = originalText;
                     submitButton.disabled = false;
                 }, 2000);
-            }, 500);
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                submitButton.innerHTML = originalText;
+                submitButton.disabled = false;
+                showToast('error', 'Không thể thêm vào giỏ hàng. Vui lòng thử lại.');
+            });
         });
     });
     
-    // Đánh dấu các thông báo để tự động ẩn sau 5 giây
+    // AJAX xử lý xóa sản phẩm khỏi wishlist
+    document.querySelectorAll('.wishlist-actions form').forEach(form => {
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const wishlistId = this.querySelector('[name="wishlist_id"]').value;
+            const wishlistCard = this.closest('.col-12');
+            
+            if (!confirm('Bạn có chắc chắn muốn xóa sản phẩm này khỏi danh sách yêu thích?')) {
+                return;
+            }
+            
+            // Add loading effect
+            const removeBtn = this.querySelector('button');
+            const originalBtnHtml = removeBtn.innerHTML;
+            removeBtn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i>';
+            removeBtn.disabled = true;
+            
+            fetch('/api/user/wishlist.php?action=remove', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `product_id=${wishlistId}`
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.status === 'success') {
+                    // Animate removal
+                    wishlistCard.style.opacity = '0';
+                    wishlistCard.style.transform = 'translateY(-20px)';
+                    wishlistCard.style.transition = 'all 0.3s ease';
+                    
+                    setTimeout(() => {
+                        wishlistCard.remove();
+                        
+                        // Check if wishlist is now empty
+                        const remainingItems = document.querySelectorAll('.wishlist-card');
+                        if (remainingItems.length === 0) {
+                            // Replace with empty state
+                            const cardBody = document.querySelector('.card-body');
+                            cardBody.innerHTML = `
+                                <div class="no-wishlist-items">
+                                    <i class="bx bx-heart"></i>
+                                    <h4>Danh sách yêu thích trống</h4>
+                                    <p class="text-muted mb-4">Bạn chưa có sản phẩm nào trong danh sách yêu thích</p>
+                                    <a href="/views/user/pages/shop.php" class="btn btn-primary px-4">
+                                        <i class="bx bx-shopping-bag me-1"></i> Khám phá sản phẩm
+                                    </a>
+                                </div>
+                            `;
+                            
+                            // Remove clear all button and footer
+                            const clearAllBtn = document.querySelector('form [name="action"][value="clear_wishlist"]');
+                            if (clearAllBtn) {
+                                clearAllBtn.closest('form').remove();
+                            }
+                            
+                            const cardFooter = document.querySelector('.card-footer');
+                            if (cardFooter) {
+                                cardFooter.remove();
+                            }
+                        }
+                        
+                        showToast('success', 'Đã xóa sản phẩm khỏi danh sách yêu thích');
+                    }, 300);
+                } else {
+                    // Restore button state
+                    removeBtn.innerHTML = originalBtnHtml;
+                    removeBtn.disabled = false;
+                    showToast('error', 'Không thể xóa sản phẩm. Vui lòng thử lại.');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                removeBtn.innerHTML = originalBtnHtml;
+                removeBtn.disabled = false;
+                showToast('error', 'Đã xảy ra lỗi. Vui lòng thử lại sau.');
+            });
+        });
+    });
+    
+    // AJAX xử lý xóa tất cả
+    const clearAllForm = document.querySelector('form [name="action"][value="clear_wishlist"]');
+    if (clearAllForm) {
+        clearAllForm.form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            if (!confirm('Bạn có chắc chắn muốn xóa tất cả sản phẩm khỏi danh sách yêu thích?')) {
+                return;
+            }
+            
+            // Add loading effect
+            const clearBtn = this.querySelector('button');
+            const originalBtnHtml = clearBtn.innerHTML;
+            clearBtn.innerHTML = '<i class="bx bx-loader-alt bx-spin me-1"></i> Đang xóa...';
+            clearBtn.disabled = true;
+            
+            fetch('/api/user/wishlist.php?action=clear', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                }
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.status === 'success') {
+                    // Replace with empty state
+                    const cardBody = document.querySelector('.card-body');
+                    cardBody.innerHTML = `
+                        <div class="no-wishlist-items">
+                            <i class="bx bx-heart"></i>
+                            <h4>Danh sách yêu thích trống</h4>
+                            <p class="text-muted mb-4">Bạn chưa có sản phẩm nào trong danh sách yêu thích</p>
+                            <a href="/views/user/pages/shop.php" class="btn btn-primary px-4">
+                                <i class="bx bx-shopping-bag me-1"></i> Khám phá sản phẩm
+                            </a>
+                        </div>
+                    `;
+                    
+                    // Remove clear all button and footer
+                    this.remove();
+                    
+                    const cardFooter = document.querySelector('.card-footer');
+                    if (cardFooter) {
+                        cardFooter.remove();
+                    }
+                    
+                    showToast('success', 'Đã xóa tất cả sản phẩm khỏi danh sách yêu thích');
+                } else {
+                    // Restore button state
+                    clearBtn.innerHTML = originalBtnHtml;
+                    clearBtn.disabled = false;
+                    showToast('error', 'Không thể xóa sản phẩm. Vui lòng thử lại.');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                clearBtn.innerHTML = originalBtnHtml;
+                clearBtn.disabled = false;
+                showToast('error', 'Đã xảy ra lỗi. Vui lòng thử lại sau.');
+            });
+        });
+    }
+    
+    // Function to update cart counter
+    function updateCartCounter() {
+        const cartCounters = document.querySelectorAll('.cart-counter');
+        if (cartCounters.length === 0) return;
+        
+        fetch('/api/user/cart.php?action=count')
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    cartCounters.forEach(counter => {
+                        counter.textContent = data.count;
+                        
+                        // Flash animation
+                        counter.classList.add('flash-update');
+                        setTimeout(() => counter.classList.remove('flash-update'), 1000);
+                    });
+                }
+            })
+            .catch(error => console.error('Error updating cart count:', error));
+    }
+    
+    // Auto-dismiss alerts
     const alerts = document.querySelectorAll('.alert');
     alerts.forEach(alert => {
         setTimeout(() => {
-            const bsAlert = new bootstrap.Alert(alert);
-            bsAlert.close();
+            if (alert && alert.parentNode) {
+                // Check if Bootstrap is available
+                if (typeof bootstrap !== 'undefined') {
+                    const bsAlert = new bootstrap.Alert(alert);
+                    bsAlert.close();
+                } else {
+                    // Fallback to manual removal
+                    alert.classList.add('fade');
+                    setTimeout(() => alert.remove(), 150);
+                }
+            }
         }, 5000);
-    });
 });
 </script>
+
+<style>
+/* Additional styles for animations */
+@keyframes flash-update {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.3); background-color: #dc3545; }
+}
+
+.flash-update {
+    animation: flash-update 0.5s ease;
+}
+
+.wishlist-card {
+    position: relative;
+    transition: all 0.3s ease, opacity 0.3s ease, transform 0.3s ease;
+}
+
+.wishlist-actions button {
+    transition: all 0.2s ease;
+}
+
+.wishlist-actions button:hover {
+    transform: scale(1.1);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+}
+</style>
 
 <?php include_once __DIR__ . '/../layouts/footer.php'; ?>
