@@ -1,4 +1,12 @@
 <?php
+// Bật báo cáo lỗi để dễ dàng debug
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
+// Đảm bảo không có output nào trước header
+ob_start();
+
 session_start();
 header('Content-Type: application/json');
 
@@ -9,7 +17,39 @@ if (!isset($_SESSION['admin_user_id'])) {
 }
 
 // Kết nối CSDL
-$conn = require_once $_SERVER['DOCUMENT_ROOT'] . '/config/database.php';
+try {
+    $conn = require_once $_SERVER['DOCUMENT_ROOT'] . '/config/database.php';
+    
+    // Kiểm tra kết nối bằng cách thực hiện truy vấn đơn giản
+    $testStmt = $conn->query("SELECT 1");
+    if (!$testStmt) {
+        throw new Exception("Không thể thực hiện truy vấn cơ bản");
+    }
+
+    // Kiểm tra cấu trúc bảng Users
+    $checkTableStmt = $conn->query("DESCRIBE Users");
+    if (!$checkTableStmt) {
+        throw new Exception("Bảng Users không tồn tại");
+    }
+    
+    // Lấy danh sách các cột
+    $columns = [];
+    while ($col = $checkTableStmt->fetch(PDO::FETCH_ASSOC)) {
+        $columns[] = $col['Field'];
+    }
+    
+    // Kiểm tra các cột cần thiết
+    $requiredColumns = ['user_id', 'username', 'email', 'first_name', 'last_name', 
+                       'role', 'status', 'created_at', 'updated_at', 'deleted_at'];
+    $missingColumns = array_diff($requiredColumns, $columns);
+    
+    if (!empty($missingColumns)) {
+        throw new Exception("Bảng Users thiếu các cột: " . implode(', ', $missingColumns));
+    }
+} catch (Exception $e) {
+    echo json_encode(['status' => 'error', 'message' => 'Lỗi kết nối cơ sở dữ liệu: ' . $e->getMessage()]);
+    exit();
+}
 
 // Lấy action từ request
 $action = $_GET['action'] ?? '';
@@ -17,22 +57,22 @@ $action = $_GET['action'] ?? '';
 try {
     switch ($action) {
         case 'list':
-            // Lấy tham số từ query string
+            // Lấy tham số từ request
             $page = isset($_GET['page']) ? intval($_GET['page']) : 1;
-            $limit = isset($_GET['limit']) ? intval($_GET['limit']) : 10;
-            $search = $_GET['search'] ?? '';
-            $role = $_GET['role'] ?? '';
-            $status = $_GET['status'] ?? '';
-            
-            // Tính offset
+            $limit = 10; // Số lượng người dùng mỗi trang
             $offset = ($page - 1) * $limit;
             
-            // Xây dựng query
+            $search = isset($_GET['search']) ? trim($_GET['search']) : '';
+            $role = isset($_GET['role']) ? trim($_GET['role']) : '';
+            $status = isset($_GET['status']) ? trim($_GET['status']) : '';
+            
+            // Xây dựng câu truy vấn
             $conditions = ["deleted_at IS NULL"]; // Chỉ lấy những người dùng chưa bị xóa
             $params = [];
             
             if (!empty($search)) {
-                $conditions[] = "(username LIKE :search OR email LIKE :search OR first_name LIKE :search OR last_name LIKE :search OR phone LIKE :search)";
+                // Đơn giản hóa điều kiện tìm kiếm
+                $conditions[] = "(username LIKE :search OR email LIKE :search OR CONCAT(first_name, ' ', last_name) LIKE :search)";
                 $params[':search'] = "%$search%";
             }
             
@@ -48,74 +88,95 @@ try {
             
             $whereClause = !empty($conditions) ? "WHERE " . implode(" AND ", $conditions) : "";
             
-            // Đếm tổng số người dùng
-            $countSql = "SELECT COUNT(*) FROM Users $whereClause";
-            $stmt = $conn->prepare($countSql);
-            
-            foreach ($params as $key => $value) {
-                $stmt->bindValue($key, $value);
-            }
-            
-            $stmt->execute();
-            $total = $stmt->fetchColumn();
-            
-            // Lấy danh sách người dùng
-            $sql = "SELECT user_id, username, email, first_name, last_name, phone, avatar, gender, 
-                    birthday, role, status, email_verified_at, last_login, created_at, updated_at 
-                    FROM Users $whereClause 
-                    ORDER BY created_at DESC 
-                    LIMIT :limit OFFSET :offset";
-            
-            $stmt = $conn->prepare($sql);
-            
-            $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-            $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
-            
-            foreach ($params as $key => $value) {
-                $stmt->bindValue($key, $value);
-            }
-            
-            $stmt->execute();
-            $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            
-            // Tính số trang
-            $totalPages = ceil($total / $limit);
-            
-            // Lấy thống kê người dùng
-            $statisticsSql = "SELECT 
-                                (SELECT COUNT(*) FROM Users WHERE deleted_at IS NULL) as total_users,
-                                (SELECT COUNT(*) FROM Users WHERE deleted_at IS NULL AND created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) as new_users,
-                                (SELECT COUNT(*) FROM Users WHERE deleted_at IS NULL AND status = 'inactive') as inactive_users,
-                                (SELECT COUNT(*) FROM Users WHERE deleted_at IS NULL AND last_login >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)) as online_users,
-                                (
-                                    SELECT 
-                                        CASE 
-                                            WHEN prev_month = 0 THEN 0
-                                            ELSE ROUND(((curr_month - prev_month) / prev_month) * 100, 1)
-                                        END
-                                    FROM (
-                                        SELECT 
-                                            (SELECT COUNT(*) FROM Users WHERE deleted_at IS NULL AND created_at >= DATE_FORMAT(NOW() ,'%Y-%m-01')) as curr_month,
-                                            (SELECT COUNT(*) FROM Users WHERE deleted_at IS NULL AND created_at >= DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 1 MONTH) ,'%Y-%m-01') AND created_at < DATE_FORMAT(NOW() ,'%Y-%m-01')) as prev_month
-                                    ) as growth
-                                ) as growth_rate";
-                                
-            $stmt = $conn->prepare($statisticsSql);
-            $stmt->execute();
-            $statistics = $stmt->fetch(PDO::FETCH_ASSOC);
-            
-            // Trả về kết quả
-            echo json_encode([
-                'status' => 'success',
-                'data' => $users,
-                'pagination' => [
+            try {
+                // Log để debug
+                error_log("Users where clause: $whereClause");
+                error_log("Users params: " . print_r($params, true));
+                
+                // Đếm tổng số người dùng - Tách biệt
+                $countSql = "SELECT COUNT(*) FROM Users $whereClause";
+                $countStmt = $conn->prepare($countSql);
+                
+                // Binding tham số cho query đếm
+                foreach ($params as $key => $value) {
+                    $type = is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR;
+                    $countStmt->bindValue($key, $value, $type);
+                }
+                
+                $countStmt->execute();
+                $totalUsers = $countStmt->fetchColumn();
+                
+                // Lấy danh sách người dùng với phân trang - Query mới
+                $listSql = "SELECT * FROM Users $whereClause ORDER BY created_at DESC LIMIT :limit OFFSET :offset";
+                $listStmt = $conn->prepare($listSql);
+                
+                // Binding tham số cho tìm kiếm và lọc
+                foreach ($params as $key => $value) {
+                    $type = is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR;
+                    $listStmt->bindValue($key, $value, $type);
+                }
+                
+                // Binding riêng biệt cho limit và offset
+                $listStmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+                $listStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+                
+                // Log để debug
+                error_log("Users list SQL: $listSql");
+                
+                $listStmt->execute();
+                $users = $listStmt->fetchAll(PDO::FETCH_ASSOC);
+                
+                // Tính toán thông tin phân trang
+                $totalPages = ceil($totalUsers / $limit);
+                $pagination = [
                     'page' => $page,
                     'limit' => $limit,
-                    'total' => $total,
+                    'total' => $totalUsers,
                     'total_pages' => $totalPages
-                ],
-                'statistics' => $statistics
-            ]);
+                ];
+                
+                // Lấy thống kê người dùng
+                $statisticsSql = "SELECT 
+                                    (SELECT COUNT(*) FROM Users WHERE deleted_at IS NULL) as total_users,
+                                    (SELECT COUNT(*) FROM Users WHERE deleted_at IS NULL AND created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) as new_users,
+                                    (SELECT COUNT(*) FROM Users WHERE deleted_at IS NULL AND status = 'inactive') as inactive_users,
+                                    (SELECT COUNT(*) FROM Users WHERE deleted_at IS NULL AND last_login >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)) as online_users,
+                                    (
+                                        SELECT 
+                                            CASE 
+                                                WHEN prev_month = 0 THEN 0
+                                                ELSE ROUND(((curr_month - prev_month) / prev_month) * 100, 1)
+                                            END
+                                        FROM (
+                                            SELECT 
+                                                (SELECT COUNT(*) FROM Users WHERE deleted_at IS NULL AND created_at >= DATE_FORMAT(NOW() ,'%Y-%m-01')) as curr_month,
+                                                (SELECT COUNT(*) FROM Users WHERE deleted_at IS NULL AND created_at >= DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 1 MONTH) ,'%Y-%m-01') AND created_at < DATE_FORMAT(NOW() ,'%Y-%m-01')) as prev_month
+                                        ) as growth
+                                    ) as growth_rate";
+                                    
+                $stmt = $conn->prepare($statisticsSql);
+                $stmt->execute();
+                $statistics = $stmt->fetch(PDO::FETCH_ASSOC);
+                
+                echo json_encode([
+                    'status' => 'success',
+                    'data' => $users,
+                    'pagination' => $pagination,
+                    'statistics' => $statistics
+                ]);
+            } catch (PDOException $e) {
+                // Log chi tiết hơn để debug
+                error_log("List users SQL error: " . $e->getMessage());
+                error_log("SQL: " . ($listSql ?? 'SQL query not defined'));
+                error_log("Params: " . json_encode($params));
+                error_log("Limit: $limit, Offset: $offset");
+                
+                echo json_encode([
+                    'status' => 'error', 
+                    'message' => 'Lỗi cơ sở dữ liệu: ' . $e->getMessage()
+                ]);
+                exit();
+            }
             break;
             
         case 'detail':
@@ -442,4 +503,7 @@ try {
 } catch (PDOException $e) {
     error_log($e->getMessage());
     echo json_encode(['status' => 'error', 'message' => 'Lỗi cơ sở dữ liệu: ' . $e->getMessage()]);
+} catch (Exception $e) {
+    error_log($e->getMessage());
+    echo json_encode(['status' => 'error', 'message' => 'Lỗi: ' . $e->getMessage()]);
 }

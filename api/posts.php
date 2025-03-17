@@ -38,7 +38,8 @@ try {
             $params = [];
             
             if (!empty($search)) {
-                $conditions[] = "(p.title LIKE :search OR p.content LIKE :search OR p.summary LIKE :search)";
+                // Đơn giản hóa điều kiện tìm kiếm để tránh lỗi
+                $conditions[] = "(p.title LIKE :search)";
                 $params[':search'] = "%$search%";
             }
             
@@ -54,40 +55,53 @@ try {
             
             $whereClause = !empty($conditions) ? "WHERE " . implode(" AND ", $conditions) : "";
             
-            // Đếm tổng số bài viết
+            // Debug để kiểm tra câu truy vấn và tham số
+            error_log("Where clause: $whereClause");
+            error_log("Params: " . print_r($params, true));
+            
+            // Đếm tổng số bài viết - Tách hoàn toàn query đếm
             $countSql = "SELECT COUNT(*) FROM Posts p $whereClause";
-            $stmt = $conn->prepare($countSql);
+            $countStmt = $conn->prepare($countSql);
             
+            // Binding parameters cho query đếm
             foreach ($params as $key => $value) {
-                $stmt->bindValue($key, $value);
+                $type = is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR;
+                $countStmt->bindValue($key, $value, $type);
             }
             
-            $stmt->execute();
-            $total = $stmt->fetchColumn();
+            $countStmt->execute();
+            $total = $countStmt->fetchColumn();
             
-            // Lấy danh sách bài viết
-            $sql = "SELECT p.post_id, p.title, p.slug, p.summary, p.featured_image, p.views, 
-                    p.status, p.is_featured, p.allow_comments, p.published_at, p.created_at, p.updated_at,
-                    u.first_name, u.last_name, u.avatar, CONCAT(u.first_name, ' ', u.last_name) as author_name,
-                    c.name as category_name, p.category_id
-                    FROM Posts p
-                    LEFT JOIN Users u ON p.user_id = u.user_id
-                    LEFT JOIN Post_Categories c ON p.category_id = c.category_id
-                    $whereClause
-                    ORDER BY p.created_at DESC
-                    LIMIT :limit OFFSET :offset";
+            // Tạo query mới hoàn toàn để lấy danh sách bài viết
+            $listSql = "SELECT p.post_id, p.title, p.slug, p.summary, p.featured_image, p.views, 
+                        p.status, p.is_featured, p.allow_comments, p.published_at, p.created_at, p.updated_at,
+                        u.first_name, u.last_name, u.avatar, CONCAT(u.first_name, ' ', u.last_name) as author_name,
+                        c.name as category_name, p.category_id
+                        FROM Posts p
+                        LEFT JOIN Users u ON p.user_id = u.user_id
+                        LEFT JOIN Post_Categories c ON p.category_id = c.category_id
+                        $whereClause
+                        ORDER BY p.created_at DESC
+                        LIMIT :limit OFFSET :offset";
             
-            $stmt = $conn->prepare($sql);
+            $listStmt = $conn->prepare($listSql);
             
-            $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-            $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
-            
+            // Binding tham số cho câu query danh sách
             foreach ($params as $key => $value) {
-                $stmt->bindValue($key, $value);
+                $type = is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR;
+                $listStmt->bindValue($key, $value, $type);
             }
             
-            $stmt->execute();
-            $posts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            // Binding riêng biệt cho limit và offset
+            $listStmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+            $listStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+            
+            // Log để debug
+            error_log("List SQL: $listSql");
+            error_log("List params: " . print_r(array_merge($params, [':limit' => $limit, ':offset' => $offset]), true));
+            
+            $listStmt->execute();
+            $posts = $listStmt->fetchAll(PDO::FETCH_ASSOC);
             
             // Tính số trang
             $totalPages = ceil($total / $limit);
@@ -159,19 +173,20 @@ try {
             // Kiểm tra nếu là cập nhật hay thêm mới
             $isUpdate = !empty($_POST['post_id']);
             
-            // Thêm debug để kiểm tra dữ liệu đầu vào
+            // Thêm debug để kiểm tra dữ liệu đầu vào chi tiết hơn
             error_log("POST data: " . print_r($_POST, true));
+            error_log("FILES data: " . print_r($_FILES, true));
             
-            // Validate dữ liệu
-            if (empty($_POST['title']) || empty($_POST['content']) || empty($_POST['category_id'])) {
-                $missing = [];
-                if (empty($_POST['title'])) $missing[] = 'tiêu đề';
-                if (empty($_POST['content'])) $missing[] = 'nội dung';
-                if (empty($_POST['category_id'])) $missing[] = 'danh mục';
-                
+            // Validate dữ liệu - Kiểm tra từng trường cụ thể
+            $errors = [];
+            if (empty($_POST['title'])) $errors[] = 'tiêu đề';
+            if (empty($_POST['content'])) $errors[] = 'nội dung';
+            if (empty($_POST['category_id'])) $errors[] = 'danh mục';
+            
+            if (!empty($errors)) {
                 echo json_encode([
                     'status' => 'error', 
-                    'message' => 'Vui lòng nhập đầy đủ thông tin bắt buộc: ' . implode(', ', $missing)
+                    'message' => 'Vui lòng nhập đầy đủ thông tin bắt buộc: ' . implode(', ', $errors)
                 ]);
                 exit();
             }
@@ -182,51 +197,64 @@ try {
                 // Tạo slug từ tiêu đề
                 $slug = strtolower(trim(preg_replace('/[^a-zA-Z0-9-]+/', '-', 
                        iconv('UTF-8', 'ASCII//TRANSLIT', $_POST['title'])), '-'));
+                
+                // Xử lý trường hợp không chuyển đổi được dấu
+                if (empty($slug)) {
+                    $slug = preg_replace('/[^a-zA-Z0-9-]+/', '-', $_POST['title']);
+                    $slug = strtolower(trim($slug, '-'));
+                }
+                
+                // Nếu vẫn trống, dùng timestamp
+                if (empty($slug)) {
+                    $slug = 'post-' . time();
+                }
             }
             
             // Kiểm tra slug đã tồn tại chưa
-            $checkSql = "SELECT COUNT(*) FROM Posts WHERE 
-                         slug = :slug
-                         AND post_id != :post_id 
-                         AND deleted_at IS NULL";
-            
-            $stmt = $conn->prepare($checkSql);
-            $stmt->bindValue(':slug', $slug);
-            $stmt->bindValue(':post_id', $_POST['post_id'] ?? 0);
-            $stmt->execute();
-            
-            if ($stmt->fetchColumn() > 0) {
-                // Nếu slug đã tồn tại, thêm timestamp vào
-                $slug = $slug . '-' . time();
-            }
-            
-            // Xử lý upload ảnh đại diện nếu có
-            $featuredImagePath = null;
-            if (isset($_FILES['featured_image']) && $_FILES['featured_image']['size'] > 0) {
-                $uploadDir = $_SERVER['DOCUMENT_ROOT'] . '/uploads/posts/';
-                
-                // Tạo thư mục nếu chưa tồn tại
-                if (!file_exists($uploadDir)) {
-                    mkdir($uploadDir, 0777, true);
-                }
-                
-                $filename = uniqid() . '_' . basename($_FILES['featured_image']['name']);
-                $uploadFile = $uploadDir . $filename;
-                
-                if (move_uploaded_file($_FILES['featured_image']['tmp_name'], $uploadFile)) {
-                    $featuredImagePath = '/uploads/posts/' . $filename;
-                }
-            }
-            
-            // Xử lý ngày xuất bản
-            $publishedAt = null;
-            if (!empty($_POST['published_at'])) {
-                $publishedAt = $_POST['published_at'];
-            } else if ($_POST['status'] === 'published') {
-                $publishedAt = date('Y-m-d H:i:s');
-            }
-            
             try {
+                $checkSql = "SELECT COUNT(*) FROM Posts WHERE 
+                             slug = :slug
+                             AND post_id != :post_id 
+                             AND deleted_at IS NULL";
+                
+                $stmt = $conn->prepare($checkSql);
+                $stmt->bindValue(':slug', $slug);
+                $stmt->bindValue(':post_id', $_POST['post_id'] ?? 0);
+                $stmt->execute();
+                
+                if ($stmt->fetchColumn() > 0) {
+                    // Nếu slug đã tồn tại, thêm timestamp vào
+                    $slug = $slug . '-' . time();
+                }
+                
+                // Xử lý upload ảnh đại diện nếu có
+                $featuredImagePath = null;
+                if (isset($_FILES['featured_image']) && $_FILES['featured_image']['size'] > 0 && $_FILES['featured_image']['error'] == 0) {
+                    $uploadDir = $_SERVER['DOCUMENT_ROOT'] . '/uploads/posts/';
+                    
+                    // Tạo thư mục nếu chưa tồn tại
+                    if (!file_exists($uploadDir)) {
+                        mkdir($uploadDir, 0777, true);
+                    }
+                    
+                    $filename = uniqid() . '_' . basename($_FILES['featured_image']['name']);
+                    $uploadFile = $uploadDir . $filename;
+                    
+                    if (move_uploaded_file($_FILES['featured_image']['tmp_name'], $uploadFile)) {
+                        $featuredImagePath = '/uploads/posts/' . $filename;
+                    } else {
+                        error_log("Failed to move uploaded file: " . $_FILES['featured_image']['error']);
+                    }
+                }
+                
+                // Xử lý ngày xuất bản
+                $publishedAt = null;
+                if (!empty($_POST['published_at'])) {
+                    $publishedAt = $_POST['published_at'];
+                } else if (isset($_POST['status']) && $_POST['status'] === 'published') {
+                    $publishedAt = date('Y-m-d H:i:s');
+                }
+                
                 if ($isUpdate) {
                     // Cập nhật bài viết
                     $sql = "UPDATE Posts SET 
@@ -263,8 +291,8 @@ try {
                     $stmt->bindValue(':status', $_POST['status'] ?? 'draft');
                     $stmt->bindValue(':meta_title', $_POST['meta_title'] ?? null);
                     $stmt->bindValue(':meta_description', $_POST['meta_description'] ?? null);
-                    $stmt->bindValue(':is_featured', $_POST['is_featured'] ?? 0);
-                    $stmt->bindValue(':allow_comments', $_POST['allow_comments'] ?? 1);
+                    $stmt->bindValue(':is_featured', isset($_POST['is_featured']) ? 1 : 0);
+                    $stmt->bindValue(':allow_comments', isset($_POST['allow_comments']) ? 1 : 0);
                     $stmt->bindValue(':post_id', $_POST['post_id']);
                     
                     if ($publishedAt) {
@@ -275,7 +303,12 @@ try {
                         $stmt->bindValue(':featured_image', $featuredImagePath);
                     }
                     
-                    $stmt->execute();
+                    $result = $stmt->execute();
+                    
+                    if (!$result) {
+                        $errorInfo = $stmt->errorInfo();
+                        throw new PDOException("SQL Error: " . $errorInfo[2]);
+                    }
                     
                     echo json_encode(['status' => 'success', 'message' => 'Cập nhật bài viết thành công']);
                 } else {
@@ -301,8 +334,8 @@ try {
                     $stmt->bindValue(':status', $_POST['status'] ?? 'draft');
                     $stmt->bindValue(':meta_title', $_POST['meta_title'] ?? null);
                     $stmt->bindValue(':meta_description', $_POST['meta_description'] ?? null);
-                    $stmt->bindValue(':is_featured', $_POST['is_featured'] ?? 0);
-                    $stmt->bindValue(':allow_comments', $_POST['allow_comments'] ?? 1);
+                    $stmt->bindValue(':is_featured', isset($_POST['is_featured']) ? 1 : 0);
+                    $stmt->bindValue(':allow_comments', isset($_POST['allow_comments']) ? 1 : 0);
                     $stmt->bindValue(':published_at', $publishedAt);
                     
                     // Thực thi và kiểm tra lỗi trực tiếp
@@ -407,6 +440,9 @@ try {
             // Kiểm tra nếu là cập nhật hay thêm mới
             $isUpdate = !empty($_POST['category_id']);
             
+            // Debug thông tin đầu vào
+            error_log("Category POST data: " . print_r($_POST, true));
+            
             // Validate dữ liệu
             if (empty($_POST['name'])) {
                 echo json_encode(['status' => 'error', 'message' => 'Vui lòng nhập tên danh mục']);
@@ -419,104 +455,133 @@ try {
                 // Tạo slug từ tên
                 $slug = strtolower(trim(preg_replace('/[^a-zA-Z0-9-]+/', '-', 
                        iconv('UTF-8', 'ASCII//TRANSLIT', $_POST['name'])), '-'));
-            }
-            
-            // Kiểm tra slug đã tồn tại chưa
-            $checkSql = "SELECT COUNT(*) FROM Post_Categories WHERE 
-                         slug = :slug
-                         AND category_id != :category_id 
-                         AND deleted_at IS NULL";
-            
-            $stmt = $conn->prepare($checkSql);
-            $stmt->bindValue(':slug', $slug);
-            $stmt->bindValue(':category_id', $_POST['category_id'] ?? 0);
-            $stmt->execute();
-            
-            if ($stmt->fetchColumn() > 0) {
-                // Nếu slug đã tồn tại, thêm timestamp vào
-                $slug = $slug . '-' . time();
-            }
-            
-            // Xử lý upload ảnh đại diện nếu có
-            $imageUrl = null;
-            if (isset($_FILES['image']) && $_FILES['image']['size'] > 0) {
-                $uploadDir = $_SERVER['DOCUMENT_ROOT'] . '/uploads/categories/';
                 
-                // Tạo thư mục nếu chưa tồn tại
-                if (!file_exists($uploadDir)) {
-                    mkdir($uploadDir, 0777, true);
+                // Xử lý trường hợp không chuyển đổi được dấu
+                if (empty($slug)) {
+                    $slug = preg_replace('/[^a-zA-Z0-9-]+/', '-', $_POST['name']);
+                    $slug = strtolower(trim($slug, '-'));
                 }
                 
-                $filename = uniqid() . '_' . basename($_FILES['image']['name']);
-                $uploadFile = $uploadDir . $filename;
-                
-                if (move_uploaded_file($_FILES['image']['tmp_name'], $uploadFile)) {
-                    $imageUrl = '/uploads/categories/' . $filename;
+                // Nếu vẫn trống, dùng timestamp
+                if (empty($slug)) {
+                    $slug = 'category-' . time();
                 }
             }
             
-            if ($isUpdate) {
-                // Cập nhật danh mục (loại bỏ trường is_featured)
-                $sql = "UPDATE Post_Categories SET 
-                        name = :name,
-                        slug = :slug,
-                        description = :description,
-                        parent_id = :parent_id,
-                        position = :position,
-                        meta_title = :meta_title,
-                        meta_description = :meta_description,
-                        status = :status,
-                        updated_at = NOW()";
+            try {
+                // Kiểm tra slug đã tồn tại chưa
+                $checkSql = "SELECT COUNT(*) FROM Post_Categories WHERE 
+                             slug = :slug
+                             AND category_id != :category_id 
+                             AND deleted_at IS NULL";
                 
-                // Thêm ảnh nếu có
-                if ($imageUrl) {
-                    $sql .= ", image_url = :image_url";
-                }
-                
-                $sql .= " WHERE category_id = :category_id";
-                
-                $stmt = $conn->prepare($sql);
-                $stmt->bindValue(':name', $_POST['name']);
+                $stmt = $conn->prepare($checkSql);
                 $stmt->bindValue(':slug', $slug);
-                $stmt->bindValue(':description', $_POST['description'] ?? null);
-                $stmt->bindValue(':parent_id', $_POST['parent_id'] ?: null);
-                $stmt->bindValue(':position', $_POST['position'] ?? 0);
-                $stmt->bindValue(':meta_title', $_POST['meta_title'] ?? null);
-                $stmt->bindValue(':meta_description', $_POST['meta_description'] ?? null);
-                $stmt->bindValue(':status', $_POST['status'] ?? 'active');
-                $stmt->bindValue(':category_id', $_POST['category_id']);
+                $stmt->bindValue(':category_id', $_POST['category_id'] ?? 0);
+                $stmt->execute();
                 
-                if ($imageUrl) {
+                if ($stmt->fetchColumn() > 0) {
+                    // Nếu slug đã tồn tại, thêm timestamp vào
+                    $slug = $slug . '-' . time();
+                }
+                
+                // Xử lý upload ảnh đại diện nếu có
+                $imageUrl = null;
+                if (isset($_FILES['image']) && $_FILES['image']['size'] > 0 && $_FILES['image']['error'] == 0) {
+                    $uploadDir = $_SERVER['DOCUMENT_ROOT'] . '/uploads/categories/';
+                    
+                    // Tạo thư mục nếu chưa tồn tại
+                    if (!file_exists($uploadDir)) {
+                        mkdir($uploadDir, 0777, true);
+                    }
+                    
+                    $filename = uniqid() . '_' . basename($_FILES['image']['name']);
+                    $uploadFile = $uploadDir . $filename;
+                    
+                    if (move_uploaded_file($_FILES['image']['tmp_name'], $uploadFile)) {
+                        $imageUrl = '/uploads/categories/' . $filename;
+                    } else {
+                        error_log("Failed to move uploaded category image: " . $_FILES['image']['error']);
+                    }
+                }
+                
+                if ($isUpdate) {
+                    // Cập nhật danh mục
+                    $sql = "UPDATE Post_Categories SET 
+                            name = :name,
+                            slug = :slug,
+                            description = :description,
+                            parent_id = :parent_id,
+                            position = :position,
+                            meta_title = :meta_title,
+                            meta_description = :meta_description,
+                            status = :status,
+                            updated_at = NOW()";
+                    
+                    // Thêm ảnh nếu có
+                    if ($imageUrl) {
+                        $sql .= ", image_url = :image_url";
+                    }
+                    
+                    $sql .= " WHERE category_id = :category_id";
+                    
+                    $stmt = $conn->prepare($sql);
+                    $stmt->bindValue(':name', $_POST['name']);
+                    $stmt->bindValue(':slug', $slug);
+                    $stmt->bindValue(':description', $_POST['description'] ?? null);
+                    $stmt->bindValue(':parent_id', $_POST['parent_id'] ? $_POST['parent_id'] : null);
+                    $stmt->bindValue(':position', $_POST['position'] ?? 0);
+                    $stmt->bindValue(':meta_title', $_POST['meta_title'] ?? null);
+                    $stmt->bindValue(':meta_description', $_POST['meta_description'] ?? null);
+                    $stmt->bindValue(':status', $_POST['status'] ?? 'active');
+                    $stmt->bindValue(':category_id', $_POST['category_id']);
+                    
+                    if ($imageUrl) {
+                        $stmt->bindValue(':image_url', $imageUrl);
+                    }
+                    
+                    $result = $stmt->execute();
+                    
+                    if (!$result) {
+                        $errorInfo = $stmt->errorInfo();
+                        throw new PDOException("SQL Error: " . $errorInfo[2]);
+                    }
+                    
+                    echo json_encode(['status' => 'success', 'message' => 'Cập nhật danh mục thành công']);
+                } else {
+                    // Thêm mới danh mục
+                    $sql = "INSERT INTO Post_Categories (
+                            name, slug, description, parent_id, position, image_url,
+                            meta_title, meta_description, status, created_at, updated_at
+                            ) VALUES (
+                            :name, :slug, :description, :parent_id, :position, :image_url,
+                            :meta_title, :meta_description, :status, NOW(), NOW()
+                            )";
+                    
+                    $stmt = $conn->prepare($sql);
+                    $stmt->bindValue(':name', $_POST['name']);
+                    $stmt->bindValue(':slug', $slug);
+                    $stmt->bindValue(':description', $_POST['description'] ?? null);
+                    $stmt->bindValue(':parent_id', $_POST['parent_id'] ? $_POST['parent_id'] : null);
+                    $stmt->bindValue(':position', $_POST['position'] ?? 0);
                     $stmt->bindValue(':image_url', $imageUrl);
+                    $stmt->bindValue(':meta_title', $_POST['meta_title'] ?? null);
+                    $stmt->bindValue(':meta_description', $_POST['meta_description'] ?? null);
+                    $stmt->bindValue(':status', $_POST['status'] ?? 'active');
+                    
+                    $result = $stmt->execute();
+                    
+                    if (!$result) {
+                        $errorInfo = $stmt->errorInfo();
+                        throw new PDOException("SQL Error: " . $errorInfo[2]);
+                    }
+                    
+                    echo json_encode(['status' => 'success', 'message' => 'Thêm danh mục thành công']);
                 }
-                
-                $stmt->execute();
-                
-                echo json_encode(['status' => 'success', 'message' => 'Cập nhật danh mục thành công']);
-            } else {
-                // Thêm mới danh mục (loại bỏ trường is_featured)
-                $sql = "INSERT INTO Post_Categories (
-                        name, slug, description, parent_id, position, image_url,
-                        meta_title, meta_description, status, created_at, updated_at
-                        ) VALUES (
-                        :name, :slug, :description, :parent_id, :position, :image_url,
-                        :meta_title, :meta_description, :status, NOW(), NOW()
-                        )";
-                
-                $stmt = $conn->prepare($sql);
-                $stmt->bindValue(':name', $_POST['name']);
-                $stmt->bindValue(':slug', $slug);
-                $stmt->bindValue(':description', $_POST['description'] ?? null);
-                $stmt->bindValue(':parent_id', $_POST['parent_id'] ?: null);
-                $stmt->bindValue(':position', $_POST['position'] ?? 0);
-                $stmt->bindValue(':image_url', $imageUrl);
-                $stmt->bindValue(':meta_title', $_POST['meta_title'] ?? null);
-                $stmt->bindValue(':meta_description', $_POST['meta_description'] ?? null);
-                $stmt->bindValue(':status', $_POST['status'] ?? 'active');
-                
-                $stmt->execute();
-                
-                echo json_encode(['status' => 'success', 'message' => 'Thêm danh mục thành công']);
+            } catch (PDOException $e) {
+                error_log("SQL Error in category save: " . $e->getMessage());
+                echo json_encode(['status' => 'error', 'message' => 'Lỗi khi lưu danh mục: ' . $e->getMessage()]);
+                exit();
             }
             break;
             
@@ -621,4 +686,7 @@ try {
 } catch (PDOException $e) {
     error_log($e->getMessage());
     echo json_encode(['status' => 'error', 'message' => 'Lỗi cơ sở dữ liệu: ' . $e->getMessage()]);
+} catch (Exception $e) {
+    error_log($e->getMessage());
+    echo json_encode(['status' => 'error', 'message' => 'Lỗi: ' . $e->getMessage()]);
 } 

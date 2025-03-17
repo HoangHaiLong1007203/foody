@@ -1,40 +1,66 @@
 <?php
-session_start();
-$conn = require_once $_SERVER['DOCUMENT_ROOT'] . '/config/database.php';
+// Bật báo cáo lỗi để dễ dàng debug
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
 
-// Kiểm tra đăng nhập
+// Đảm bảo không có output nào trước header
+ob_start();
+
+session_start();
+header('Content-Type: application/json');
+
+// Kiểm tra quyền admin
 if (!isset($_SESSION['admin_user_id'])) {
-    http_response_code(401);
-    echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+    echo json_encode(['status' => 'error', 'message' => 'Bạn không có quyền thực hiện thao tác này']);
     exit();
 }
 
-// Cấu hình header để trả về JSON
-header('Content-Type: application/json');
+// Kết nối CSDL
+try {
+    $conn = require_once $_SERVER['DOCUMENT_ROOT'] . '/config/database.php';
+    
+    // Kiểm tra kết nối bằng cách thực hiện truy vấn đơn giản
+    $testStmt = $conn->query("SELECT 1");
+    if (!$testStmt) {
+        throw new Exception("Không thể thực hiện truy vấn cơ bản");
+    }
 
-// Xử lý các action
+    // Kiểm tra bảng Reviews có tồn tại không
+    $checkTableStmt = $conn->query("SHOW TABLES LIKE 'Reviews'");
+    if ($checkTableStmt->rowCount() === 0) {
+        throw new Exception("Bảng Reviews không tồn tại");
+    }
+} catch (Exception $e) {
+    echo json_encode(['status' => 'error', 'message' => 'Lỗi kết nối cơ sở dữ liệu: ' . $e->getMessage()]);
+    exit();
+}
+
+// Lấy action từ request
 $action = $_GET['action'] ?? '';
 
 try {
-    switch($action) {
+    switch ($action) {
         case 'list':
             // Lấy tham số từ request
             $page = isset($_GET['page']) ? intval($_GET['page']) : 1;
             $limit = 10; // Số lượng đánh giá mỗi trang
             $offset = ($page - 1) * $limit;
             
-            $search = isset($_GET['search']) ? $_GET['search'] : '';
+            $search = isset($_GET['search']) ? trim($_GET['search']) : '';
             $product = isset($_GET['product']) ? intval($_GET['product']) : 0;
             $rating = isset($_GET['rating']) ? intval($_GET['rating']) : 0;
-            $status = isset($_GET['status']) ? $_GET['status'] : '';
+            $status = isset($_GET['status']) ? trim($_GET['status']) : '';
             
             // Xây dựng câu truy vấn
             $conditions = [];
             $params = [];
             
             if (!empty($search)) {
-                $conditions[] = "(r.title LIKE :search OR r.content LIKE :search)";
-                $params[':search'] = "%$search%";
+                // Sử dụng tham số có tên khác nhau cho tìm kiếm
+                $conditions[] = "(r.title LIKE :search_title OR r.content LIKE :search_content)";
+                $params[':search_title'] = "%$search%";
+                $params[':search_content'] = "%$search%";
             }
             
             if ($product > 0) {
@@ -54,70 +80,91 @@ try {
             
             $whereClause = !empty($conditions) ? "WHERE " . implode(" AND ", $conditions) : "";
             
-            // Đếm tổng số đánh giá
-            $countSql = "SELECT COUNT(*) FROM Reviews r $whereClause";
-            $stmt = $conn->prepare($countSql);
-            foreach ($params as $key => $value) {
-                $stmt->bindValue($key, $value);
+            try {
+                // Đếm tổng số đánh giá
+                $countSql = "SELECT COUNT(*) FROM Reviews r $whereClause";
+                $stmt = $conn->prepare($countSql);
+                
+                // Binding tham số
+                foreach ($params as $key => $value) {
+                    $stmt->bindValue($key, $value);
+                }
+                
+                $stmt->execute();
+                $totalReviews = $stmt->fetchColumn();
+                
+                // Lấy danh sách đánh giá với phân trang
+                $sql = "SELECT r.*, p.name as product_name, 
+                        (SELECT image_url FROM Product_Images pi WHERE pi.product_id = p.product_id AND pi.is_primary = TRUE LIMIT 1) as product_image, 
+                        CONCAT(u.first_name, ' ', u.last_name) as user_name, 
+                        v.name as variant_name
+                        FROM Reviews r
+                        LEFT JOIN Products p ON r.product_id = p.product_id
+                        LEFT JOIN Users u ON r.user_id = u.user_id
+                        LEFT JOIN Product_Variants v ON r.order_item_id IN (
+                            SELECT order_item_id FROM Order_Items WHERE variant_id = v.variant_id
+                        )
+                        $whereClause
+                        ORDER BY r.created_at DESC
+                        LIMIT :limit OFFSET :offset";
+                
+                $stmt = $conn->prepare($sql);
+                
+                // Binding tham số cho tìm kiếm và lọc
+                foreach ($params as $key => $value) {
+                    $stmt->bindValue($key, $value);
+                }
+                
+                // Binding tham số cho phân trang
+                $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+                $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+                
+                $stmt->execute();
+                $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                
+                // Lấy thống kê đánh giá
+                $statsSql = "SELECT 
+                    COUNT(*) as total_reviews,
+                    SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_reviews,
+                    SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved_reviews,
+                    SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected_reviews,
+                    AVG(rating) as avg_rating,
+                    SUM(CASE WHEN rating = 5 THEN 1 ELSE 0 END) as rating_5,
+                    SUM(CASE WHEN rating = 4 THEN 1 ELSE 0 END) as rating_4,
+                    SUM(CASE WHEN rating = 3 THEN 1 ELSE 0 END) as rating_3,
+                    SUM(CASE WHEN rating = 2 THEN 1 ELSE 0 END) as rating_2,
+                    SUM(CASE WHEN rating = 1 THEN 1 ELSE 0 END) as rating_1
+                    FROM Reviews";
+                
+                $statsStmt = $conn->query($statsSql);
+                $statistics = $statsStmt->fetch(PDO::FETCH_ASSOC);
+                
+                // Tính toán thông tin phân trang
+                $totalPages = ceil($totalReviews / $limit);
+                $pagination = [
+                    'page' => $page,
+                    'limit' => $limit,
+                    'total' => $totalReviews,
+                    'total_pages' => $totalPages
+                ];
+                
+                echo json_encode([
+                    'status' => 'success',
+                    'data' => $reviews,
+                    'pagination' => $pagination,
+                    'statistics' => $statistics
+                ]);
+            } catch (PDOException $e) {
+                error_log("List reviews SQL error: " . $e->getMessage());
+                error_log("SQL: $sql");
+                error_log("Params: " . json_encode($params));
+                
+                echo json_encode([
+                    'status' => 'error', 
+                    'message' => 'Lỗi cơ sở dữ liệu: ' . $e->getMessage()
+                ]);
+                exit();
             }
-            $stmt->execute();
-            $totalReviews = $stmt->fetchColumn();
-            
-            // Lấy danh sách đánh giá với phân trang
-            $sql = "SELECT r.*, p.name as product_name, 
-                    (SELECT pi.image_url FROM Product_Images pi WHERE pi.product_id = p.product_id AND pi.is_primary = TRUE LIMIT 1) as product_image, 
-                    CONCAT(u.first_name, ' ', u.last_name) as user_name, v.name as variant_name
-                    FROM Reviews r
-                    LEFT JOIN Products p ON r.product_id = p.product_id
-                    LEFT JOIN Users u ON r.user_id = u.user_id
-                    LEFT JOIN Product_Variants v ON r.order_item_id IN (
-                        SELECT order_item_id FROM Order_Items WHERE variant_id = v.variant_id
-                    )
-                    $whereClause
-                    ORDER BY r.created_at DESC
-                    LIMIT :limit OFFSET :offset";
-            
-            $stmt = $conn->prepare($sql);
-            foreach ($params as $key => $value) {
-                $stmt->bindValue($key, $value);
-            }
-            $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-            $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
-            $stmt->execute();
-            $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            
-            // Lấy thống kê đánh giá
-            $statsSql = "SELECT 
-                COUNT(*) as total_reviews,
-                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_reviews,
-                SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved_reviews,
-                SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected_reviews,
-                AVG(CASE WHEN status = 'approved' THEN rating ELSE NULL END) as avg_rating,
-                SUM(CASE WHEN rating = 5 THEN 1 ELSE 0 END) as rating_5,
-                SUM(CASE WHEN rating = 4 THEN 1 ELSE 0 END) as rating_4,
-                SUM(CASE WHEN rating = 3 THEN 1 ELSE 0 END) as rating_3,
-                SUM(CASE WHEN rating = 2 THEN 1 ELSE 0 END) as rating_2,
-                SUM(CASE WHEN rating = 1 THEN 1 ELSE 0 END) as rating_1
-                FROM Reviews";
-            
-            $statsStmt = $conn->query($statsSql);
-            $statistics = $statsStmt->fetch(PDO::FETCH_ASSOC);
-            
-            // Tính toán thông tin phân trang
-            $totalPages = ceil($totalReviews / $limit);
-            $pagination = [
-                'page' => $page,
-                'limit' => $limit,
-                'total' => $totalReviews,
-                'total_pages' => $totalPages
-            ];
-            
-            echo json_encode([
-                'status' => 'success',
-                'data' => $reviews,
-                'pagination' => $pagination,
-                'statistics' => $statistics
-            ]);
             break;
             
         case 'detail':
@@ -128,8 +175,9 @@ try {
             }
             
             $sql = "SELECT r.*, p.name as product_name, 
-                   (SELECT pi.image_url FROM Product_Images pi WHERE pi.product_id = p.product_id AND pi.is_primary = TRUE LIMIT 1) as product_image,
-                    CONCAT(u.first_name, ' ', u.last_name) as user_name, v.name as variant_name,
+                   (SELECT image_url FROM Product_Images pi WHERE pi.product_id = p.product_id AND pi.is_primary = TRUE LIMIT 1) as product_image,
+                    CONCAT(u.first_name, ' ', u.last_name) as user_name, 
+                    v.name as variant_name,
                     oi.order_id
                     FROM Reviews r
                     LEFT JOIN Products p ON r.product_id = p.product_id
@@ -244,9 +292,9 @@ try {
                 
                 if (!$reviewInfo) {
                     throw new Exception('Không tìm thấy đánh giá');
-                }
+}
 
-                // Xóa đánh giá
+// Xóa đánh giá
                 $sql = "DELETE FROM Reviews WHERE review_id = :review_id";
                 $stmt = $conn->prepare($sql);
                 $stmt->bindValue(':review_id', $reviewId, PDO::PARAM_INT);
@@ -296,9 +344,10 @@ try {
         default:
             throw new Exception('Action không hợp lệ');
     }
+} catch (PDOException $e) {
+    error_log($e->getMessage());
+    echo json_encode(['status' => 'error', 'message' => 'Lỗi cơ sở dữ liệu: ' . $e->getMessage()]);
 } catch (Exception $e) {
-    echo json_encode([
-        'status' => 'error',
-        'message' => $e->getMessage()
-    ]);
+    error_log($e->getMessage());
+    echo json_encode(['status' => 'error', 'message' => 'Lỗi: ' . $e->getMessage()]);
 }

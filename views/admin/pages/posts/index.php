@@ -1061,65 +1061,20 @@ function duplicatePost(postId) {
 
 // Lưu bài viết
 function savePost() {
+    // Đảm bảo lấy nội dung từ CKEditor trước khi submit
+    if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances.content) {
+        // Cập nhật nội dung từ CKEditor vào textarea
+        CKEDITOR.instances.content.updateElement();
+    }
+    
     const form = document.getElementById('postForm');
-    
-    // Kiểm tra các trường bắt buộc thay vì dùng form validation mặc định
-    const title = document.getElementById('title').value.trim();
-    const categoryId = document.getElementById('category_id').value.trim();
-    
-    let errors = [];
-    if (!title) errors.push('Tiêu đề');
-    if (!categoryId) errors.push('Danh mục');
-    
-    // Lấy nội dung từ CKEditor
-    let content = '';
-    try {
-        content = editor.getData();
-    } catch (error) {
-        console.error("Lỗi khi lấy dữ liệu từ CKEditor:", error);
-        Swal.fire({
-            icon: 'error',
-            title: 'Lỗi',
-            text: 'Không thể lấy nội dung bài viết từ trình soạn thảo. Vui lòng thử lại.'
-        });
-        return;
-    }
-    
-    // Kiểm tra nội dung từ CKEditor
-    if (!content.trim()) {
-        errors.push('Nội dung bài viết');
-    }
-    
-    // Hiển thị lỗi nếu có
-    if (errors.length > 0) {
-        Swal.fire({
-            icon: 'warning',
-            title: 'Thông tin không đầy đủ',
-            text: 'Vui lòng nhập đầy đủ các trường: ' + errors.join(', '),
-            confirmButtonText: 'Đã hiểu'
-        });
-        return;
-    }
-    
-    // Tạo FormData object để xử lý cả dữ liệu và file
     const formData = new FormData(form);
     
-    // Xóa và thêm lại field content để đảm bảo nó có dữ liệu từ CKEditor
-    formData.delete('content');
-    formData.append('content', content);
-    
-    // Nếu không có slug, tự động tạo từ tiêu đề
-    if (!formData.get('slug').trim()) {
-        generateSlug();
-        formData.set('slug', document.getElementById('slug').value);
+    // Log dữ liệu gửi đi để debug
+    console.log("FormData entries:");
+    for (let [key, value] of formData.entries()) {
+        console.log(key, value);
     }
-    
-    // Thêm các trường boolean
-    formData.set('is_featured', document.getElementById('is_featured').checked ? '1' : '0');
-    formData.set('allow_comments', document.getElementById('allow_comments').checked ? '1' : '0');
-    
-    // Debug log
-    console.log('Đang gửi dữ liệu bài viết...');
     
     // Hiển thị loading
     Swal.fire({
@@ -1137,21 +1092,9 @@ function savePost() {
         method: 'POST',
         body: formData
     })
-    .then(response => {
-        // Thêm kiểm tra response status
-        if (!response.ok) {
-            return response.text().then(text => {
-                console.error('Response error:', text);
-                throw new Error(`HTTP error! Status: ${response.status}`);
-            });
-        }
-        return response.json();
-    })
+    .then(response => response.json())
     .then(data => {
         if (data.status === 'success') {
-            // Đóng modal
-            postModal.hide();
-            
             // Hiển thị thông báo thành công
             Swal.fire({
                 icon: 'success',
@@ -1159,16 +1102,20 @@ function savePost() {
                 text: data.message,
                 timer: 1500,
                 showConfirmButton: false
+            }).then(() => {
+                // Nếu là thêm mới, reset form
+                if (!document.getElementById('post_id').value) {
+                    resetPostForm();
+                }
+                // Tải lại danh sách bài viết
+                loadPosts();
             });
-            
-            // Tải lại danh sách
-            loadPosts(currentPage);
         } else {
             throw new Error(data.message || 'Đã xảy ra lỗi không xác định');
         }
     })
     .catch(error => {
-        console.error('Error:', error);
+        console.error("Error:", error);
         Swal.fire({
             icon: 'error',
             title: 'Lỗi',
