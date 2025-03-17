@@ -1227,17 +1227,7 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                         <div class="discount-tag">Giảm <?php echo $discountPercent; ?>%</div>
                                     <?php endif; ?>
                                     
-                                    <div class="product-buttons">
-                                        <button class="btn btn-icon btn-sm btn-light add-to-wishlist" data-product-id="<?php echo $product['product_id']; ?>">
-                                            <i class="bx bx-heart"></i>
-                                        </button>
-                                        <button class="btn btn-icon btn-sm btn-light quick-view" data-product-id="<?php echo $product['product_id']; ?>">
-                                            <i class="bx bx-search"></i>
-                                        </button>
-                                        <button class="btn btn-icon btn-sm btn-primary add-to-cart" data-product-id="<?php echo $product['product_id']; ?>">
-                                            <i class="bx bx-cart"></i>
-                                        </button>
-                                    </div>
+                                    
                                 </div>
                                 
                                 <div class="product-info p-3">
