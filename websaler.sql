@@ -105,9 +105,11 @@ CREATE TABLE IF NOT EXISTS Products (
     is_featured BOOLEAN DEFAULT FALSE,
     is_new BOOLEAN DEFAULT TRUE,
     views INT DEFAULT 0,
+    avg_rating DECIMAL(3,2) DEFAULT 0,
+    review_count INT DEFAULT 0,
     meta_title VARCHAR(255),
     meta_description TEXT,
-    status ENUM('active', 'inactive', 'out_of_stock') DEFAULT 'active',
+    status ENUM('active', 'inactive', 'out_of_stock') DEFAULT 'active',  
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
    
