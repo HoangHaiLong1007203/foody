@@ -90,7 +90,7 @@
     <li class="menu-item">
       <a href="javascript:void(0)" class="menu-link menu-toggle">
         <i class="menu-icon tf-icons bx bx-dollar-circle"></i>
-        <div>Finance</div>
+        <div>Finance (Đang phát triển)</div>
       </a>
       <ul class="menu-sub">
         <li class="menu-item">
@@ -118,11 +118,13 @@
         <div>Promotions</div>
       </a>
       <ul class="menu-sub">
-        <li class="menu-item">
-          <a href="promotions/coupons.php" class="menu-link">
-            <div>Coupons</div>
-          </a>
-        </li>
+         <!-- Liên kết đến trang mã giảm giá -->
+    <li class="menu-item">
+      <a href="/views/admin/pages/coupons/index.php" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-purchase-tag"></i>
+        <div data-i18n="Mã giảm giá">Mã giảm giá</div>
+      </a>
+    </li>
       </ul>
     </li>
 
@@ -133,33 +135,11 @@
 
     <!-- User Management -->
     <li class="menu-item">
-      <a href="javascript:void(0)" class="menu-link menu-toggle">
+      <a href="/views/admin/pages/users/index.php" class="menu-link ">
         <i class="menu-icon tf-icons bx bx-user"></i>
         <div>Users</div>
       </a>
-      <ul class="menu-sub">
-        <li class="menu-item">
-          <a href="/views/admin/pages/users/index.php" class="menu-link">
-            <div>All Users</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="/views/admin/pages/users/customers.php" class="menu-link">
-            <div>Customers</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="users/staff.php" class="menu-link">
-            <div>Staff</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="users/permissions.php" class="menu-link">
-            <div>Permissions</div>
-          </a>
-        </li>
-      </ul>
-    </li>
+       </li>
 
     <!-- Content -->
     <li class="menu-header small text-uppercase">
@@ -174,22 +154,13 @@
       </a>
       <ul class="menu-sub">
         <li class="menu-item">
-          <a href="blog/posts.php" class="menu-link">
-            <div>All Posts</div>
+          <a href="/views/admin/pages/posts/index.php" class="menu-link">
+            <div>Posts</div>
           </a>
         </li>
+        
         <li class="menu-item">
-          <a href="blog/categories.php" class="menu-link">
-            <div>Categories</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="blog/tags.php" class="menu-link">
-            <div>Tags</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="blog/comments.php" class="menu-link">
+          <a href="/views/admin/pages/comments/index.php" class="menu-link">
             <div>Comments</div>
           </a>
         </li>
@@ -198,7 +169,7 @@
 
     <!-- Reviews -->
     <li class="menu-item">
-      <a href="reviews/index.php" class="menu-link">
+      <a href="/views/admin/pages/reviews/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-star"></i>
         <div>Reviews</div>
       </a>
@@ -206,7 +177,7 @@
 
     <!-- Communication -->
     <li class="menu-header small text-uppercase">
-      <span class="menu-header-text">Communication</span>
+      <span class="menu-header-text">Communication (Đang phát triển)</span>
     </li>
 
     <!-- Messages -->
@@ -260,13 +231,8 @@
       </ul>
     </li>
 
-    <!-- Liên kết đến trang mã giảm giá -->
-    <li class="menu-item">
-      <a href="/views/admin/pages/coupons/index.php" class="menu-link">
-        <i class="menu-icon tf-icons bx bx-purchase-tag"></i>
-        <div data-i18n="Mã giảm giá">Mã giảm giá</div>
-      </a>
-    </li>
-  </ul>
+   
+
+    
 </aside>
 <!-- / Menu -->
