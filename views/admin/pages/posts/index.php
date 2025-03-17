@@ -374,6 +374,7 @@ $categories = $categoriesStmt->fetchAll(PDO::FETCH_ASSOC);
                                 <div class="mb-3">
                                     <label class="form-label" for="editor">Nội dung <span class="text-danger">*</span></label>
                                     <textarea id="editor" name="content"></textarea>
+                                    <div class="form-text">Nội dung chính của bài viết</div>
                                 </div>
                                 
                                 <div class="row mb-3">
@@ -425,7 +426,7 @@ $categories = $categoriesStmt->fetchAll(PDO::FETCH_ASSOC);
                         <div class="modal-footer">
                             <button type="button" class="btn btn-outline-secondary" onclick="saveAsDraft()">Lưu nháp</button>
                             <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">Hủy</button>
-                            <button type="button" class="btn btn-primary" onclick="savePost()">Xuất bản</button>
+                            <button type="button" class="btn btn-primary" onclick="savePost()">Lưu</button>
                         </div>
                     </div>
                 </div>
@@ -501,23 +502,40 @@ const postViewModal = new bootstrap.Modal(document.getElementById('postViewModal
 
 // Khởi tạo CKEditor
 function initEditor() {
-    // Nếu editor đã tồn tại, không cần khởi tạo lại
+    // Kiểm tra xem editor đã được khởi tạo hay chưa
     if (editor) {
+        console.log("Editor đã tồn tại");
         return Promise.resolve(editor);
     }
     
-    // Xóa thuộc tính required từ textarea gốc để tránh validation lỗi
-    document.getElementById('editor').removeAttribute('required');
+    console.log("Đang khởi tạo CKEditor...");
     
     return ClassicEditor
         .create(document.querySelector('#editor'), {
-            toolbar: [
-                'heading', '|',
-                'bold', 'italic', 'link', 'bulletedList', 'numberedList', '|',
-                'outdent', 'indent', '|',
-                'blockQuote', 'insertTable', 'uploadImage', 'mediaEmbed', '|',
-                'undo', 'redo'
-            ]
+            toolbar: {
+                items: [
+                    'heading', '|',
+                    'bold', 'italic', 'link', 'bulletedList', 'numberedList', '|',
+                    'outdent', 'indent', '|',
+                    'blockQuote', 'insertTable', '|',
+                    'undo', 'redo'
+                ]
+            },
+            language: 'vi',
+            image: {
+                toolbar: [
+                    'imageTextAlternative',
+                    'imageStyle:full',
+                    'imageStyle:side'
+                ]
+            },
+            table: {
+                contentToolbar: [
+                    'tableColumn',
+                    'tableRow',
+                    'mergeTableCells'
+                ]
+            }
         })
         .then(newEditor => {
             editor = newEditor;
@@ -525,7 +543,10 @@ function initEditor() {
             return editor;
         })
         .catch(error => {
-            console.error('Lỗi khởi tạo trình soạn thảo:', error);
+            console.error('Lỗi khởi tạo CKEditor:', error);
+            // Hiển thị textarea gốc nếu CKEditor không khởi tạo được
+            document.getElementById('editor').style.display = 'block';
+            document.getElementById('editor').style.height = '300px';
             throw error;
         });
 }
@@ -791,18 +812,16 @@ function resetPostForm() {
     document.getElementById('thumbnail-preview').style.display = 'none';
     document.getElementById('thumbnail-placeholder').style.display = 'block';
     
-    // Reset CKEditor và kiểm tra khởi tạo
-    if (editor) {
-        try {
+    // Reset CKEditor
+    try {
+        if (editor) {
             editor.setData('');
-        } catch (error) {
-            console.error("Lỗi khi reset CKEditor:", error);
-            // Thử khởi tạo lại editor nếu gặp lỗi
+        } else {
+            // Khởi tạo editor nếu chưa tồn tại
             initEditor();
         }
-    } else {
-        console.log("Khởi tạo CKEditor mới");
-        initEditor();
+    } catch (error) {
+        console.error("Lỗi khi reset CKEditor:", error);
     }
     
     // Thiết lập các giá trị mặc định
@@ -812,7 +831,14 @@ function resetPostForm() {
     
     // Thiết lập ngày xuất bản mặc định là hiện tại
     const now = new Date();
-    document.getElementById('published_at').value = now.toISOString().slice(0, 16);
+    // Định dạng ngày giờ theo định dạng yyyy-MM-ddThh:mm
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    
+    document.getElementById('published_at').value = `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
 // Tạo slug từ tiêu đề
@@ -1061,20 +1087,42 @@ function duplicatePost(postId) {
 
 // Lưu bài viết
 function savePost() {
-    // Đảm bảo lấy nội dung từ CKEditor trước khi submit
-    if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances.content) {
-        // Cập nhật nội dung từ CKEditor vào textarea
-        CKEDITOR.instances.content.updateElement();
+    // Lấy dữ liệu trực tiếp từ CKEditor
+    let editorContent = '';
+    if (editor) {
+        editorContent = editor.getData();
+        console.log("Editor content:", editorContent);
+    } else {
+        console.error("Editor không được khởi tạo");
     }
     
+    // Kiểm tra các trường bắt buộc
+    const title = document.getElementById('title').value.trim();
+    const category = document.getElementById('category_id').value;
+    
+    // Mảng lưu các lỗi
+    const errors = [];
+    if (!title) errors.push('tiêu đề');
+    if (!editorContent) errors.push('nội dung');
+    if (!category) errors.push('danh mục');
+    
+    // Hiển thị lỗi nếu có
+    if (errors.length > 0) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Thiếu thông tin',
+            html: `Vui lòng nhập đầy đủ thông tin bắt buộc: <strong>${errors.join(', ')}</strong>`
+        });
+        return;
+    }
+    
+    // Tạo FormData từ form
     const form = document.getElementById('postForm');
     const formData = new FormData(form);
     
-    // Log dữ liệu gửi đi để debug
-    console.log("FormData entries:");
-    for (let [key, value] of formData.entries()) {
-        console.log(key, value);
-    }
+    // Xóa và thêm lại trường content với giá trị từ CKEditor
+    formData.delete('content');
+    formData.append('content', editorContent);
     
     // Hiển thị loading
     Swal.fire({
@@ -1087,6 +1135,16 @@ function savePost() {
         }
     });
     
+    // Debug: Ghi log các trường dữ liệu
+    console.log("FormData entries:");
+    for (let [key, value] of formData.entries()) {
+        if (key === 'content') {
+            console.log(key, value.length > 30 ? value.substring(0, 30) + '...' : value);
+        } else {
+            console.log(key, value);
+        }
+    }
+    
     // Gửi request
     fetch('/api/posts.php?action=save', {
         method: 'POST',
@@ -1095,6 +1153,12 @@ function savePost() {
     .then(response => response.json())
     .then(data => {
         if (data.status === 'success') {
+            // Đóng modal trước khi hiển thị thông báo thành công
+            const modal = bootstrap.Modal.getInstance(document.getElementById('postModal'));
+            if (modal) {
+                modal.hide();
+            }
+            
             // Hiển thị thông báo thành công
             Swal.fire({
                 icon: 'success',
@@ -1103,7 +1167,7 @@ function savePost() {
                 timer: 1500,
                 showConfirmButton: false
             }).then(() => {
-                // Nếu là thêm mới, reset form
+                // Nếu là thêm mới, reset form cho lần sau
                 if (!document.getElementById('post_id').value) {
                     resetPostForm();
                 }
@@ -1192,8 +1256,16 @@ function debounce(func, wait) {
 
 // Thêm listener khi trang được tải
 document.addEventListener('DOMContentLoaded', function() {
+    console.log("Trang đã tải xong, đang khởi tạo CKEditor...");
+    
     // Khởi tạo CKEditor
-    initEditor();
+    initEditor()
+        .then(() => {
+            console.log("CKEditor đã sẵn sàng");
+        })
+        .catch(error => {
+            console.error("Không thể khởi tạo CKEditor:", error);
+        });
     
     // Listener cho tìm kiếm
     document.getElementById('searchInput').addEventListener('input', debounce(() => loadPosts(1), 500));

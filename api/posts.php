@@ -177,10 +177,13 @@ try {
             error_log("POST data: " . print_r($_POST, true));
             error_log("FILES data: " . print_r($_FILES, true));
             
-            // Validate dữ liệu - Kiểm tra từng trường cụ thể
+            // Validate dữ liệu - Kiểm tra từng trường cụ thể với thông báo chi tiết hơn
             $errors = [];
             if (empty($_POST['title'])) $errors[] = 'tiêu đề';
-            if (empty($_POST['content'])) $errors[] = 'nội dung';
+            if (empty($_POST['content'])) {
+                $errors[] = 'nội dung';
+                error_log("Content is empty in request. POST data: " . print_r($_POST, true));
+            }
             if (empty($_POST['category_id'])) $errors[] = 'danh mục';
             
             if (!empty($errors)) {
