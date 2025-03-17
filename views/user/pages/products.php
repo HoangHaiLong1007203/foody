@@ -13,6 +13,10 @@ try {
     $limit = 12; // Số sản phẩm mỗi trang
     $offset = ($page - 1) * $limit;
     
+    // Xử lý tham số tìm kiếm
+    $search = isset($_GET['q']) ? trim($_GET['q']) : '';
+    $isSearchMode = !empty($search);
+    
     // Xây dựng query cơ bản
     $sql = "
         SELECT p.product_id, p.name, p.slug, p.price, p.sale_price, 
@@ -31,40 +35,61 @@ try {
     $conditions = [];
     $params = [];
     
+    // Nếu là tìm kiếm
+    if ($isSearchMode) {
+        $conditions[] = "(p.name LIKE :search OR p.short_description LIKE :search_desc OR p.description LIKE :search_content OR p.sku LIKE :search_sku)";
+        $params[':search'] = "%$search%";
+        $params[':search_desc'] = "%$search%";
+        $params[':search_content'] = "%$search%";
+        $params[':search_sku'] = "%$search%";
+    }
+    
     // Lọc theo danh mục
     if (!empty($_GET['category'])) {
-        $conditions[] = "c.slug = ?";
-        $params[] = $_GET['category'];
+        $conditions[] = "c.slug = :category";
+        $params[':category'] = $_GET['category'];
     }
     
     // Lọc theo thương hiệu
     if (!empty($_GET['brand'])) {
-        $conditions[] = "b.slug = ?";
-        $params[] = $_GET['brand'];
+        $conditions[] = "b.slug = :brand";
+        $params[':brand'] = $_GET['brand'];
     }
     
     // Lọc theo giá
     if (!empty($_GET['price_min'])) {
-        $conditions[] = "p.price >= ?";
-        $params[] = floatval($_GET['price_min']);
+        $conditions[] = "p.price >= :price_min";
+        $params[':price_min'] = floatval($_GET['price_min']);
     }
     if (!empty($_GET['price_max'])) {
-        $conditions[] = "p.price <= ?";
-        $params[] = floatval($_GET['price_max']);
+        $conditions[] = "p.price <= :price_max";
+        $params[':price_max'] = floatval($_GET['price_max']);
     }
     
     // Lọc theo đánh giá
     if (!empty($_GET['rating'])) {
-        $conditions[] = "(SELECT AVG(rating) FROM Reviews r WHERE r.product_id = p.product_id AND r.status = 'approved') >= ?";
-        $params[] = floatval($_GET['rating']);
+        $conditions[] = "(SELECT AVG(rating) FROM Reviews r WHERE r.product_id = p.product_id AND r.status = 'approved') >= :rating";
+        $params[':rating'] = floatval($_GET['rating']);
     }
     
-    // Tìm kiếm theo từ khóa
-    if (!empty($_GET['search'])) {
-        $searchTerm = '%' . $_GET['search'] . '%';
-        $conditions[] = "(p.name LIKE ? OR p.short_description LIKE ?)";
-        $params[] = $searchTerm;
-        $params[] = $searchTerm;
+    // Các bộ lọc đặc biệt
+    if (isset($_GET['filter'])) {
+        switch ($_GET['filter']) {
+            case 'sale':
+                $now = date('Y-m-d H:i:s');
+                $conditions[] = "(p.sale_price IS NOT NULL AND p.sale_price > 0 AND p.sale_price < p.price AND 
+                                  ((p.sale_start_date IS NULL OR p.sale_start_date <= :now1) AND 
+                                   (p.sale_end_date IS NULL OR p.sale_end_date >= :now2)))";
+                $params[':now1'] = $now;
+                $params[':now2'] = $now;
+                break;
+            case 'new':
+                $conditions[] = "p.is_new = 1";
+                break;
+            case 'featured':
+                $conditions[] = "p.is_featured = 1";
+                break;
+        }
     }
     
     // Thêm điều kiện vào query
@@ -78,36 +103,55 @@ try {
     $allowedSortFields = ['created_at', 'price', 'name'];
     $allowedSortOrders = ['ASC', 'DESC'];
     
+    if ($isSearchMode && !isset($_GET['sort'])) {
+        // Nếu đang tìm kiếm và không chỉ định sắp xếp, ưu tiên theo độ liên quan
+        $sql .= " ORDER BY p.is_featured DESC, p.views DESC";
+    } else {
     if (!in_array($sortField, $allowedSortFields)) {
         $sortField = 'created_at';
     }
     if (!in_array($sortOrder, $allowedSortOrders)) {
         $sortOrder = 'DESC';
     }
-    
     $sql .= " ORDER BY p.$sortField $sortOrder";
+    }
     
     // Query đếm tổng số sản phẩm
     $countQuery = "SELECT COUNT(*) FROM ($sql) as count_table";
     $stmt = $pdo->prepare($countQuery);
-    $stmt->execute($params);
+    
+    // Bind các tham số cho câu lệnh đếm
+    foreach ($params as $key => $value) {
+        $stmt->bindValue($key, $value);
+    }
+    
+    $stmt->execute();
     $totalProducts = $stmt->fetchColumn();
     $totalPages = ceil($totalProducts / $limit);
     
     // Query lấy sản phẩm theo trang
-    $sql .= " LIMIT ? OFFSET ?";
-    $params[] = $limit;
-    $params[] = $offset;
-    
+    $sql .= " LIMIT :limit OFFSET :offset";
     $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
+    
+    // Bind các tham số
+    $index = 1;
+    foreach ($params as $key => $value) {
+        $stmt->bindValue($key, $value);
+    }
+    
+    // Bind limit và offset dưới dạng named parameters
+    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    
+    $stmt->execute();
     $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     // Lấy danh sách danh mục và thương hiệu cho bộ lọc
+    // Để đơn giản hóa truy vấn khi tìm kiếm, chúng ta vẫn hiển thị tất cả danh mục
     $categories = $pdo->query("
         SELECT c.name, c.slug, COUNT(p.product_id) as product_count 
         FROM Categories c 
-        LEFT JOIN Products p ON c.category_id = p.category_id 
+        LEFT JOIN Products p ON c.category_id = p.category_id AND p.status = 'active'
         WHERE c.status = 'active' AND c.deleted_at IS NULL 
         GROUP BY c.category_id 
         ORDER BY c.name
@@ -116,7 +160,7 @@ try {
     $brands = $pdo->query("
         SELECT b.name, b.slug, COUNT(p.product_id) as product_count 
         FROM Brands b 
-        LEFT JOIN Products p ON b.brand_id = p.brand_id 
+        LEFT JOIN Products p ON b.brand_id = p.brand_id AND p.status = 'active'
         WHERE b.status = 'active' AND b.deleted_at IS NULL 
         GROUP BY b.brand_id 
         ORDER BY b.name
@@ -127,7 +171,7 @@ try {
 }
 
 // Thiết lập tiêu đề trang
-$pageTitle = "Sản phẩm - WebSaler";
+$pageTitle = $isSearchMode ? "Kết quả tìm kiếm: " . htmlspecialchars($search) . " - WebSaler" : "Sản phẩm - WebSaler";
 
 // Load header
 include_once __DIR__ . '/../layouts/header.php';
@@ -136,135 +180,145 @@ include_once __DIR__ . '/../layouts/header.php';
 include_once __DIR__ . '/../layouts/navbar.php';
 ?>
 
-<!-- CSS nâng cao cho trang sản phẩm -->
+<!-- Thêm CSS cho tìm kiếm nếu cần -->
 <style>
-    /* Main Colors */
-    :root {
-        --primary-color: #3f51b5;
-        --secondary-color: #f50057;
-        --success-color: #4caf50;
-        --info-color: #00bcd4;
-        --warning-color: #ff9800;
-        --danger-color: #f44336;
-        --light-color: #f5f5f5;
-        --dark-color: #212121;
-        --body-bg: #f8f9fa;
-        --card-shadow: 0 1px 20px 0 rgba(0,0,0,0.05);
-        --hover-shadow: 0 5px 25px 0 rgba(0,0,0,0.1);
-        --transition-speed: 0.3s;
+    .search-highlight {
+        background-color: rgba(63, 81, 181, 0.1);
+        padding: 0 3px;
+        border-radius: 3px;
+        font-weight: bold;
+        color: #3f51b5;
     }
     
-    body {
-        background-color: var(--body-bg);
-    }
-
-    /* Products Layout */
-    .products-page {
-        padding: 40px 0;
+    .search-header {
+        background-color: #f5f5f5;
+        padding: 20px 0;
+        margin-bottom: 30px;
+        border-bottom: 1px solid #eee;
     }
     
-    /* Filter Sidebar */
+    .search-term {
+        color: #3f51b5;
+        font-weight: bold;
+    }
+    
+    .search-count {
+        color: #555;
+        font-size: 0.9rem;
+        margin-top: 5px;
+    }
+    
     .filter-sidebar {
         background-color: #fff;
         border-radius: 10px;
-        box-shadow: var(--card-shadow);
-        padding: 25px;
-        margin-bottom: 25px;
+        box-shadow: 0 0 20px rgba(0,0,0,0.05);
+        overflow: hidden;
         position: sticky;
-        top: 20px;
+        top: 90px;
     }
     
     .filter-header {
+        background: linear-gradient(to right, #4865e0, #6384f8);
+        color: white;
+        padding: 15px 20px;
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 20px;
+        margin-bottom: 0;
     }
     
     .filter-title {
-        font-size: 18px;
+        font-size: 1rem;
         font-weight: 600;
         margin: 0;
-        color: var(--dark-color);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
     }
     
     .filter-reset {
-        font-size: 14px;
-        color: var(--danger-color);
+        color: white;
+        font-size: 0.85rem;
         text-decoration: none;
-        display: inline-flex;
+        display: flex;
         align-items: center;
+        transition: all 0.2s;
+        background: rgba(255, 255, 255, 0.2);
+        padding: 5px 10px;
+        border-radius: 50px;
+    }
+    
+    .filter-reset:hover {
+        background: rgba(255, 255, 255, 0.3);
+        color: white;
     }
     
     .filter-reset i {
         margin-right: 5px;
+        font-size: 1rem;
     }
     
     .filter-group {
-        margin-bottom: 25px;
-        border-bottom: 1px solid rgba(0,0,0,0.06);
-        padding-bottom: 20px;
-    }
-    
-    .filter-group:last-child {
+        border-bottom: 1px solid #eee;
         margin-bottom: 0;
-        border-bottom: none;
-        padding-bottom: 0;
     }
     
     .filter-group-header {
+        padding: 15px 20px;
+        position: relative;
+        cursor: pointer;
+        transition: all 0.2s;
         display: flex;
         justify-content: space-between;
         align-items: center;
-        cursor: pointer;
-        margin-bottom: 15px;
     }
     
-    .filter-group-title {
-        font-size: 16px;
+    .filter-group-header:hover {
+        background-color: #f8f9fa;
+    }
+    
+    .filter-group-header h3 {
+        font-size: 0.95rem;
         font-weight: 600;
         margin: 0;
-        color: var(--dark-color);
+        color: #333;
     }
     
-    .filter-group-toggle {
-        transition: transform var(--transition-speed);
+    .filter-group-header .toggle-icon {
+        transition: transform 0.3s;
     }
     
-    .filter-group-toggle.collapsed {
+    .filter-group.collapsed .toggle-icon {
         transform: rotate(-90deg);
     }
     
     .filter-content {
-        max-height: 250px;
+        padding: 0 20px 15px;
+        max-height: 300px;
         overflow-y: auto;
-        padding-right: 5px;
-        scrollbar-width: thin;
-        scrollbar-color: rgba(0,0,0,0.2) transparent;
+        transition: all 0.3s;
     }
     
-    .filter-content::-webkit-scrollbar {
-        width: 4px;
+    .filter-group.collapsed .filter-content {
+        max-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        overflow: hidden;
     }
     
-    .filter-content::-webkit-scrollbar-track {
-        background: transparent;
-    }
-    
-    .filter-content::-webkit-scrollbar-thumb {
-        background-color: rgba(0,0,0,0.2);
-        border-radius: 4px;
-    }
-    
-    /* Custom Checkbox */
-    .custom-checkbox {
-        display: flex;
-        align-items: center;
+    .filter-check {
+        position: relative;
+        padding-left: 28px;
         margin-bottom: 10px;
         cursor: pointer;
+        user-select: none;
+        color: #444;
+        font-size: 0.9rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
     }
     
-    .custom-checkbox input {
+    .filter-check input {
         position: absolute;
         opacity: 0;
         cursor: pointer;
@@ -272,32 +326,40 @@ include_once __DIR__ . '/../layouts/navbar.php';
         width: 0;
     }
     
-    .checkmark {
-        position: relative;
+    .filter-check .checkmark {
+        position: absolute;
+        top: 2px;
+        left: 0;
         height: 18px;
         width: 18px;
-        background-color: #fff;
-        border: 1px solid #ddd;
+        background-color: #f0f0f0;
         border-radius: 3px;
-        margin-right: 10px;
-        transition: all var(--transition-speed);
+        transition: all 0.2s;
+        border: 1px solid #ddd;
     }
     
-    .custom-checkbox:hover input ~ .checkmark {
-        border-color: var(--primary-color);
+    .filter-check:hover .checkmark {
+        background-color: #e0e0e0;
     }
     
-    .custom-checkbox input:checked ~ .checkmark {
-        background-color: var(--primary-color);
-        border-color: var(--primary-color);
+    .filter-check input:checked ~ .checkmark {
+        background-color: #4865e0;
+        border-color: #4865e0;
     }
     
-    .checkmark:after {
+    .filter-check .checkmark:after {
         content: "";
         position: absolute;
         display: none;
+    }
+    
+    .filter-check input:checked ~ .checkmark:after {
+        display: block;
+    }
+    
+    .filter-check .checkmark:after {
         left: 6px;
-        top: 2px;
+        top: 3px;
         width: 5px;
         height: 10px;
         border: solid white;
@@ -305,84 +367,52 @@ include_once __DIR__ . '/../layouts/navbar.php';
         transform: rotate(45deg);
     }
     
-    .custom-checkbox input:checked ~ .checkmark:after {
-        display: block;
-    }
-    
-    .custom-checkbox .filter-label {
-        font-size: 14px;
-        flex-grow: 1;
-        display: flex;
-        justify-content: space-between;
-    }
-    
-    .filter-count {
-        background-color: #f1f1f1;
-        border-radius: 20px;
+    .filter-badge {
+        background-color: #f0f0f0;
+        color: #555;
+        font-size: 0.75rem;
         padding: 2px 8px;
-        font-size: 12px;
-        color: #666;
+        border-radius: 30px;
+        font-weight: normal;
+        margin-left: auto;
     }
     
-    /* Price Range Slider */
     .price-slider {
-        margin-top: 15px;
-        padding: 0 10px;
+        padding: 10px 0;
     }
     
     .price-inputs {
         display: flex;
-        justify-content: space-between;
-        margin-top: 20px;
+        align-items: center;
+        margin-top: 15px;
     }
     
     .price-inputs input {
-        width: 45%;
+        width: 100%;
+        padding: 8px 10px;
         border: 1px solid #ddd;
         border-radius: 5px;
-        padding: 8px 10px;
-        font-size: 14px;
-        transition: border-color var(--transition-speed);
+        font-size: 0.9rem;
+        text-align: center;
     }
     
-    .price-inputs input:focus {
-        border-color: var(--primary-color);
-        outline: none;
-    }
-    
-    .noUi-target {
-        height: 6px;
-        border-radius: 3px;
-        border: none;
-        box-shadow: none;
-        background-color: #f1f1f1;
-    }
-    
-    .noUi-handle {
-        width: 20px !important;
-        height: 20px !important;
-        border-radius: 50%;
-        border: 2px solid var(--primary-color) !important;
-        box-shadow: none !important;
-        cursor: pointer;
-        background: #fff;
-        top: -8px !important;
-        right: -10px !important;
-    }
-    
-    .noUi-handle:before, 
-    .noUi-handle:after {
-        display: none;
+    .price-separator {
+        margin: 0 10px;
+        color: #999;
     }
     
     .noUi-connect {
-        background: var(--primary-color);
+        background: #4865e0;
     }
     
-    /* Rating Filter */
-    .rating-item {
-        margin-bottom: 10px;
-        cursor: pointer;
+    .noUi-handle {
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 5px rgba(0,0,0,0.15);
+    }
+    
+    .noUi-handle:before, .noUi-handle:after {
+        display: none;
     }
     
     .rating-stars {
@@ -390,749 +420,260 @@ include_once __DIR__ . '/../layouts/navbar.php';
         align-items: center;
     }
     
-    .rating-stars i {
+    .star-icon {
         color: #ffc107;
-        font-size: 18px;
+        font-size: 1rem;
         margin-right: 2px;
     }
     
     .rating-text {
-        margin-left: 8px;
-        font-size: 13px;
-        color: #666;
+        margin-left: 5px;
+        color: #777;
+        font-size: 0.8rem;
     }
     
-    /* Color Filter */
-    .color-options {
+    .active-filters {
         display: flex;
         flex-wrap: wrap;
-        gap: 10px;
-        margin-top: 10px;
+        margin: 15px 0;
+        padding: 0 15px;
     }
     
-    .color-option {
-        width: 30px;
-        height: 30px;
-        border-radius: 50%;
+    .filter-chip {
+        display: inline-flex;
+        align-items: center;
+        background: #f0f4ff;
+        border: 1px solid #d8e1ff;
+        color: #4865e0;
+        font-size: 0.8rem;
+        padding: 5px 12px;
+        border-radius: 50px;
+        margin-right: 8px;
+        margin-bottom: 8px;
         cursor: pointer;
-        position: relative;
-        border: 1px solid #ddd;
+        transition: all 0.2s;
     }
     
-    .color-option.selected {
-        border: 2px solid var(--primary-color);
+    .filter-chip:hover {
+        background: #e0e9ff;
     }
     
-    .color-option.selected:after {
-        content: '\f00c';
-        font-family: 'boxicons';
-        position: absolute;
-        color: #fff;
-        font-size: 16px;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        text-shadow: 0 0 2px rgba(0,0,0,0.5);
-    }
-    
-    /* Products Toolbar */
-    .products-toolbar {
-        background-color: #fff;
-        border-radius: 10px;
-        box-shadow: var(--card-shadow);
-        padding: 20px;
-        margin-bottom: 25px;
-    }
-    
-    .total-products {
-        font-size: 15px;
-        color: #666;
-    }
-    
-    .products-view-options {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-    
-    .view-btn {
-        width: 40px;
-        height: 40px;
-        border-radius: 8px;
-        background-color: #f5f5f5;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        border: none;
-        transition: all var(--transition-speed);
-    }
-    
-    .view-btn.active {
-        background-color: var(--primary-color);
-        color: #fff;
-    }
-    
-    .view-btn:hover {
-        background-color: #e0e0e0;
-    }
-    
-    .view-btn.active:hover {
-        background-color: var(--primary-color);
-    }
-    
-    .products-sorting .form-select {
-        border-radius: 8px;
-        border: 1px solid #ddd;
-        padding: 10px 15px;
-        font-size: 14px;
-        cursor: pointer;
-        background-color: #f5f5f5;
-        transition: all var(--transition-speed);
-    }
-    
-    .products-sorting .form-select:focus {
-        border-color: var(--primary-color);
-        box-shadow: none;
-    }
-    
-    /* Product Card */
-    .product-grid {
-        transition: all var(--transition-speed);
-    }
-    
-    .product-grid.view-list .product-col {
-        width: 100%;
-        max-width: 100%;
-        flex: 0 0 100%;
-    }
-    
-    .product-grid.view-list .product-card {
-        display: flex;
-        flex-direction: row;
-    }
-    
-    .product-grid.view-list .product-img {
-        width: 200px;
-        border-radius: 10px 0 0 10px;
-        height: 100%;
-    }
-    
-    .product-grid.view-list .product-info {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-    }
-    
-    .product-grid.view-list .product-buttons {
-        position: static;
-        margin-top: auto;
-        background: none;
-        justify-content: flex-start;
-        gap: 10px;
-    }
-    
-    .product-card {
-        background-color: #fff;
-        border-radius: 10px;
-        box-shadow: var(--card-shadow);
-        overflow: hidden;
-        transition: all var(--transition-speed);
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-    }
-    
-    .product-card:hover {
-        transform: translateY(-5px);
-        box-shadow: var(--hover-shadow);
-    }
-    
-    .product-img {
-        position: relative;
-        overflow: hidden;
-        padding-top: 100%; /* 1:1 Aspect Ratio */
-    }
-    
-    .product-img img {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        transition: transform var(--transition-speed);
-    }
-    
-    .product-card:hover .product-img img {
-        transform: scale(1.05);
-    }
-    
-    .product-badge {
-        position: absolute;
-        right: 10px;
-        border-radius: 4px;
-        font-size: 11px;
-        font-weight: 600;
-        z-index: 2;
-        padding: 4px 8px;
-        text-transform: uppercase;
-    }
-    
-    .product-badge.new {
-        top: 10px;
-        background-color: var(--success-color);
-        color: #fff;
-    }
-    
-    .product-badge.sale {
-        top: 40px;
-        background-color: var(--danger-color);
-        color: #fff;
-        display: none; /* Ẩn nhãn sale cũ */
-    }
-    
-    .product-buttons {
-        position: absolute;
-        bottom: -50px;
-        left: 0;
-        right: 0;
-        display: flex;
-        justify-content: center;
-        gap: 8px;
-        padding: 12px;
-        background-color: rgba(255, 255, 255, 0.9);
-        transition: all 0.3s ease;
-        z-index: 2;
-    }
-    
-    .product-card:hover .product-buttons {
-        bottom: 0;
-    }
-    
-    .product-info {
-        padding: 20px;
-        flex-grow: 1;
-        display: flex;
-        flex-direction: column;
-    }
-    
-    .product-brand {
-        font-size: 12px;
-        color: #888;
-        margin-bottom: 5px;
-    }
-    
-    .product-brand a {
-        color: #888;
-        text-decoration: none;
-    }
-    
-    .product-brand a:hover {
-        color: var(--primary-color);
-    }
-    
-    .product-name {
-        font-size: 16px;
-        font-weight: 600;
-        margin-bottom: 10px;
-        line-height: 1.4;
-        height: 45px;
-        overflow: hidden;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-    }
-    
-    .product-name a {
-        color: var(--dark-color);
-        text-decoration: none;
-        transition: color var(--transition-speed);
-    }
-    
-    .product-name a:hover {
-        color: var(--primary-color);
-    }
-    
-    .product-rating {
-        margin-bottom: 15px;
-        display: flex;
-        align-items: center;
-    }
-    
-    .stars {
-        display: flex;
-        margin-right: 5px;
-    }
-    
-    .stars i {
-        color: #ffc107;
-        font-size: 14px;
-        margin-right: 2px;
-    }
-    
-    .rating-count {
-        font-size: 12px;
-        color: #888;
-    }
-    
-    .product-price {
-        display: flex;
-        flex-direction: column;
-        margin-top: 10px;
-    }
-    
-    .price-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-    }
-    
-    .current-price {
-        color: #f44336;
-        font-weight: 700;
-        font-size: 18px;
-        display: inline-block !important;
-    }
-    
-    .old-price {
-        color: #757575;
-        text-decoration: line-through;
-        font-size: 14px;
-        display: inline-block !important;
+    .filter-chip i {
+        font-size: 0.9rem;
         margin-left: 5px;
     }
     
-    .save-amount {
-        color: var(--success-color);
-        font-size: 12px;
-        font-weight: 500;
-        margin-top: 4px;
-        display: block;
-    }
-    
-    .discount-percent {
-        background-color: var(--success-color);
+    .apply-filter-btn {
+        background: linear-gradient(to right, #4865e0, #6384f8);
         color: white;
-        font-size: 11px;
-        padding: 2px 6px;
-        border-radius: 2px;
-        margin-left: 5px;
+        border: none;
+        padding: 12px 20px;
+        border-radius: 5px;
         font-weight: 600;
+        margin: 20px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        transition: all 0.3s;
+        box-shadow: 0 4px 10px rgba(72, 101, 224, 0.2);
     }
     
-    /* Action Buttons */
-    .btn-icon {
-        width: 40px;
-        height: 40px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border: none;
-        outline: none;
-        background-color: #f5f5f5;
-        color: #555;
-        font-size: 20px;
-        cursor: pointer;
-        transition: all var(--transition-speed);
+    .apply-filter-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 15px rgba(72, 101, 224, 0.3);
     }
     
-    .btn-icon:hover {
-        background-color: var(--primary-color);
-        color: #fff;
-    }
-    
-    .btn-icon.add-to-wishlist.active {
-        background-color: var(--danger-color);
-        color: #fff;
-    }
-    
-    .btn-icon.add-to-cart {
-        background-color: var(--primary-color);
-        color: #fff;
-    }
-    
-    .btn-icon.add-to-cart:hover {
-        background-color: #303f9f;
-    }
-    
-    /* Pagination */
-    .pagination {
-        margin-top: 30px;
-    }
-    
-    .pagination .page-item {
-        margin: 0 3px;
-    }
-    
-    .pagination .page-link {
-        width: 40px;
-        height: 40px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #555;
-        border: none;
-        background-color: #f5f5f5;
-        font-weight: 500;
-        transition: all var(--transition-speed);
-    }
-    
-    .pagination .page-link:hover {
-        background-color: #e0e0e0;
-        color: var(--dark-color);
-    }
-    
-    .pagination .page-item.active .page-link {
-        background-color: var(--primary-color);
-        color: #fff;
-    }
-    
-    .pagination .page-item.disabled .page-link {
-        color: #aaa;
-        background-color: #f9f9f9;
-    }
-    
-    /* No image placeholder */
-    .no-image {
-        height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: #f9f9f9;
-        color: #ccc;
-    }
-    
-    .no-image i {
-        font-size: 48px;
-    }
-    
-    /* Floating filter button for mobile */
-    .filter-toggle-btn {
-        position: fixed;
-        bottom: 20px;
-        right: 20px;
-        width: 50px;
-        height: 50px;
-        border-radius: 50%;
-        background-color: var(--primary-color);
-        color: #fff;
+    .mobile-filter-toggle {
         display: none;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        z-index: 1000;
-        border: none;
-        cursor: pointer;
+        margin-bottom: 15px;
     }
     
-    /* Filter sidebar overlay for mobile */
-    .filter-sidebar-overlay {
+    @media (max-width: 991.98px) {
+        .filter-sidebar {
+            display: none;
         position: fixed;
         top: 0;
         left: 0;
         right: 0;
         bottom: 0;
-        background-color: rgba(0,0,0,0.5);
-        z-index: 1040;
-        display: none;
-    }
-    
-    /* Responsive adjustments */
-    @media (max-width: 991px) {
-        .filter-sidebar {
-            position: fixed;
-            top: 0;
-            left: -320px;
-            width: 320px;
-            height: 100%;
             z-index: 1050;
-            overflow-y: auto;
-            transition: left var(--transition-speed);
             border-radius: 0;
-            margin-bottom: 0;
+            overflow-y: auto;
         }
         
         .filter-sidebar.show {
-            left: 0;
-        }
-        
-        .filter-toggle-btn {
-            display: flex;
-        }
-        
-        .filter-sidebar-overlay.show {
             display: block;
+        }
+        
+        .mobile-filter-toggle {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            padding: 10px 15px;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin-bottom: 20px;
         }
         
         .filter-header {
             position: sticky;
             top: 0;
-            background-color: #fff;
-            z-index: 1;
-            padding-top: 10px;
+            z-index: 10;
         }
         
-        .products-toolbar {
-            flex-wrap: wrap;
-        }
-        
-        .products-sorting {
-            order: 3;
+        .apply-filter-btn {
+            position: sticky;
+            bottom: 0;
+            z-index: 10;
+            margin: 0;
             width: 100%;
-            margin-top: 10px;
+            border-radius: 0;
         }
-        
-        .product-grid.view-list .product-img {
-            width: 120px;
-        }
-    }
-    
-    @media (max-width: 767px) {
-        .product-grid.view-list .product-card {
-            flex-direction: column;
-        }
-        
-        .product-grid.view-list .product-img {
-            width: 100%;
-            border-radius: 10px 10px 0 0;
-        }
-        
-        .products-toolbar .row > div {
-            margin-bottom: 10px;
-        }
-    }
-    
-    /* Animation */
-    @keyframes fadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
-    }
-    
-    .fade-in {
-        animation: fadeIn 0.5s ease-in-out;
-    }
-    
-    /* Empty state */
-    .empty-products {
-        text-align: center;
-        padding: 50px 20px;
-        background-color: #fff;
-        border-radius: 10px;
-        box-shadow: var(--card-shadow);
-    }
-    
-    .empty-products i {
-        font-size: 60px;
-        color: #ddd;
-        margin-bottom: 20px;
-        display: block;
-    }
-    
-    .empty-products h3 {
-        font-size: 20px;
-        margin-bottom: 10px;
-        color: var(--dark-color);
-    }
-    
-    .empty-products p {
-        color: #888;
-        margin-bottom: 20px;
-    }
-    
-    /* Skeleton loading */
-    .skeleton {
-        background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-        background-size: 200% 100%;
-        animation: skeleton-loading 1.5s infinite;
-        border-radius: 4px;
-    }
-    
-    @keyframes skeleton-loading {
-        0% { background-position: 200% 0; }
-        100% { background-position: -200% 0; }
-    }
-    
-    .product-skeleton .skeleton-img {
-        height: 200px;
-        margin-bottom: 15px;
-        border-radius: 10px 10px 0 0;
-    }
-    
-    .product-skeleton .skeleton-title {
-        height: 16px;
-        margin-bottom: 10px;
-        width: 80%;
-    }
-    
-    .product-skeleton .skeleton-rating {
-        height: 14px;
-        margin-bottom: 15px;
-        width: 60%;
-    }
-    
-    .product-skeleton .skeleton-price {
-        height: 22px;
-        width: 40%;
-    }
-    
-    /* Nhãn "Mới" và "Giảm giá" gọn và rõ ràng hơn */
-    .new-badge {
-        position: absolute;
-        top: 10px;
-        right: 10px;
-        background-color: #4CAF50;
-        color: white;
-        font-size: 10px;
-        font-weight: 600;
-        padding: 3px 8px;
-        border-radius: 3px;
-        z-index: 2;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-    
-    .discount-tag {
-        position: absolute;
-        top: 10px;
-        left: -5px;
-        z-index: 5;
-        background-color: #f44336;
-        color: white;
-        padding: 4px 10px;
-        font-size: 12px;
-        font-weight: 700;
-        border-radius: 0 4px 4px 0;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-        display: inline-block !important;
-    }
-    
-    .discount-tag:before {
-        content: '';
-        position: absolute;
-        left: 0;
-        bottom: -5px;
-        border-top: 5px solid #b71c1c;
-        border-left: 5px solid transparent;
-        filter: brightness(0.8);
-    }
-    
-    /* Badge cho sản phẩm nổi bật */
-    .featured-badge {
-        position: absolute;
-        top: 40px;
-        right: 10px;
-        background-color: var(--warning-color);
-        color: white;
-        font-size: 10px;
-        font-weight: 600;
-        padding: 3px 8px;
-        border-radius: 3px;
-        z-index: 2;
-        text-transform: uppercase;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-    
-    /* Ẩn nhãn cũ */
-    .product-badge.new,
-    .product-badge.sale {
-        display: none;
-    }
-    
-    /* Highlight cho sản phẩm đang sale */
-    .product-card.on-sale {
-        border: 1px solid rgba(244, 67, 54, 0.15);
-        box-shadow: 0 3px 10px rgba(244, 67, 54, 0.1);
-    }
-    
-    .product-card.on-sale:hover {
-        box-shadow: 0 5px 20px rgba(244, 67, 54, 0.15);
     }
 </style>
 
 <main class="products-page py-5">
+    <?php if ($isSearchMode): ?>
+    <!-- Search Header -->
+    <div class="search-header">
+        <div class="container">
+            <h1 class="h4">Kết quả tìm kiếm: <span class="search-term">"<?php echo htmlspecialchars($search); ?>"</span></h1>
+            <div class="search-count"><?php echo $totalProducts; ?> sản phẩm được tìm thấy</div>
+        </div>
+    </div>
+    <?php endif; ?>
+    
     <div class="container">
         <div class="row">
+            <!-- Mobile filter toggle -->
+            <div class="col-12 d-lg-none">
+                <button type="button" class="mobile-filter-toggle" id="mobileFilterToggle">
+                    <span><i class="bx bx-filter-alt"></i> Lọc sản phẩm</span>
+                    <span class="filter-count badge bg-primary">0</span>
+                </button>
+            </div>
+            
+            <!-- Active filters -->
+            <div class="col-12 active-filters" id="activeFilters"></div>
+            
             <!-- Sidebar lọc -->
             <div class="col-lg-3">
-                <div class="filter-sidebar">
+                <div class="filter-sidebar" id="filterSidebar">
+                    <div class="filter-header">
+                        <h3 class="filter-title"><?php echo $isSearchMode ? 'Lọc kết quả tìm kiếm' : 'Bộ lọc sản phẩm'; ?></h3>
+                        <a href="<?php echo $isSearchMode ? '/views/user/pages/products.php?q=' . urlencode($search) : '/views/user/pages/products.php'; ?>" class="filter-reset">
+                            <i class="bx bx-reset"></i> Đặt lại
+                        </a>
+                    </div>
+
+                    <!-- Lọc nhanh -->
+                    <div class="filter-group">
+                        <div class="filter-group-header">
+                            <h3>Lọc nhanh</h3>
+                            <i class="bx bx-chevron-down toggle-icon"></i>
+                        </div>
+                        <div class="filter-content">
+                            <label class="filter-check">
+                                Khuyến mãi
+                                <input type="checkbox" name="filter" value="sale" <?php echo (isset($_GET['filter']) && $_GET['filter'] == 'sale') ? 'checked' : ''; ?>>
+                                <span class="checkmark"></span>
+                            </label>
+                            <label class="filter-check">
+                                Sản phẩm mới
+                                <input type="checkbox" name="filter" value="new" <?php echo (isset($_GET['filter']) && $_GET['filter'] == 'new') ? 'checked' : ''; ?>>
+                                <span class="checkmark"></span>
+                            </label>
+                            <label class="filter-check">
+                                Nổi bật
+                                <input type="checkbox" name="filter" value="featured" <?php echo (isset($_GET['filter']) && $_GET['filter'] == 'featured') ? 'checked' : ''; ?>>
+                                <span class="checkmark"></span>
+                            </label>
+                        </div>
+                    </div>
+
                     <!-- Lọc theo danh mục -->
                     <div class="filter-group">
-                        <h3 class="filter-title">Danh mục</h3>
+                        <div class="filter-group-header">
+                            <h3>Danh mục</h3>
+                            <i class="bx bx-chevron-down toggle-icon"></i>
+                        </div>
                         <div class="filter-content">
                             <?php foreach ($categories as $category): ?>
-                                <div class="form-check">
-                                    <input type="checkbox" class="form-check-input" id="cat_<?php echo $category['slug']; ?>"
-                                           name="category[]" value="<?php echo $category['slug']; ?>"
-                                           <?php echo (!empty($_GET['category']) && $_GET['category'] == $category['slug']) ? 'checked' : ''; ?>>
-                                    <label class="form-check-label" for="cat_<?php echo $category['slug']; ?>">
+                                <label class="filter-check">
                                         <?php echo htmlspecialchars($category['name']); ?>
-                                        <span class="badge bg-light text-dark"><?php echo $category['product_count']; ?></span>
+                                    <input type="checkbox" name="category[]" value="<?php echo $category['slug']; ?>"
+                                           <?php echo (!empty($_GET['category']) && $_GET['category'] == $category['slug']) ? 'checked' : ''; ?>>
+                                    <span class="checkmark"></span>
+                                    <span class="filter-badge"><?php echo $category['product_count']; ?></span>
                                     </label>
-                                </div>
                             <?php endforeach; ?>
                         </div>
                     </div>
 
                     <!-- Lọc theo thương hiệu -->
                     <div class="filter-group">
-                        <h3 class="filter-title">Thương hiệu</h3>
+                        <div class="filter-group-header">
+                            <h3>Thương hiệu</h3>
+                            <i class="bx bx-chevron-down toggle-icon"></i>
+                        </div>
                         <div class="filter-content">
                             <?php foreach ($brands as $brand): ?>
-                                <div class="form-check">
-                                    <input type="checkbox" class="form-check-input" id="brand_<?php echo $brand['slug']; ?>"
-                                           name="brand[]" value="<?php echo $brand['slug']; ?>"
-                                           <?php echo (!empty($_GET['brand']) && $_GET['brand'] == $brand['slug']) ? 'checked' : ''; ?>>
-                                    <label class="form-check-label" for="brand_<?php echo $brand['slug']; ?>">
+                                <label class="filter-check">
                                         <?php echo htmlspecialchars($brand['name']); ?>
-                                        <span class="badge bg-light text-dark"><?php echo $brand['product_count']; ?></span>
+                                    <input type="checkbox" name="brand[]" value="<?php echo $brand['slug']; ?>"
+                                           <?php echo (!empty($_GET['brand']) && $_GET['brand'] == $brand['slug']) ? 'checked' : ''; ?>>
+                                    <span class="checkmark"></span>
+                                    <span class="filter-badge"><?php echo $brand['product_count']; ?></span>
                                     </label>
-                                </div>
                             <?php endforeach; ?>
                         </div>
                     </div>
 
                     <!-- Lọc theo giá -->
                     <div class="filter-group">
-                        <h3 class="filter-title">Giá</h3>
+                        <div class="filter-group-header">
+                            <h3>Khoảng giá</h3>
+                            <i class="bx bx-chevron-down toggle-icon"></i>
+                        </div>
                         <div class="filter-content">
-                            <div class="price-range">
-                                <input type="number" class="form-control" id="price_min" name="price_min" 
-                                       placeholder="Từ" value="<?php echo $_GET['price_min'] ?? ''; ?>">
+                            <div class="price-slider">
+                                <div id="priceRange" class="mt-2"></div>
+                                <div class="price-inputs">
+                                    <input type="text" id="price_min" name="price_min" placeholder="Từ" value="<?php echo $_GET['price_min'] ?? ''; ?>" readonly>
                                 <span class="price-separator">-</span>
-                                <input type="number" class="form-control" id="price_max" name="price_max" 
-                                       placeholder="Đến" value="<?php echo $_GET['price_max'] ?? ''; ?>">
+                                    <input type="text" id="price_max" name="price_max" placeholder="Đến" value="<?php echo $_GET['price_max'] ?? ''; ?>" readonly>
+                                </div>
                             </div>
                         </div>
                     </div>
 
                     <!-- Lọc theo đánh giá -->
                     <div class="filter-group">
-                        <h3 class="filter-title">Đánh giá</h3>
+                        <div class="filter-group-header">
+                            <h3>Đánh giá</h3>
+                            <i class="bx bx-chevron-down toggle-icon"></i>
+                        </div>
                         <div class="filter-content">
                             <?php for ($i = 5; $i >= 1; $i--): ?>
-                                <div class="form-check">
-                                    <input type="radio" class="form-check-input" id="rating_<?php echo $i; ?>"
-                                           name="rating" value="<?php echo $i; ?>"
-                                           <?php echo (!empty($_GET['rating']) && $_GET['rating'] == $i) ? 'checked' : ''; ?>>
-                                    <label class="form-check-label" for="rating_<?php echo $i; ?>">
+                                <label class="filter-check">
+                                    <div class="rating-stars">
                                         <?php for ($j = 1; $j <= 5; $j++): ?>
-                                            <i class="bx <?php echo ($j <= $i) ? 'bxs-star' : 'bx-star'; ?> text-warning"></i>
+                                            <i class="bx <?php echo ($j <= $i) ? 'bxs-star' : 'bx-star'; ?> star-icon"></i>
                                         <?php endfor; ?>
-                                        <span class="text-muted">(<?php echo $i; ?> sao trở lên)</span>
-                                    </label>
+                                        <span class="rating-text">(từ <?php echo $i; ?> sao)</span>
                                 </div>
+                                    <input type="radio" name="rating" value="<?php echo $i; ?>"
+                                           <?php echo (!empty($_GET['rating']) && $_GET['rating'] == $i) ? 'checked' : ''; ?>>
+                                    <span class="checkmark"></span>
+                                </label>
                             <?php endfor; ?>
                         </div>
                     </div>
 
                     <!-- Nút áp dụng lọc -->
-                    <button type="button" class="btn btn-primary w-100" id="apply-filter">
-                        Áp dụng bộ lọc
+                    <button type="button" class="btn apply-filter-btn" id="apply-filter">
+                        <i class="bx bx-filter me-1"></i> Áp dụng bộ lọc
                     </button>
                 </div>
             </div>
@@ -1150,6 +691,9 @@ include_once __DIR__ . '/../layouts/navbar.php';
                         <div class="col-md-6">
                             <div class="products-sorting d-flex justify-content-md-end">
                                 <select class="form-select" id="sort-products">
+                                    <?php if ($isSearchMode): ?>
+                                    <option value="relevance" <?php echo (!isset($_GET['sort'])) ? 'selected' : ''; ?>>Độ liên quan</option>
+                                    <?php endif; ?>
                                     <option value="created_at-DESC" <?php echo ($sortField == 'created_at' && $sortOrder == 'DESC') ? 'selected' : ''; ?>>
                                         Mới nhất
                                     </option>
@@ -1175,12 +719,11 @@ include_once __DIR__ . '/../layouts/navbar.php';
                 <div class="row products-grid">
                     <?php if (count($products) > 0): ?>
                         <?php foreach ($products as $product): 
-                            // Kiểm tra xem sản phẩm có đang trong thời gian giảm giá không
+                            // Kiểm tra sale và tính discount - code hiện tại
                             $now = time();
                             $saleActive = false;
                             
                             if (!empty($product['sale_price']) && $product['sale_price'] > 0 && $product['sale_price'] < $product['price']) {
-                                // Trường hợp 1: Có ngày bắt đầu và kết thúc sale
                                 if (!empty($product['sale_start_date']) && !empty($product['sale_end_date'])) {
                                     $saleStartDate = strtotime($product['sale_start_date']);
                                     $saleEndDate = strtotime($product['sale_end_date']);
@@ -1188,19 +731,20 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                     if ($now >= $saleStartDate && $now <= $saleEndDate) {
                                         $saleActive = true;
                                     }
-                                } 
-                                // Trường hợp 2: Chỉ có sale_price mà không có ngày
-                                else {
+                                } else {
                                     $saleActive = true;
                                 }
                             }
                             
-                            // Tính phần trăm giảm giá nếu có
                             $discountPercent = 0;
-                            $saveAmount = 0;
                             if ($saleActive && $product['sale_price'] < $product['price']) {
                                 $discountPercent = round(($product['price'] - $product['sale_price']) / $product['price'] * 100);
-                                $saveAmount = $product['price'] - $product['sale_price'];
+                            }
+                            
+                            // Highlight từ khóa tìm kiếm trong tên sản phẩm nếu đang ở chế độ tìm kiếm
+                            $productName = htmlspecialchars($product['name']);
+                            if ($isSearchMode && !empty($search)) {
+                                $productName = preg_replace('/(' . preg_quote($search, '/') . ')/i', '<span class="search-highlight">$1</span>', $productName);
                             }
                         ?>
                         
@@ -1226,14 +770,12 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                     <?php if ($saleActive && $discountPercent > 0): ?>
                                         <div class="discount-tag">Giảm <?php echo $discountPercent; ?>%</div>
                                     <?php endif; ?>
-                                    
-                                    
                                 </div>
                                 
                                 <div class="product-info p-3">
                                     <?php if (!empty($product['brand_name'])): ?>
                                         <div class="product-brand">
-                                            <a href="/views/user/pages/brand.php?slug=<?php echo htmlspecialchars($product['brand_slug']); ?>">
+                                            <a href="/views/user/pages/products.php?brand=<?php echo htmlspecialchars($product['brand_slug']); ?>">
                                                 <?php echo htmlspecialchars($product['brand_name']); ?>
                                             </a>
                                         </div>
@@ -1241,26 +783,20 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                     
                                     <h3 class="product-name">
                                         <a href="/views/user/pages/product.php?slug=<?php echo htmlspecialchars($product['slug']); ?>">
-                                            <?php echo htmlspecialchars($product['name']); ?>
+                                            <?php echo $productName; ?>
                                         </a>
                                     </h3>
                                     
                                     <div class="product-price">
-                                        <?php if ($saleActive && $product['sale_price'] > 0): ?>
+                                        <?php if ($saleActive): ?>
                                             <div class="price-row">
                                                 <span class="current-price"><?php echo number_format($product['sale_price'], 0, ',', '.'); ?>₫</span>
                                                 <span class="old-price"><?php echo number_format($product['price'], 0, ',', '.'); ?>₫</span>
-                                                <?php if ($discountPercent > 0): ?>
-                                                    <!-- <span class="discount-percent">-<?php echo $discountPercent; ?>%</span> -->
-                                                <?php endif; ?>
                                             </div>
-                                            <?php if ($saveAmount > 0): ?>
-                                                <!-- <span class="save-amount">Tiết kiệm: <?php echo number_format($saveAmount, 0, ',', '.'); ?>₫</span> -->
-                                            <?php endif; ?>
                                         <?php else: ?>
-                                            <!-- <div class="price-row">
+                                            <div class="price-row">
                                                 <span class="current-price"><?php echo number_format($product['price'], 0, ',', '.'); ?>₫</span>
-                                            </div> -->
+                                            </div>
                                         <?php endif; ?>
                                     </div>
                                 </div>
@@ -1272,8 +808,13 @@ include_once __DIR__ . '/../layouts/navbar.php';
                             <div class="empty-state">
                                 <i class="bx bx-search-alt bx-lg text-muted"></i>
                                 <h3 class="mt-3">Không tìm thấy sản phẩm nào</h3>
-                                <p class="text-muted">Thử thay đổi bộ lọc hoặc tìm kiếm với từ khóa khác</p>
+                                <?php if ($isSearchMode): ?>
+                                <p class="text-muted">Thử tìm kiếm với từ khóa khác hoặc xem tất cả sản phẩm của chúng tôi</p>
                                 <a href="/views/user/pages/products.php" class="btn btn-primary mt-3">Xem tất cả sản phẩm</a>
+                                <?php else: ?>
+                                <p class="text-muted">Thử thay đổi bộ lọc để xem thêm sản phẩm</p>
+                                <a href="/views/user/pages/products.php" class="btn btn-primary mt-3">Đặt lại bộ lọc</a>
+                                <?php endif; ?>
                             </div>
                         </div>
                     <?php endif; ?>
@@ -1284,7 +825,7 @@ include_once __DIR__ . '/../layouts/navbar.php';
                 <nav aria-label="Page navigation" class="mt-4">
                     <ul class="pagination justify-content-center">
                         <li class="page-item <?php echo ($page <= 1) ? 'disabled' : ''; ?>">
-                            <a class="page-link" href="<?php echo ($page > 1) ? '?page=' . ($page - 1) . '&' . http_build_query($_GET) : '#'; ?>" aria-label="Previous">
+                            <a class="page-link" href="<?php echo ($page > 1) ? buildPaginationUrl($page - 1) : '#'; ?>" aria-label="Previous">
                                 <i class="bx bx-chevron-left"></i>
                             </a>
                         </li>
@@ -1299,12 +840,12 @@ include_once __DIR__ . '/../layouts/navbar.php';
                         for ($i = $startPage; $i <= $endPage; $i++):
                         ?>
                         <li class="page-item <?php echo ($i == $page) ? 'active' : ''; ?>">
-                            <a class="page-link" href="?page=<?php echo $i . '&' . http_build_query($_GET); ?>"><?php echo $i; ?></a>
+                            <a class="page-link" href="<?php echo buildPaginationUrl($i); ?>"><?php echo $i; ?></a>
                         </li>
                         <?php endfor; ?>
                         
                         <li class="page-item <?php echo ($page >= $totalPages) ? 'disabled' : ''; ?>">
-                            <a class="page-link" href="<?php echo ($page < $totalPages) ? '?page=' . ($page + 1) . '&' . http_build_query($_GET) : '#'; ?>" aria-label="Next">
+                            <a class="page-link" href="<?php echo ($page < $totalPages) ? buildPaginationUrl($page + 1) : '#'; ?>" aria-label="Next">
                                 <i class="bx bx-chevron-right"></i>
                             </a>
                         </li>
@@ -1316,615 +857,311 @@ include_once __DIR__ . '/../layouts/navbar.php';
     </div>
 </main>
 
-<!-- Mobile filter toggle button -->
-<button class="filter-toggle-btn" id="filterToggleBtn">
-    <i class="bx bx-filter-alt"></i>
-</button>
-
-<!-- Filter sidebar overlay -->
-<div class="filter-sidebar-overlay" id="filterSidebarOverlay"></div>
-
-<!-- Quick view modal -->
-<div class="modal fade" id="quickViewModal" tabindex="-1" aria-labelledby="quickViewModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="quickViewModalLabel">Xem nhanh sản phẩm</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div id="quickViewContent">
-                    <div class="d-flex justify-content-center py-5">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="visually-hidden">Đang tải...</span>
-                        </div>
-                        <p class="ms-3 mb-0">Đang tải thông tin sản phẩm...</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<?php include_once __DIR__ . '/../layouts/footer.php'; ?>
+<?php
+// Hàm xây dựng URL phân trang với các tham số hiện tại
+function buildPaginationUrl($pageNum) {
+    $params = $_GET;
+    $params['page'] = $pageNum;
+    return '/views/user/pages/products.php?' . http_build_query($params);
+}
+?>
 
 <script src="https://cdn.jsdelivr.net/npm/nouislider@14.6.3/distribute/nouislider.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/nouislider@14.6.3/distribute/nouislider.min.css">
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Initialize price range slider
-    const priceSlider = document.getElementById('priceRangeSlider');
+    // Toggle filter groups
+    const filterHeaders = document.querySelectorAll('.filter-group-header');
+    filterHeaders.forEach(header => {
+        header.addEventListener('click', function() {
+            const filterGroup = this.parentElement;
+            filterGroup.classList.toggle('collapsed');
+        });
+    });
+    
+    // Mobile filter toggle
+    const mobileFilterToggle = document.getElementById('mobileFilterToggle');
+    const filterSidebar = document.getElementById('filterSidebar');
+    const body = document.body;
+    
+    if (mobileFilterToggle) {
+        mobileFilterToggle.addEventListener('click', function() {
+            filterSidebar.classList.toggle('show');
+            body.style.overflow = filterSidebar.classList.contains('show') ? 'hidden' : '';
+        });
+    }
+    
+    // Price range slider
+    const priceSlider = document.getElementById('priceRange');
     if (priceSlider) {
-        const minPrice = <?php echo $minPrice ?? 0; ?>;
-        const maxPrice = <?php echo $maxPrice ?? 10000000; ?>;
-        
-        // Get initial filter values from URL
-        const urlParams = new URLSearchParams(window.location.search);
-        const initialMin = parseInt(urlParams.get('min_price')) || minPrice;
-        const initialMax = parseInt(urlParams.get('max_price')) || maxPrice;
-        
         noUiSlider.create(priceSlider, {
-            start: [initialMin, initialMax],
+            start: [
+                <?php echo !empty($_GET['price_min']) ? intval($_GET['price_min']) : 0 ?>,
+                <?php echo !empty($_GET['price_max']) ? intval($_GET['price_max']) : 10000000 ?>
+            ],
             connect: true,
             step: 50000,
             range: {
-                'min': minPrice,
-                'max': maxPrice
+                'min': 0,
+                'max': 10000000
             },
             format: {
                 to: function (value) {
                     return Math.round(value);
                 },
                 from: function (value) {
-                    return Number(value);
+                    return Math.round(value);
                 }
             }
         });
         
-        const minPriceInput = document.getElementById('minPrice');
-        const maxPriceInput = document.getElementById('maxPrice');
+        const minInput = document.getElementById('price_min');
+        const maxInput = document.getElementById('price_max');
         
         priceSlider.noUiSlider.on('update', function (values, handle) {
             const value = values[handle];
-            
             if (handle === 0) {
-                minPriceInput.value = new Intl.NumberFormat('vi-VN').format(value) + '₫';
+                minInput.value = numberFormat(value) + '₫';
             } else {
-                maxPriceInput.value = new Intl.NumberFormat('vi-VN').format(value) + '₫';
+                maxInput.value = numberFormat(value) + '₫';
             }
         });
     }
     
-    // Toggle filter sidebar on mobile
-    const filterToggleBtn = document.getElementById('filterToggleBtn');
-    const filterSidebar = document.getElementById('filterSidebar');
-    const filterSidebarOverlay = document.getElementById('filterSidebarOverlay');
+    // Update active filters display
+    updateActiveFilters();
     
-    if (filterToggleBtn && filterSidebar && filterSidebarOverlay) {
-        filterToggleBtn.addEventListener('click', function() {
-            filterSidebar.classList.add('show');
-            filterSidebarOverlay.classList.add('show');
-            document.body.style.overflow = 'hidden';
-        });
-        
-        filterSidebarOverlay.addEventListener('click', function() {
-            filterSidebar.classList.remove('show');
-            filterSidebarOverlay.classList.remove('show');
-            document.body.style.overflow = '';
-        });
-    }
-    
-    // Product view toggle (grid/list)
-    const viewButtons = document.querySelectorAll('.view-btn');
-    const productGrid = document.getElementById('productGrid');
-    
-    // Load saved view from localStorage
-    const savedView = localStorage.getItem('productsView') || 'grid';
-    viewButtons.forEach(btn => {
-        btn.classList.remove('active');
-        if (btn.dataset.view === savedView) {
-            btn.classList.add('active');
-        }
-    });
-    
-    viewButtons.forEach(button => {
-        button.addEventListener('click', function() {
-            const view = this.dataset.view;
-            
-            // Update active button
-            viewButtons.forEach(btn => btn.classList.remove('active'));
-            this.classList.add('active');
-            
-            // Update grid view
-            if (productGrid) {
-                if (view === 'list') {
-                    productGrid.classList.add('view-list');
-                } else {
-                    productGrid.classList.remove('view-list');
-                }
-            }
-            
-            // Save preference
-            localStorage.setItem('productsView', view);
-        });
-    });
-    
-    // Update sorting and filter
-    const sortSelector = document.getElementById('sort-products');
-    if (sortSelector) {
-        sortSelector.addEventListener('change', function() {
-            const [field, order] = this.value.split('-');
-            
-            // Update URL with sorting parameters
-            const url = new URL(window.location.href);
-            url.searchParams.set('sort', field);
-            url.searchParams.set('order', order);
-            window.location.href = url.toString();
-        });
-    }
-    
-    // Filter form submission
+    // Bộ lọc sản phẩm
     const applyFilterBtn = document.getElementById('apply-filter');
     if (applyFilterBtn) {
         applyFilterBtn.addEventListener('click', function() {
-            // Get all filter values
-            const url = new URL(window.location.origin + window.location.pathname);
+            // Lấy tất cả các checkbox danh mục được chọn
+            const selectedCategories = Array.from(document.querySelectorAll('input[name="category[]"]:checked'))
+                .map(checkbox => checkbox.value);
+                
+            // Lấy tất cả các checkbox thương hiệu được chọn
+            const selectedBrands = Array.from(document.querySelectorAll('input[name="brand[]"]:checked'))
+                .map(checkbox => checkbox.value);
             
-            // Categories
-            const categoryCheckboxes = document.querySelectorAll('input[name="category[]"]:checked');
-            categoryCheckboxes.forEach(checkbox => {
-                url.searchParams.append('category', checkbox.value);
-            });
+            // Lấy giá trị lọc nhanh
+            const quickFilter = document.querySelector('input[name="filter"]:checked')?.value || '';
             
-            // Brands
-            const brandCheckboxes = document.querySelectorAll('input[name="brand[]"]:checked');
-            brandCheckboxes.forEach(checkbox => {
-                url.searchParams.append('brand', checkbox.value);
-            });
+            // Lấy giá trị đánh giá
+            const rating = document.querySelector('input[name="rating"]:checked')?.value || '';
             
-            // Rating
-            const ratingRadio = document.querySelector('input[name="rating"]:checked');
-            if (ratingRadio) {
-                url.searchParams.set('rating', ratingRadio.value);
-            }
+            // Lấy giá trị khoảng giá từ slider
+            let priceMin = '';
+            let priceMax = '';
             
-            // Price range
-            if (priceSlider) {
+            if (priceSlider && priceSlider.noUiSlider) {
                 const values = priceSlider.noUiSlider.get();
-                url.searchParams.set('min_price', values[0]);
-                url.searchParams.set('max_price', values[1]);
+                priceMin = values[0];
+                priceMax = values[1];
+                
+                // Chỉ áp dụng nếu khác giá trị mặc định
+                if (parseInt(priceMin) <= 0) priceMin = '';
+                if (parseInt(priceMax) >= 10000000) priceMax = '';
             }
             
-            // Preserve sorting if exists
-            const currentUrl = new URL(window.location.href);
-            if (currentUrl.searchParams.has('sort')) {
-                url.searchParams.set('sort', currentUrl.searchParams.get('sort'));
-            }
-            if (currentUrl.searchParams.has('order')) {
-                url.searchParams.set('order', currentUrl.searchParams.get('order'));
+            // Xây dựng URL
+            let url = '/views/user/pages/products.php?';
+            const params = new URLSearchParams();
+            
+            // Giữ lại tham số tìm kiếm nếu có
+            <?php if ($isSearchMode): ?>
+            params.append('q', '<?php echo addslashes($search); ?>');
+            <?php endif; ?>
+            
+            // Thêm các tham số khác
+            if (selectedCategories.length === 1) {
+                params.append('category', selectedCategories[0]);
             }
             
-            // Navigate to filtered URL
-            window.location.href = url.toString();
+            if (selectedBrands.length === 1) {
+                params.append('brand', selectedBrands[0]);
+            }
+            
+            if (priceMin) params.append('price_min', priceMin);
+            if (priceMax) params.append('price_max', priceMax);
+            if (rating) params.append('rating', rating);
+            if (quickFilter) params.append('filter', quickFilter);
+            
+            // Chuyển hướng đến URL với các tham số lọc
+            window.location.href = url + params.toString();
         });
     }
     
-    // Quick View functionality
-    const quickViewButtons = document.querySelectorAll('.quick-view');
-    const quickViewModal = new bootstrap.Modal(document.getElementById('quickViewModal'));
-    const quickViewContent = document.getElementById('quickViewContent');
+    // Định dạng số
+    function numberFormat(number) {
+        return new Intl.NumberFormat('vi-VN').format(number);
+    }
     
-    quickViewButtons.forEach(button => {
-        button.addEventListener('click', function(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            
-            const productId = this.getAttribute('data-product-id');
-            
-            // Clear previous content and show loader
-            quickViewContent.innerHTML = `
-                <div class="d-flex justify-content-center py-5">
-                    <div class="spinner-border text-primary" role="status">
-                        <span class="visually-hidden">Đang tải...</span>
-                    </div>
-                    <p class="ms-3 mb-0">Đang tải thông tin sản phẩm...</p>
-                </div>
-            `;
-            
-            // Show modal
-            quickViewModal.show();
-            
-            // Fetch product data
-            fetch(`/api/user/products.php?action=quick-view&id=${productId}`)
-                .then(response => {
-                    if (!response.ok) {
-                        throw new Error('Network response was not ok');
+    // Hiển thị lọc đang hoạt động
+    function updateActiveFilters() {
+        const activeFiltersContainer = document.getElementById('activeFilters');
+        if (!activeFiltersContainer) return;
+        
+        let activeFilters = [];
+        let filterCount = 0;
+        
+        // Kiểm tra tham số tìm kiếm
+        <?php if ($isSearchMode): ?>
+        activeFilters.push({
+            label: 'Tìm kiếm: <?php echo htmlspecialchars($search); ?>',
+            param: 'q',
+            value: '<?php echo htmlspecialchars($search); ?>'
+        });
+        <?php endif; ?>
+        
+        // Kiểm tra danh mục
+        <?php if (!empty($_GET['category'])): ?>
+        filterCount++;
+        activeFilters.push({
+            label: 'Danh mục: <?php 
+                foreach ($categories as $cat) {
+                    if ($cat['slug'] === $_GET['category']) {
+                        echo htmlspecialchars($cat['name']);
+                        break;
                     }
-                    return response.json();
-                })
-                .then(data => {
-                    if (data.status === 'success') {
-                        quickViewContent.innerHTML = data.html;
-                        
-                        // Add a small delay to ensure DOM is updated
-                        setTimeout(() => {
-                            // Setup quantity controls
-                            setupQuantityControls();
-                            
-                            // Setup add to cart form
-                            setupQuickViewAddToCart();
-                        }, 100);
-                    } else {
-                        quickViewContent.innerHTML = `
-                            <div class="text-center py-4">
-                                <i class="bx bx-error-circle fs-1 text-danger"></i>
-                                <p class="mt-2">Không thể tải thông tin sản phẩm</p>
-                                <p class="text-muted">${data.message || 'Đã xảy ra lỗi'}</p>
-                                <button class="btn btn-primary mt-2" data-bs-dismiss="modal">Đóng</button>
-                            </div>
-                        `;
+                }
+            ?>',
+            param: 'category',
+            value: '<?php echo htmlspecialchars($_GET['category']); ?>'
+        });
+        <?php endif; ?>
+        
+        // Kiểm tra thương hiệu
+        <?php if (!empty($_GET['brand'])): ?>
+        filterCount++;
+        activeFilters.push({
+            label: 'Thương hiệu: <?php 
+                foreach ($brands as $brand) {
+                    if ($brand['slug'] === $_GET['brand']) {
+                        echo htmlspecialchars($brand['name']);
+                        break;
                     }
-                })
-                .catch(error => {
-                    console.error('Error:', error);
-                    quickViewContent.innerHTML = `
-                        <div class="text-center py-4">
-                            <i class="bx bx-error-circle fs-1 text-danger"></i>
-                            <p class="mt-2">Đã xảy ra lỗi, vui lòng thử lại sau</p>
-                            <button class="btn btn-primary mt-2" data-bs-dismiss="modal">Đóng</button>
-                        </div>
-                    `;
-                });
-        });
-    });
-    
-    // Setup quantity controls
-    function setupQuantityControls() {
-        document.querySelectorAll('.quantity-minus').forEach(button => {
-            button.addEventListener('click', function() {
-                const input = this.parentNode.querySelector('.quantity-input');
-                const currentValue = parseInt(input.value);
-                if (currentValue > 1) {
-                    input.value = currentValue - 1;
                 }
-            });
+            ?>',
+            param: 'brand',
+            value: '<?php echo htmlspecialchars($_GET['brand']); ?>'
         });
+        <?php endif; ?>
         
-        document.querySelectorAll('.quantity-plus').forEach(button => {
-            button.addEventListener('click', function() {
-                const input = this.parentNode.querySelector('.quantity-input');
-                const currentValue = parseInt(input.value);
-                const max = parseInt(input.getAttribute('max') || 99);
-                if (currentValue < max) {
-                    input.value = currentValue + 1;
-                }
-            });
-        });
-    }
-    
-    // Setup add to cart from quick view
-    function setupQuickViewAddToCart() {
-        const form = document.getElementById('quickViewAddToCartForm');
-        if (form) {
-            form.addEventListener('submit', function(e) {
-                e.preventDefault();
-                const formData = new FormData(this);
-                
-                // Show loading state
-                const submitBtn = form.querySelector('button[type="submit"]');
-                const originalBtnText = submitBtn.innerHTML;
-                submitBtn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Đang xử lý...';
-                submitBtn.disabled = true;
-                
-                fetch('/api/user/cart.php?action=add', {
-                    method: 'POST',
-                    body: formData
-                })
-                .then(response => response.json())
-                .then(result => {
-                    // Restore button state
-                    submitBtn.disabled = false;
-                    
-                    if (result.status === 'success') {
-                        // Update cart count
-                        updateCartCount(result.cart_count);
-                        
-                        // Show success message
-                        submitBtn.innerHTML = '<i class="bx bx-check"></i> Đã thêm vào giỏ';
-                        setTimeout(() => {
-                            submitBtn.innerHTML = originalBtnText;
-                        }, 2000);
-                        
-                        // Show toast notification
-                        Swal.fire({
-                            title: 'Thành công!',
-                            text: 'Sản phẩm đã được thêm vào giỏ hàng',
-                            icon: 'success',
-                            timer: 2000,
-                            showConfirmButton: false,
-                            position: 'top-end',
-                            toast: true
-                        });
-                        
-                        // Close modal after a short delay
-                        setTimeout(() => {
-                            quickViewModal.hide();
-                        }, 1000);
-                    } else {
-                        // Restore button text
-                        submitBtn.innerHTML = originalBtnText;
-                        
-                        // Show error message
-                        handleApiError(result);
-                    }
-                })
-                .catch(error => {
-                    console.error('Error:', error);
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = originalBtnText;
-                    
-                    Swal.fire({
-                        title: 'Lỗi!',
-                        text: 'Đã xảy ra lỗi, vui lòng thử lại sau',
-                        icon: 'error',
-                    });
-                });
-            });
-        }
-    }
-    
-    // Add to cart functionality
-    document.querySelectorAll('.add-to-cart').forEach(button => {
-        button.addEventListener('click', function() {
-            const productId = this.getAttribute('data-product-id');
-            addToCart(productId, 1, this);
-        });
-    });
-    
-    function addToCart(productId, quantity = 1, button = null) {
-        // Save original button state if provided
-        let originalContent = '';
-        if (button) {
-            originalContent = button.innerHTML;
-            button.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i>';
-            button.disabled = true;
-        }
-        
-        const formData = new FormData();
-        formData.append('product_id', productId);
-        formData.append('quantity', quantity);
-        
-        fetch('/api/user/cart.php?action=add', {
-            method: 'POST',
-            body: formData
-        })
-        .then(response => response.json())
-        .then(result => {
-            if (result.status === 'success') {
-                // Update cart count
-                updateCartCount(result.cart_count);
-                
-                // Show success animation on button
-                if (button) {
-                    button.innerHTML = '<i class="bx bx-check"></i>';
-                    setTimeout(() => {
-                        button.innerHTML = originalContent;
-                        button.disabled = false;
-                    }, 1500);
-                }
-                
-                // Show success notification
-                Swal.fire({
-                    title: 'Thành công!',
-                    text: 'Sản phẩm đã được thêm vào giỏ hàng',
-                    icon: 'success',
-                    timer: 2000,
-                    showConfirmButton: false,
-                    position: 'top-end',
-                    toast: true
-                });
-            } else {
-                // Restore button state
-                if (button) {
-                    button.innerHTML = originalContent;
-                    button.disabled = false;
-                }
-                
-                // Handle error
-                handleApiError(result);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            
-            // Restore button state
-            if (button) {
-                button.innerHTML = originalContent;
-                button.disabled = false;
-            }
-            
-            Swal.fire({
-                title: 'Lỗi!',
-                text: 'Đã xảy ra lỗi, vui lòng thử lại sau',
-                icon: 'error',
-            });
-        });
-    }
-    
-    // Update cart count
-    function updateCartCount(count) {
-        const cartCountElements = document.querySelectorAll('.cart-count');
-        cartCountElements.forEach(element => {
-            element.textContent = count;
-            element.style.display = count > 0 ? 'block' : 'none';
-        });
-    }
-    
-    // Handle API errors
-    function handleApiError(result) {
-        if (result.error === 'login_required') {
-            // Prompt user to login
-            Swal.fire({
-                title: 'Cần đăng nhập',
-                text: 'Vui lòng đăng nhập để thực hiện chức năng này',
-                icon: 'info',
-                showCancelButton: true,
-                confirmButtonText: 'Đăng nhập',
-                cancelButtonText: 'Hủy'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    window.location.href = '/views/user/pages/login.php?redirect=' + encodeURIComponent(window.location.href);
-                }
-            });
-        } else {
-            // Show generic error message
-            Swal.fire({
-                title: 'Lỗi!',
-                text: result.message || 'Đã xảy ra lỗi, vui lòng thử lại sau',
-                icon: 'error',
-            });
-        }
-    }
-    
-    // Wishlist functionality
-    document.querySelectorAll('.add-to-wishlist').forEach(button => {
-        button.addEventListener('click', function() {
-            const productId = this.getAttribute('data-product-id');
-            toggleWishlist(productId, this);
-        });
-    });
-    
-    function toggleWishlist(productId, button) {
-        // Get current state
-        const isActive = button.classList.contains('active');
-        
-        // Show loading state
-        const originalContent = button.innerHTML;
-        button.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i>';
-        button.disabled = true;
-        
-        fetch('/api/user/wishlist.php?action=toggle', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: `product_id=${productId}`
-        })
-        .then(response => response.json())
-        .then(result => {
-            button.disabled = false;
-            
-            if (result.status === 'success') {
-                // Update button appearance
-                if (result.in_wishlist) {
-                    button.classList.add('active');
-                    button.innerHTML = '<i class="bx bxs-heart"></i>';
-                    
-                    // Show success message
-                    Swal.fire({
-                        title: 'Đã thêm vào yêu thích!',
-                        text: 'Sản phẩm đã được thêm vào danh sách yêu thích',
-                        icon: 'success',
-                        timer: 2000,
-                        showConfirmButton: false,
-                        position: 'top-end',
-                        toast: true
-                    });
+        // Kiểm tra khoảng giá
+        <?php if (!empty($_GET['price_min']) || !empty($_GET['price_max'])): ?>
+        filterCount++;
+        activeFilters.push({
+            label: 'Giá: <?php 
+                if (!empty($_GET['price_min']) && !empty($_GET['price_max'])) {
+                    echo number_format($_GET['price_min'], 0, ',', '.') . '₫ - ' . number_format($_GET['price_max'], 0, ',', '.') . '₫';
+                } elseif (!empty($_GET['price_min'])) {
+                    echo 'Từ ' . number_format($_GET['price_min'], 0, ',', '.') . '₫';
                 } else {
-                    button.classList.remove('active');
-                    button.innerHTML = '<i class="bx bx-heart"></i>';
-                    
-                    // Show info message
-                    Swal.fire({
-                        title: 'Đã xóa khỏi yêu thích!',
-                        text: 'Sản phẩm đã được xóa khỏi danh sách yêu thích',
-                        icon: 'info',
-                        timer: 2000,
-                        showConfirmButton: false,
-                        position: 'top-end',
-                        toast: true
-                    });
+                    echo 'Đến ' . number_format($_GET['price_max'], 0, ',', '.') . '₫';
                 }
-                
-                // Update wishlist count if available
-                if (result.wishlist_count !== undefined) {
-                    updateWishlistCount(result.wishlist_count);
-                }
-            } else {
-                // Restore original button state
-                button.innerHTML = originalContent;
-                handleApiError(result);
+            ?>',
+            param: 'price',
+            value: 'range'
+        });
+        <?php endif; ?>
+        
+        // Kiểm tra đánh giá
+        <?php if (!empty($_GET['rating'])): ?>
+        filterCount++;
+        activeFilters.push({
+            label: 'Đánh giá: <?php echo htmlspecialchars($_GET['rating']); ?> sao trở lên',
+            param: 'rating',
+            value: '<?php echo htmlspecialchars($_GET['rating']); ?>'
+        });
+        <?php endif; ?>
+        
+        // Kiểm tra lọc nhanh
+        <?php if (!empty($_GET['filter'])): ?>
+        filterCount++;
+        <?php
+            $filterLabel = '';
+            switch($_GET['filter']) {
+                case 'sale': $filterLabel = 'Khuyến mãi'; break;
+                case 'new': $filterLabel = 'Sản phẩm mới'; break;
+                case 'featured': $filterLabel = 'Nổi bật'; break;
             }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            button.disabled = false;
-            button.innerHTML = originalContent;
+        ?>
+        activeFilters.push({
+            label: '<?php echo $filterLabel; ?>',
+            param: 'filter',
+            value: '<?php echo htmlspecialchars($_GET['filter']); ?>'
+        });
+        <?php endif; ?>
+        
+        // Hiển thị số lượng bộ lọc trên nút mobile
+        const filterCountBadge = document.querySelector('.filter-count');
+        if (filterCountBadge) {
+            filterCountBadge.textContent = filterCount;
+            filterCountBadge.style.display = filterCount > 0 ? 'inline-block' : 'none';
+        }
+        
+        // Nếu không có bộ lọc nào đang hoạt động, ẩn container
+        if (activeFilters.length === 0) {
+            activeFiltersContainer.style.display = 'none';
+            return;
+        }
+        
+        // Hiển thị các bộ lọc đang hoạt động
+        activeFiltersContainer.style.display = 'flex';
+        activeFiltersContainer.innerHTML = '';
+        
+        // Thêm từng filter chip
+        activeFilters.forEach(filter => {
+            if (filter.param === 'q') return; // Không hiển thị tham số tìm kiếm dưới dạng chip
             
-            Swal.fire({
-                title: 'Lỗi!',
-                text: 'Đã xảy ra lỗi, vui lòng thử lại sau',
-                icon: 'error',
+            const chip = document.createElement('div');
+            chip.className = 'filter-chip';
+            chip.innerHTML = filter.label + '<i class="bx bx-x"></i>';
+            
+            chip.addEventListener('click', function() {
+                removeFilter(filter.param, filter.value);
             });
+            
+            activeFiltersContainer.appendChild(chip);
         });
     }
     
-    // Update wishlist count
-    function updateWishlistCount(count) {
-        const wishlistCountElements = document.querySelectorAll('.wishlist-count');
-        wishlistCountElements.forEach(element => {
-            element.textContent = count;
-            if (count > 0) {
-                element.classList.remove('d-none');
+    // Hàm xóa bộ lọc
+    function removeFilter(param, value) {
+        const url = new URL(window.location.href);
+        const params = url.searchParams;
+        
+        if (param === 'price') {
+            params.delete('price_min');
+            params.delete('price_max');
+        } else {
+            params.delete(param);
+        }
+        
+        window.location.href = url.toString();
+    }
+    
+    // Sắp xếp sản phẩm
+    const sortSelect = document.getElementById('sort-products');
+    if (sortSelect) {
+        sortSelect.addEventListener('change', function() {
+            const params = new URLSearchParams(window.location.search);
+            
+            if (this.value === 'relevance') {
+                // Loại bỏ các tham số sắp xếp để dùng độ liên quan mặc định
+                params.delete('sort');
+                params.delete('order');
             } else {
-                element.classList.add('d-none');
+                const [sortField, sortOrder] = this.value.split('-');
+                params.set('sort', sortField);
+                params.set('order', sortOrder);
             }
-        });
-    }
-    
-    // Check wishlist status for products
-    function checkWishlistStatus() {
-        fetch('/api/user/wishlist.php?action=status')
-            .then(response => response.json())
-            .then(data => {
-                if (data.status === 'success' && data.items) {
-                    const wishlistItems = data.items;
-                    
-                    document.querySelectorAll('.add-to-wishlist').forEach(button => {
-                        const productId = button.getAttribute('data-product-id');
-                        if (wishlistItems.includes(parseInt(productId))) {
-                            button.classList.add('active');
-                            button.innerHTML = '<i class="bx bxs-heart"></i>';
-                        }
-                    });
-                }
-            })
-            .catch(error => console.error('Error checking wishlist status:', error));
-    }
-    
-    // Call this function when page loads
-    checkWishlistStatus();
-    
-    // Initialize AOS (Animate On Scroll) if available
-    if (typeof AOS !== 'undefined') {
-        AOS.init({
-            duration: 800,
-            easing: 'ease-in-out',
-            once: true
+            
+            window.location.href = '/views/user/pages/products.php?' + params.toString();
         });
     }
 });
 </script>
 
-<!-- Chỉ hiển thị khi đang development, xóa khi release -->
-<?php if (isset($_GET['debug']) && $_GET['debug'] == 1): ?>
-<div style="background: #f5f5f5; padding: 5px; font-size: 12px; margin-bottom: 5px;">
-    <p>Price: <?php echo $product['price']; ?></p>
-    <p>Sale Price: <?php echo $product['sale_price']; ?></p>
-    <p>Start: <?php echo $product['sale_start_date']; ?></p>
-    <p>End: <?php echo $product['sale_end_date']; ?></p>
-    <p>Sale Active: <?php echo $saleActive ? 'Yes' : 'No'; ?></p>
-    <p>Discount: <?php echo $discountPercent; ?>%</p>
-</div>
-<?php endif; ?>
+<?php include_once __DIR__ . '/../layouts/footer.php'; ?>

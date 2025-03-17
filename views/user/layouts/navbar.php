@@ -63,13 +63,38 @@
                 <!-- Navigation Content -->
                 <div class="collapse navbar-collapse" id="navbarMain">
                     <!-- Search Form -->
-                    <form class="d-flex mx-auto mt-3 mt-lg-0 search-form" action="/search.php" method="get">
-                        <div class="input-group">
-                            <input type="text" class="form-control" placeholder="Tìm kiếm sản phẩm..." name="q" value="<?php echo isset($_GET['q']) ? htmlspecialchars($_GET['q']) : ''; ?>">
-                            <button class="btn btn-gradient" type="submit">
+                    <form class="d-flex mx-auto mt-3 mt-lg-0 search-form" action="/views/user/pages/products.php" method="get" id="searchForm">
+                        <div class="input-group search-input-group">
+                            <div class="search-category-dropdown d-none d-md-block">
+                                <select name="category" class="form-select search-category-select">
+                                    <option value="">Tất cả</option>
+                                    <?php
+                                    if (isset($pdo)) {
+                                        try {
+                                            $catStmt = $pdo->query("SELECT category_id, name, slug FROM Categories WHERE status = 'active' AND parent_id IS NULL ORDER BY name LIMIT 10");
+                                            while ($category = $catStmt->fetch(PDO::FETCH_ASSOC)) {
+                                                echo '<option value="' . htmlspecialchars($category['slug']) . '"' . 
+                                                     (isset($_GET['category']) && $_GET['category'] == $category['slug'] ? ' selected' : '') . '>' . 
+                                                     htmlspecialchars($category['name']) . '</option>';
+                                            }
+                                        } catch (Exception $e) {
+                                            // Silent fail
+                                        }
+                                    }
+                                    ?>
+                                </select>
+                            </div>
+                            <input type="text" class="form-control search-input" 
+                                   placeholder="Tìm kiếm sản phẩm..." 
+                                   name="q" 
+                                   value="<?php echo isset($_GET['q']) ? htmlspecialchars($_GET['q']) : ''; ?>"
+                                   autocomplete="off"
+                                   id="searchInput">
+                            <button class="btn search-btn" type="submit">
                                 <i class="bx bx-search"></i>
                             </button>
                         </div>
+                        <div class="search-suggestions" id="searchSuggestions"></div>
                     </form>
                     
                     <!-- Navigation Icons -->
@@ -141,6 +166,194 @@
     </div>
 </header>
 
+<style>
+    /* Thanh tìm kiếm cải tiến */
+    .search-form {
+        position: relative;
+        width: 100%;
+        max-width: 600px;
+    }
+    
+    .search-input-group {
+        border-radius: 50px;
+        overflow: hidden;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        background-color: #fff;
+        transition: all 0.3s ease;
+    }
+    
+    .search-input-group:focus-within {
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+    }
+    
+    .search-category-dropdown {
+        width: auto;
+        min-width: 120px;
+        max-width: 150px;
+        position: relative;
+    }
+    
+    .search-category-dropdown::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        top: 25%;
+        height: 50%;
+        width: 1px;
+        background-color: #ddd;
+    }
+    
+    .search-category-select {
+        border: none;
+        height: 100%;
+        border-radius: 0;
+        font-size: 0.85rem;
+        box-shadow: none !important;
+        background-color: #f8f9fa;
+        color: #555;
+        padding-left: 15px;
+        cursor: pointer;
+    }
+    
+    .search-category-select:focus {
+        background-color: #f1f3f5;
+    }
+    
+    .search-input {
+        border: none;
+        padding-left: 20px;
+        font-size: 0.95rem;
+        box-shadow: none !important;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        transition: background 0.3s;
+    }
+    
+    .search-input:focus {
+        background-color: #fff;
+    }
+    
+    .search-btn {
+        background: linear-gradient(45deg, #3f51b5, #5c6bc0);
+        color: white;
+        border: none;
+        border-radius: 0 50px 50px 0;
+        padding: 0 25px;
+        font-size: 1.1rem;
+        transition: all 0.3s ease;
+    }
+    
+    .search-btn:hover {
+        background: linear-gradient(45deg, #303f9f, #3f51b5);
+        transform: translateX(2px);
+    }
+    
+    .search-btn:active {
+        transform: scale(0.98);
+    }
+    
+    /* Gợi ý tìm kiếm */
+    .search-suggestions {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background-color: #fff;
+        border-radius: 0 0 15px 15px;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        z-index: 1000;
+        max-height: 0;
+        overflow-y: hidden;
+        transition: max-height 0.3s ease;
+    }
+    
+    .search-suggestions.show {
+        max-height: 350px;
+        overflow-y: auto;
+        padding: 10px 0;
+        margin-top: 5px;
+    }
+    
+    .suggestion-item {
+        padding: 8px 20px;
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        transition: background 0.2s;
+    }
+    
+    .suggestion-item:hover {
+        background-color: #f8f9fa;
+    }
+    
+    .suggestion-img {
+        width: 40px;
+        height: 40px;
+        border-radius: 5px;
+        object-fit: cover;
+        margin-right: 15px;
+        border: 1px solid #eee;
+    }
+    
+    .suggestion-text {
+        flex: 1;
+    }
+    
+    .suggestion-name {
+        font-size: 0.9rem;
+        color: #333;
+        margin-bottom: 2px;
+    }
+    
+    .suggestion-category {
+        font-size: 0.75rem;
+        color: #6c757d;
+    }
+    
+    .suggestion-price {
+        font-weight: 600;
+        color: #f44336;
+        font-size: 0.9rem;
+        white-space: nowrap;
+        margin-left: 10px;
+    }
+    
+    .search-empty, .search-loading {
+        padding: 15px 20px;
+        text-align: center;
+        color: #6c757d;
+    }
+    
+    .search-see-all {
+        padding: 10px;
+        text-align: center;
+        border-top: 1px solid #eee;
+    }
+    
+    .search-see-all a {
+        color: #3f51b5;
+        font-weight: 500;
+        text-decoration: none;
+        font-size: 0.9rem;
+    }
+    
+    /* Responsive */
+    @media (max-width: 767.98px) {
+        .search-form {
+            margin-bottom: 10px;
+        }
+        
+        .search-input {
+            padding-top: 10px;
+            padding-bottom: 10px;
+        }
+        
+        .search-btn {
+            padding: 0 15px;
+        }
+    }
+</style>
+
 <script>
 // Cập nhật số lượng sản phẩm trong giỏ hàng
 function updateCartCount() {
@@ -149,26 +362,163 @@ function updateCartCount() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                const cartCountElement = document.querySelector('.cart-count');
-                if (cartCountElement) {
-                    cartCountElement.textContent = data.total_quantity || 0;
+                const cartCountElements = document.querySelectorAll('.cart-count');
+                cartCountElements.forEach(element => {
+                    if (element) {
+                        element.textContent = data.total_quantity || 0;
                     
                     // Hiển thị hoặc ẩn badge dựa trên số lượng
                     if (data.total_quantity > 0) {
-                        cartCountElement.style.display = 'flex';
+                            element.style.display = 'flex';
                     } else {
-                        cartCountElement.style.display = 'none';
+                            element.style.display = 'none';
                     }
                 }
+                });
             }
         })
         .catch(error => console.error('Lỗi khi cập nhật số lượng giỏ hàng:', error));
     <?php endif; ?>
 }
 
-// Cập nhật khi tải trang
-document.addEventListener('DOMContentLoaded', updateCartCount);
-
-// Cập nhật sau khi thêm sản phẩm vào giỏ hàng
+// Tìm kiếm gợi ý
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('searchInput');
+    const searchSuggestions = document.getElementById('searchSuggestions');
+    const searchForm = document.getElementById('searchForm');
+    const categorySelect = document.querySelector('.search-category-select');
+    
+    let searchTimeout;
+    
+    if (searchInput) {
+        // Hiện gợi ý khi focus vào ô tìm kiếm
+        searchInput.addEventListener('focus', function() {
+            if (this.value.length >= 2) {
+                fetchSuggestions(this.value);
+            }
+        });
+        
+        // Tìm kiếm khi gõ
+        searchInput.addEventListener('input', function() {
+            if (this.value.length >= 2) {
+                clearTimeout(searchTimeout);
+                
+                // Hiển thị đang tải
+                searchSuggestions.classList.add('show');
+                searchSuggestions.innerHTML = '<div class="search-loading"><i class="bx bx-loader-alt bx-spin mr-2"></i> Đang tìm kiếm...</div>';
+                
+                // Đợi người dùng ngừng gõ 300ms rồi mới tìm
+                searchTimeout = setTimeout(() => {
+                    fetchSuggestions(this.value);
+                }, 300);
+            } else {
+                searchSuggestions.classList.remove('show');
+            }
+        });
+        
+        // Ẩn gợi ý khi click ra ngoài
+        document.addEventListener('click', function(e) {
+            if (!searchForm.contains(e.target)) {
+                searchSuggestions.classList.remove('show');
+            }
+        });
+    }
+    
+    // Hàm gọi API lấy gợi ý
+    function fetchSuggestions(query) {
+        const category = categorySelect ? categorySelect.value : '';
+        
+        fetch(`/api/search.php?q=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}&limit=5`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.results) {
+                    renderSuggestions(data.results, query);
+                } else {
+                    searchSuggestions.innerHTML = '<div class="search-empty">Không tìm thấy sản phẩm phù hợp</div>';
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching suggestions:', error);
+                searchSuggestions.innerHTML = '<div class="search-empty">Đã xảy ra lỗi khi tìm kiếm</div>';
+            });
+    }
+    
+    // Hàm hiển thị kết quả gợi ý
+    function renderSuggestions(results, query) {
+        if (results.length === 0) {
+            searchSuggestions.innerHTML = '<div class="search-empty">Không tìm thấy sản phẩm phù hợp</div>';
+            return;
+        }
+        
+        let html = '';
+        
+        // Hiển thị kết quả
+        results.forEach(item => {
+            const price = item.sale_price && item.sale_price < item.price 
+                ? `<span class="text-decoration-line-through me-1">${numberFormat(item.price)}₫</span> ${numberFormat(item.sale_price)}₫` 
+                : `${numberFormat(item.price)}₫`;
+                
+            html += `
+                <div class="suggestion-item" data-url="/views/user/pages/products.php?slug=${item.slug}">
+                    <img src="${item.image || '/assets/img/no-image.jpg'}" alt="${item.name}" class="suggestion-img">
+                    <div class="suggestion-text">
+                        <div class="suggestion-name">${highlightText(item.name, query)}</div>
+                        <div class="suggestion-category">${item.category_name || 'Sản phẩm'}</div>
+                    </div>
+                    <div class="suggestion-price">${price}</div>
+                </div>
+            `;
+        });
+        
+        // Thêm nút "xem tất cả kết quả"
+        html += `
+            <div class="search-see-all">
+                <a href="/views/user/pages/products.php?q=${encodeURIComponent(query)}${categorySelect && categorySelect.value ? '&category=' + encodeURIComponent(categorySelect.value) : ''}">
+                    Xem tất cả kết quả <i class="bx bx-right-arrow-alt"></i>
+                </a>
+            </div>
+        `;
+        
+        searchSuggestions.innerHTML = html;
+        searchSuggestions.classList.add('show');
+        
+        // Thêm event click cho các gợi ý
+        document.querySelectorAll('.suggestion-item').forEach(item => {
+            item.addEventListener('click', function() {
+                window.location.href = this.dataset.url;
+            });
+        });
+    }
+    
+    // Định dạng số tiền
+    function numberFormat(number) {
+        return new Intl.NumberFormat('vi-VN').format(number);
+    }
+    
+    // Tạo highlight cho từ khóa tìm kiếm
+    function highlightText(text, query) {
+        if (!query) return text;
+        
+        // Chuyển query thành mảng các từ, loại bỏ khoảng trắng thừa
+        const words = query.split(' ').filter(word => word.trim() !== '');
+        
+        // Tạo regex từ mỗi từ trong query, escaping các ký tự đặc biệt
+        const escapedWords = words.map(word => 
+            word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        );
+        
+        // Tạo pattern dạng: (word1|word2|...)
+        const pattern = `(${escapedWords.join('|')})`;
+        const regex = new RegExp(pattern, 'gi');
+        
+        // Thay thế mỗi match với span có class highlight
+        return text.replace(regex, '<span class="text-primary fw-bold">$1</span>');
+    }
+    
+    // Cập nhật giỏ hàng
+    updateCartCount();
+    
+    // Lắng nghe sự kiện cập nhật giỏ hàng
 document.addEventListener('cart:updated', updateCartCount);
+});
 </script> 

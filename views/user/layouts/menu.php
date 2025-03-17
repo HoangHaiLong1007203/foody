@@ -40,7 +40,7 @@
                                 $subCategories = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 
                                 echo '<li class="mega-item ' . (count($subCategories) > 0 ? 'has-dropdown' : '') . '">';
-                                echo '<a href="/category.php?slug=' . htmlspecialchars($category['slug']) . '" class="mega-link">';
+                                echo '<a href="/views/user/pages/products.php?slug=' . htmlspecialchars($category['slug']) . '" class="mega-link">';
                                 echo '<span>' . htmlspecialchars($category['name']) . '</span>';
                                 
                                 if(count($subCategories) > 0) {
@@ -57,7 +57,7 @@
                                     echo '<div class="mega-featured">';
                                     echo '<h4>Danh mục ' . htmlspecialchars($category['name']) . '</h4>';
                                     echo '<p>' . count($subCategories) . ' danh mục con với ' . $category['product_count'] . ' sản phẩm</p>';
-                                    echo '<a href="/category.php?slug=' . htmlspecialchars($category['slug']) . '" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>';
+                                    echo '<a href="/views/user/pages/products.php?slug=' . htmlspecialchars($category['slug']) . '" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>';
                                     echo '</div>';
                                     
                                     // Subcategories on the right
@@ -66,7 +66,7 @@
                                     
                                     foreach($subCategories as $subCategory) {
                                         echo '<div class="col-md-4">';
-                                        echo '<a href="/category.php?slug=' . htmlspecialchars($subCategory['slug']) . '" class="mega-subcat-item">';
+                                        echo '<a href="/views/user/pages/products.php?slug=' . htmlspecialchars($subCategory['slug']) . '" class="mega-subcat-item">';
                                         
                                         // Display image if available
                                         if(!empty($subCategory['image_url'])) {
@@ -99,20 +99,18 @@
                             }
                             
                             // Special categories with custom styles
-                            echo '<li class="mega-item mega-item-brands">';
-                            echo '<a href="/brands.php" class="mega-link"><i class="bx bx-diamond"></i><span>Thương hiệu</span></a>';
-                            echo '</li>';
+                           
                             
                             echo '<li class="mega-item mega-item-sale">';
-                            echo '<a href="/products.php?filter=sale" class="mega-link"><i class="bx bx-purchase-tag"></i><span>Giảm giá</span></a>';
+                            echo '<a href="/views/user/pages/products.php?filter=sale" class="mega-link"><i class="bx bx-purchase-tag"></i><span>Giảm giá</span></a>';
                             echo '</li>';
                             
                             echo '<li class="mega-item mega-item-new">';
-                            echo '<a href="/products.php?filter=new" class="mega-link"><i class="bx bx-gift"></i><span>Mới ra mắt</span></a>';
+                            echo '<a href="/views/user/pages/products.php?filter=new" class="mega-link"><i class="bx bx-gift"></i><span>Mới ra mắt</span></a>';
                             echo '</li>';
                             
                             echo '<li class="mega-item mega-item-blog">';
-                            echo '<a href="/blog" class="mega-link"><i class="bx bx-news"></i><span>Blog</span></a>';
+                            echo '<a href="/views/user/pages/articles.php" class="mega-link"><i class="bx bx-news"></i><span>Blog</span></a>';
                             echo '</li>';
                             
                         } catch(Exception $e) {
@@ -155,7 +153,7 @@
                     <span class="badge rounded-pill bg-danger"><?php echo $wishlistCount; ?></span>
                     <?php endif; ?>
                 </a>
-                <a href="/cart.php" class="mobile-action-btn">
+                <a href="/views/user/pages/cart.php" class="mobile-action-btn">
                     <i class="bx bx-cart"></i>
                     <?php
                     $cartCount = 0;
@@ -278,7 +276,7 @@
                             echo '<div id="collapse' . $index . '" class="collapse" aria-labelledby="heading' . $index . '" data-bs-parent="#mobileCategoriesAccordion">';
                             echo '<div class="mobile-subcategories">';
                             foreach($subCategories as $subCategory) {
-                                echo '<a href="/category.php?slug=' . htmlspecialchars($subCategory['slug']) . '" class="mobile-subcategory-link">';
+                                echo '<a href="/views/user/pages/products.php?slug=' . htmlspecialchars($subCategory['slug']) . '" class="mobile-subcategory-link">';
                                 echo '<i class="bx bx-right-arrow-alt"></i>';
                                 echo '<span>' . htmlspecialchars($subCategory['name']) . '</span>';
                                 echo '</a>';
@@ -286,7 +284,7 @@
                             echo '</div>';
                             echo '</div>';
                         } else {
-                            echo '<a href="/category.php?slug=' . htmlspecialchars($category['slug']) . '" class="mobile-category-link">';
+                            echo '<a href="/views/user/pages/products.php?slug=' . htmlspecialchars($category['slug']) . '" class="mobile-category-link">';
                             echo '<span>' . htmlspecialchars($category['name']) . '</span>';
                             echo '<i class="bx bx-right-arrow-alt"></i>';
                             echo '</a>';
@@ -297,22 +295,22 @@
                     
                     // Special links
                     echo '<div class="mobile-special-links">';
-                    echo '<a href="/brands.php" class="mobile-special-link">';
+                    echo '<a href="/views/user/pages/products.php" class="mobile-special-link">';
                     echo '<i class="bx bx-diamond"></i>';
                     echo '<span>Thương hiệu</span>';
                     echo '</a>';
                     
-                    echo '<a href="/products.php?filter=sale" class="mobile-special-link mobile-special-link-sale">';
+                    echo '<a href="/views/user/pages/products.php?filter=sale" class="mobile-special-link mobile-special-link-sale">';
                     echo '<i class="bx bx-purchase-tag"></i>';
                     echo '<span>Giảm giá</span>';
                     echo '</a>';
                     
-                    echo '<a href="/products.php?filter=new" class="mobile-special-link mobile-special-link-new">';
+                    echo '<a href="/views/user/pages/products.php?filter=new" class="mobile-special-link mobile-special-link-new">';
                     echo '<i class="bx bx-gift"></i>';
                     echo '<span>Mới ra mắt</span>';
                     echo '</a>';
                     
-                    echo '<a href="/blog" class="mobile-special-link">';
+                    echo '<a href="/views/user/pages/articles.php" class="mobile-special-link">';
                     echo '<i class="bx bx-news"></i>';
                     echo '<span>Blog</span>';
                     echo '</a>';
