@@ -79,6 +79,75 @@ try {
     $errorMessage = '';
     
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        // Xử lý yêu cầu thêm vào danh sách yêu thích (Ajax)
+        if (isset($_POST['action']) && $_POST['action'] === 'toggle_wishlist') {
+            // Kiểm tra đăng nhập
+            if (!isset($_SESSION['user_id'])) {
+                // Trả về kết quả dạng JSON cho Ajax
+                header('Content-Type: application/json');
+                echo json_encode([
+                    'status' => 'error',
+                    'error' => 'login_required',
+                    'message' => 'Vui lòng đăng nhập để sử dụng tính năng này'
+                ]);
+                exit;
+            }
+            
+            $productId = isset($_POST['product_id']) ? (int)$_POST['product_id'] : 0;
+            
+            if ($productId <= 0) {
+                header('Content-Type: application/json');
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'ID sản phẩm không hợp lệ'
+                ]);
+                exit;
+            }
+            
+            try {
+                // Kiểm tra xem sản phẩm đã có trong wishlist chưa
+                $stmt = $pdo->prepare("SELECT wishlist_id FROM Wishlist WHERE user_id = ? AND product_id = ?");
+                $stmt->execute([$_SESSION['user_id'], $productId]);
+                $existingWishlist = $stmt->fetch();
+                
+                if ($existingWishlist) {
+                    // Nếu đã có trong wishlist thì xóa
+                    $stmt = $pdo->prepare("DELETE FROM Wishlist WHERE wishlist_id = ?");
+                    $stmt->execute([$existingWishlist['wishlist_id']]);
+                    
+                    header('Content-Type: application/json');
+                    echo json_encode([
+                        'status' => 'success',
+                        'added' => false,
+                        'message' => 'Đã xóa khỏi danh sách yêu thích'
+                    ]);
+                    exit;
+                } else {
+                    // Nếu chưa có thì thêm vào wishlist
+                    $stmt = $pdo->prepare("INSERT INTO Wishlist (user_id, product_id, created_at) VALUES (?, ?, NOW())");
+                    $stmt->execute([$_SESSION['user_id'], $productId]);
+                    
+                    header('Content-Type: application/json');
+                    echo json_encode([
+                        'status' => 'success',
+                        'added' => true,
+                        'message' => 'Đã thêm vào danh sách yêu thích'
+                    ]);
+                    exit;
+                }
+            } catch (PDOException $e) {
+                error_log("Wishlist error: " . $e->getMessage());
+                
+                header('Content-Type: application/json');
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Đã xảy ra lỗi khi cập nhật danh sách yêu thích'
+                ]);
+                exit;
+            }
+        }
+        
+        // Xử lý form thêm vào giỏ hàng
         if (isset($_POST['action']) && $_POST['action'] === 'add_to_cart') {
             if (!isset($_SESSION['user_id'])) {
                 $errorMessage = 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng';
