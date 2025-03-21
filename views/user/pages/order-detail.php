@@ -1046,7 +1046,7 @@ $paymentStatusInfo = getPaymentStatusLabel($order['payment_status']);
                         </a>
                         
                         <?php if (in_array($order['status'], ['delivered', 'completed'])): ?>
-                        <a href="/views/user/pages/review.php?order=<?php echo $orderId; ?>" class="btn btn-primary" onclick="showLoadingMessage(event)">
+                        <a href="/views/user/pages/write-review.php?order_id=<?php echo $orderId; ?>" class="btn btn-primary">
                             <i class="bx bx-star"></i> Đánh giá sản phẩm
                         </a>
                         <?php endif; ?>

@@ -460,7 +460,8 @@ function loadReviews(page = 1) {
     // Hiển thị trạng thái đang tải
     document.getElementById('reviewsTable').innerHTML = '<tr><td colspan="6" class="text-center"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Đang tải...</span></div></td></tr>';
     
-    fetch(`/api/reviews.php?action=list&page=${page}&search=${encodeURIComponent(search)}&product=${product}&rating=${rating}&status=${status}`)
+    // Thêm timestamp để tránh cache
+    fetch(`/api/reviews.php?action=list&page=${page}&search=${encodeURIComponent(search)}&product=${product}&rating=${rating}&status=${status}&_=${Date.now()}`)
         .then(response => {
             if (!response.ok) {
                 throw new Error(`HTTP error! status: ${response.status}`);
@@ -473,6 +474,13 @@ function loadReviews(page = 1) {
                 
                 if (data.data && data.data.length > 0) {
                     tbody.innerHTML = data.data.map(review => {
+                        // Kiểm tra dữ liệu trước khi hiển thị - tránh lỗi null/undefined
+                        const productName = review.product_name || 'Sản phẩm không xác định';
+                        const variantName = review.variant_name || '';
+                        const userName = review.user_name || 'Người dùng không xác định';
+                        const title = review.title || 'Không có tiêu đề';
+                        const content = review.content || 'Không có nội dung';
+                        
                         // Hiển thị rating bằng sao
                         const stars = Array(5).fill('<i class="bx bx-star"></i>').fill('<i class="bx bxs-star"></i>', 0, review.rating).join('');
                         
@@ -489,37 +497,37 @@ function loadReviews(page = 1) {
                             : '/assets/img/elements/no-image.jpg';
                         
                         // Hiển thị kích thước nội dung giới hạn
-                        const contentPreview = review.content?.length > 100 
-                            ? review.content.substring(0, 100) + '...' 
-                            : review.content;
+                        const contentPreview = content.length > 100 
+                            ? content.substring(0, 100) + '...' 
+                            : content;
                         
-                        // Định dạng ngày
+                        // Định dạng ngày an toàn
                         const reviewDate = formatDate(review.created_at);
                         
                         return `
                             <tr>
                                 <td>
                                     <div class="product-info">
-                                        <img src="${productImage}" class="product-image" alt="Product">
+                                        <img src="${productImage}" class="product-image" alt="Product" onerror="this.src='/assets/img/elements/no-image.jpg'">
                                         <div>
-                                            <div class="fw-semibold">${review.product_name}</div>
-                                            <small class="text-muted">${review.variant_name || ''}</small>
+                                            <div class="fw-semibold">${productName}</div>
+                                            <small class="text-muted">${variantName}</small>
                                         </div>
                                     </div>
                                 </td>
                                 <td>
-                                    <div class="fw-semibold">${review.user_name}</div>
+                                    <div class="fw-semibold">${userName}</div>
                                     <small class="text-muted">${reviewDate}</small>
                                 </td>
                                 <td>
-                                    <div class="fw-semibold">${review.title || 'Không có tiêu đề'}</div>
-                                    <div class="review-content small">${contentPreview || 'Không có nội dung'}</div>
+                                    <div class="fw-semibold">${title}</div>
+                                    <div class="review-content small">${contentPreview}</div>
                                 </td>
                                 <td>
                                     <div class="rating-stars">${stars}</div>
                                 </td>
                                 <td>
-                                    <span class="badge ${review.status} status-badge">${statusText[review.status]}</span>
+                                    <span class="badge ${review.status} status-badge">${statusText[review.status] || review.status}</span>
                                 </td>
                                 <td>
                                     <div class="d-flex action-buttons">
@@ -548,6 +556,7 @@ function loadReviews(page = 1) {
                 // Cập nhật thống kê
                 if (data.statistics) {
                     updateReviewStatistics(data.statistics);
+                    updateRatingDistribution(data.statistics);
                 }
             } else {
                 throw new Error(data.message || 'Đã xảy ra lỗi không xác định');
@@ -560,6 +569,46 @@ function loadReviews(page = 1) {
                     Lỗi tải danh sách đánh giá: ${error.message}. Vui lòng thử lại.
                 </td></tr>`;
         });
+}
+
+// Thêm hàm mới: Cập nhật biểu đồ phân bố rating
+function updateRatingDistribution(statistics) {
+    // Tính tổng số đánh giá để tính phần trăm
+    const total = parseInt(statistics.total_reviews) || 1; // Tránh chia cho 0
+    
+    // Cập nhật thanh tiến trình và số lượng cho mỗi rating
+    for (let i = 1; i <= 5; i++) {
+        const count = parseInt(statistics[`rating_${i}`]) || 0;
+        const percent = Math.round((count / total) * 100);
+        
+        document.getElementById(`progress-${i}`).style.width = `${percent}%`;
+        document.getElementById(`count-${i}`).textContent = count;
+    }
+    
+    // Cập nhật điểm trung bình
+    const avgRating = parseFloat(statistics.avg_rating) || 0;
+    document.getElementById('avg-rating').textContent = `Điểm trung bình: ${avgRating.toFixed(1)}`;
+}
+
+// Định dạng ngày an toàn
+function formatDate(dateString) {
+    if (!dateString) return 'N/A';
+    
+    try {
+        const date = new Date(dateString);
+        if (isNaN(date.getTime())) return 'Ngày không hợp lệ';
+        
+        return date.toLocaleDateString('vi-VN', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    } catch (error) {
+        console.error("Lỗi định dạng ngày:", error);
+        return dateString;
+    }
 }
 
 // Cập nhật thống kê đánh giá
@@ -831,31 +880,56 @@ function deleteReview(reviewId) {
     });
 }
 
-// Định dạng ngày
-function formatDate(dateString) {
-    if (!dateString) return '';
-    
-    const date = new Date(dateString);
-    return date.toLocaleDateString('vi-VN', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
+// Cập nhật hàm xử lý duyệt tất cả đánh giá
+function approveAllPending() {
+    Swal.fire({
+        title: 'Xác nhận',
+        text: 'Bạn có chắc muốn duyệt tất cả đánh giá đang chờ không?',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Xác nhận',
+        cancelButtonText: 'Hủy'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            Swal.fire({
+                title: 'Đang xử lý',
+                text: 'Vui lòng đợi trong giây lát...',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+            
+            fetch('/api/reviews.php?action=approve-all-pending', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Thành công',
+                        text: data.message,
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+                    
+                    // Tải lại danh sách
+                    loadReviews(currentPage);
+                } else {
+                    throw new Error(data.message || 'Đã xảy ra lỗi không xác định');
+                }
+            })
+            .catch(error => {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Lỗi',
+                    text: error.message
+                });
+            });
+        }
     });
-}
-
-// Hàm debounce để tránh gọi quá nhiều request
-function debounce(func, wait) {
-    let timeout;
-    return function executedFunction(...args) {
-        const later = () => {
-            clearTimeout(timeout);
-            func(...args);
-        };
-        clearTimeout(timeout);
-        timeout = setTimeout(later, wait);
-    };
 }
 
 // Thêm listener khi trang được tải
@@ -874,4 +948,17 @@ document.addEventListener('DOMContentLoaded', function() {
     // Tải danh sách đánh giá khi trang được tải
     loadReviews(1);
 });
+
+// Hàm debounce để tránh gọi quá nhiều request
+function debounce(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+        const later = () => {
+            clearTimeout(timeout);
+            func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+    };
+}
 </script>

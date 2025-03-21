@@ -1057,7 +1057,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     echo number_format($_GET['price_min'], 0, ',', '.') . '₫ - ' . number_format($_GET['price_max'], 0, ',', '.') . '₫';
                 } elseif (!empty($_GET['price_min'])) {
                     echo 'Từ ' . number_format($_GET['price_min'], 0, ',', '.') . '₫';
-                } else {
+            } else {
                     echo 'Đến ' . number_format($_GET['price_max'], 0, ',', '.') . '₫';
                 }
             ?>',
@@ -1135,7 +1135,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (param === 'price') {
             params.delete('price_min');
             params.delete('price_max');
-        } else {
+            } else {
             params.delete(param);
         }
         

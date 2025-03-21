@@ -13,7 +13,7 @@ try {
         echo '<div class="container my-5 text-center">
                 <h1 class="mb-4">Giỏ hàng</h1>
                 <div class="alert alert-warning">
-                    <p>Vui lòng <a href="/login.php">đăng nhập</a> để xem giỏ hàng của bạn.</p>
+                    <p>Vui lòng <a href="/views/user/pages/login.php">đăng nhập</a> để xem giỏ hàng của bạn.</p>
                 </div>
                 <a href="/" class="btn btn-primary mt-3">Quay lại trang chủ</a>
               </div>';
