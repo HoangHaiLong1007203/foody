@@ -40,7 +40,7 @@
                                 $subCategories = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 
                                 echo '<li class="mega-item ' . (count($subCategories) > 0 ? 'has-dropdown' : '') . '">';
-                                echo '<a href="/views/user/pages/products.php?slug=' . htmlspecialchars($category['slug']) . '" class="mega-link">';
+                                echo '<a href="/views/user/pages/products.php?category=' . htmlspecialchars($category['slug']) . '" class="mega-link">';
                                 echo '<span>' . htmlspecialchars($category['name']) . '</span>';
                                 
                                 if(count($subCategories) > 0) {
@@ -57,7 +57,7 @@
                                     echo '<div class="mega-featured">';
                                     echo '<h4>Danh mục ' . htmlspecialchars($category['name']) . '</h4>';
                                     echo '<p>' . count($subCategories) . ' danh mục con với ' . $category['product_count'] . ' sản phẩm</p>';
-                                    echo '<a href="/views/user/pages/products.php?slug=' . htmlspecialchars($category['slug']) . '" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>';
+                                    echo '<a href="/views/user/pages/products.php?category=' . htmlspecialchars($category['slug']) . '" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>';
                                     echo '</div>';
                                     
                                     // Subcategories on the right
@@ -66,7 +66,7 @@
                                     
                                     foreach($subCategories as $subCategory) {
                                         echo '<div class="col-md-4">';
-                                        echo '<a href="/views/user/pages/products.php?slug=' . htmlspecialchars($subCategory['slug']) . '" class="mega-subcat-item">';
+                                        echo '<a href="/views/user/pages/products.php?category=' . htmlspecialchars($subCategory['slug']) . '" class="mega-subcat-item">';
                                         
                                         // Display image if available
                                         if(!empty($subCategory['image_url'])) {
@@ -124,58 +124,7 @@
             </nav>
         </div>
 
-        <!-- Mobile Menu Toggle -->
-        <div class="d-lg-none mobile-menu-bar">
-            <button class="btn mobile-menu-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileMenu" aria-controls="mobileMenu">
-                <i class="bx bx-menu"></i> <span>Danh mục</span>
-            </button>
-            
-            <div class="mobile-menu-actions">
-                <a href="/search.php" class="mobile-action-btn">
-                    <i class="bx bx-search"></i>
-                </a>
-                <a href="/views/user/pages/wishlist.php" class="mobile-action-btn">
-                    <i class="bx bx-heart"></i>
-                    <?php
-                    $wishlistCount = 0;
-                    if (isset($_SESSION['user_id']) && isset($pdo)) {
-                        try {
-                            $stmt = $pdo->prepare("SELECT COUNT(*) FROM Wishlist WHERE user_id = ?");
-                            $stmt->execute([$_SESSION['user_id']]);
-                            $wishlistCount = $stmt->fetchColumn() ?: 0;
-                        } catch (Exception $e) {
-                            // Silent fail
-                        }
-                    }
-                    
-                    if ($wishlistCount > 0):
-                    ?>
-                    <span class="badge rounded-pill bg-danger"><?php echo $wishlistCount; ?></span>
-                    <?php endif; ?>
-                </a>
-                <a href="/views/user/pages/cart.php" class="mobile-action-btn">
-                    <i class="bx bx-cart"></i>
-                    <?php
-                    $cartCount = 0;
-                    if (isset($_SESSION['user_id']) && isset($pdo)) {
-                        try {
-                            $stmt = $pdo->prepare("SELECT SUM(quantity) FROM Cart WHERE user_id = ?");
-                            $stmt->execute([$_SESSION['user_id']]);
-                            $cartCount = $stmt->fetchColumn() ?: 0;
-                        } catch (Exception $e) {
-                            // Silent fail
-                        }
-                    }
-                    
-                    if ($cartCount > 0):
-                    ?>
-                    <span class="badge rounded-pill bg-danger cart-count"><?php echo $cartCount; ?></span>
-                    <?php endif; ?>
-                </a>
-            </div>
-        </div>
-    </div>
-</div>
+       
 
 <!-- Mobile Menu Offcanvas -->
 <div class="offcanvas offcanvas-start mobile-menu-offcanvas" tabindex="-1" id="mobileMenu" aria-labelledby="mobileMenuLabel">

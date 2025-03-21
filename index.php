@@ -369,7 +369,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
     </section>
 
     <!-- Danh mục nổi bật -->
-    <section class="featured-categories py-5">
+    <!-- <section class="featured-categories py-5">
         <div class="container">
             <div class="section-heading text-center mb-4" data-aos="fade-up">
                 <h2 class="section-title">Danh Mục Nổi Bật</h2>
@@ -392,7 +392,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
 
                     foreach ($featuredCategories as $index => $category) {
                         echo '<div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="' . ($index * 100) . '">';
-                        echo '<a href="/views/user/pages/category.php?slug=' . htmlspecialchars($category['slug']) . '" class="category-card">';
+                        echo '<a href="/views/user/pages/products.php?category=' . htmlspecialchars($category['slug']) . '" class="category-card">';
                         echo '<div class="category-img">';
                         if (!empty($category['image_url'])) {
                             echo '<img src="' . htmlspecialchars($category['image_url']) . '" alt="' . htmlspecialchars($category['name']) . '" class="img-fluid">';
@@ -410,7 +410,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                 ?>
             </div>
         </div>
-    </section>
+    </section> -->
 
     <!-- Sản phẩm nổi bật -->
     <section class="featured-products py-5 bg-light">
@@ -494,11 +494,11 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                         }
                         
                         // Nút hành động
-                        echo '<div class="product-buttons">';
-                        echo '<button class="btn btn-icon add-to-wishlist" data-product-id="' . $product['product_id'] . '"><i class="bx bx-heart"></i></button>';
-                        echo '<button class="btn btn-icon quick-view" data-product-id="' . $product['product_id'] . '"><i class="bx bx-search"></i></button>';
-                        echo '<button class="btn btn-icon add-to-cart" data-product-id="' . $product['product_id'] . '"><i class="bx bx-cart"></i></button>';
-                        echo '</div>';
+                        // echo '<div class="product-buttons">';
+                        // echo '<button class="btn btn-icon add-to-wishlist" data-product-id="' . $product['product_id'] . '"><i class="bx bx-heart"></i></button>';
+                        // echo '<button class="btn btn-icon quick-view" data-product-id="' . $product['product_id'] . '"><i class="bx bx-search"></i></button>';
+                        // echo '<button class="btn btn-icon add-to-cart" data-product-id="' . $product['product_id'] . '"><i class="bx bx-cart"></i></button>';
+                        // echo '</div>';
                         echo '</div>';
                         
                         // Thông tin sản phẩm
@@ -516,7 +516,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                             echo '<span class="old-price">' . number_format($product['price'], 0, ',', '.') . '₫</span>';
                             echo '<span class="discount-percent">-' . $discountPercent . '%</span>';
                             echo '</div>';
-                            echo '<span class="save-amount">Tiết kiệm: ' . number_format($saveAmount, 0, ',', '.') . '₫</span>';
+                            // echo '<span class="save-amount">Tiết kiệm: ' . number_format($saveAmount, 0, ',', '.') . '₫</span>';
                         } else {
                             echo '<div class="price-row">';
                             echo '<span class="current-price">' . number_format($product['price'], 0, ',', '.') . '₫</span>';
@@ -549,7 +549,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                         <div class="promo-content">
                             <h3 class="promo-title">Điện thoại</h3>
                             <p class="promo-text">Mẫu mới nhất 2023</p>
-                            <a href="/views/user/pages/category.php?slug=dien-thoai" class="btn btn-outline-light btn-hover-white">Mua sắm ngay</a>
+                            <a href="/views/user/pages/products.php?category=dien-thoai" class="btn btn-outline-light btn-hover-white">Mua sắm ngay</a>
                         </div>
                     </div>
                 </div>
@@ -558,7 +558,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                         <div class="promo-content">
                             <h3 class="promo-title">Laptop</h3>
                             <p class="promo-text">Sản phẩm mới nhất</p>
-                            <a href="/views/user/pages/category.php?slug=laptop" class="btn btn-outline-light btn-hover-white">Mua sắm ngay</a>
+                            <a href="/views/user/pages/products.php?category=laptop" class="btn btn-outline-light btn-hover-white">Mua sắm ngay</a>
                         </div>
                     </div>
                 </div>
@@ -649,17 +649,17 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                             }
                             
                             // Nút hành động
-                            echo '<div class="product-buttons">';
-                            echo '<button class="btn btn-icon add-to-wishlist" data-product-id="' . $product['product_id'] . '"><i class="bx bx-heart"></i></button>';
-                            echo '<button class="btn btn-icon quick-view" data-product-id="' . $product['product_id'] . '"><i class="bx bx-search"></i></button>';
-                            echo '<button class="btn btn-icon add-to-cart" data-product-id="' . $product['product_id'] . '"><i class="bx bx-cart"></i></button>';
-                            echo '</div>';
+                            // echo '<div class="product-buttons">';
+                            // echo '<button class="btn btn-icon add-to-wishlist" data-product-id="' . $product['product_id'] . '"><i class="bx bx-heart"></i></button>';
+                            // echo '<button class="btn btn-icon quick-view" data-product-id="' . $product['product_id'] . '"><i class="bx bx-search"></i></button>';
+                            // echo '<button class="btn btn-icon add-to-cart" data-product-id="' . $product['product_id'] . '"><i class="bx bx-cart"></i></button>';
+                            // echo '</div>';
                             echo '</div>';
                             
                             // Thông tin sản phẩm
                             echo '<div class="product-info">';
                             if (!empty($product['brand_name'])) {
-                                echo '<div class="product-brand"><a href="/views/user/pages/brand.php?slug=' . htmlspecialchars($product['brand_slug']) . '">' . htmlspecialchars($product['brand_name']) . '</a></div>';
+                                echo '<div class="product-brand"><a href="/views/user/pages/products.php?brand=' . htmlspecialchars($product['brand_slug']) . '">' . htmlspecialchars($product['brand_name']) . '</a></div>';
                             }
                             echo '<h3 class="product-name"><a href="/views/user/pages/product.php?slug=' . htmlspecialchars($product['slug']) . '">' . htmlspecialchars($product['name']) . '</a></h3>';
                             
@@ -671,7 +671,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                                 echo '<span class="old-price">' . number_format($product['price'], 0, ',', '.') . '₫</span>';
                                 echo '<span class="discount-percent">-' . $discountPercent . '%</span>';
                                 echo '</div>';
-                                echo '<span class="save-amount">Tiết kiệm: ' . number_format($saveAmount, 0, ',', '.') . '₫</span>';
+                                
                             } else {
                                 echo '<div class="price-row">';
                                 echo '<span class="current-price">' . number_format($product['price'], 0, ',', '.') . '₫</span>';
@@ -719,7 +719,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
 
                         foreach ($brands as $brand) {
                             echo '<div class="swiper-slide text-center">';
-                            echo '<a href="/views/user/pages/brand.php?slug=' . htmlspecialchars($brand['slug']) . '" class="brand-item">';
+                            echo '<a href="/views/user/pages/products.php?brand=' . htmlspecialchars($brand['slug']) . '" class="brand-item">';
                             if (!empty($brand['logo_url'])) {
                                 echo '<img src="' . htmlspecialchars($brand['logo_url']) . '" alt="' . htmlspecialchars($brand['name']) . '" class="img-fluid">';
                             } else {
@@ -785,15 +785,15 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                         // Nội dung bài viết
                         echo '<div class="blog-content">';
                         if (!empty($post['category_name'])) {
-                            echo '<div class="blog-category"><a href="/blog/category.php?slug=' . htmlspecialchars($post['category_slug']) . '">' . htmlspecialchars($post['category_name']) . '</a></div>';
+                            echo '<div class="blog-category"><a href="/views/user/pages/articles.php?category=' . htmlspecialchars($post['category_slug']) . '">' . htmlspecialchars($post['category_name']) . '</a></div>';
                         }
-                        echo '<h3 class="blog-title"><a href="/blog/post.php?slug=' . htmlspecialchars($post['slug']) . '">' . htmlspecialchars($post['title']) . '</a></h3>';
+                        echo '<h3 class="blog-title"><a href="/views/user/pages/article-detail.php?slug=' . htmlspecialchars($post['slug']) . '">' . htmlspecialchars($post['title']) . '</a></h3>';
                         echo '<p class="blog-summary">' . (strlen($post['summary']) > 100 ? substr(htmlspecialchars($post['summary']), 0, 100) . '...' : htmlspecialchars($post['summary'])) . '</p>';
                         echo '<div class="blog-meta">';
                         echo '<span><i class="bx bx-calendar me-1"></i>' . $publishDate->format('d/m/Y') . '</span>';
                         echo '<span><i class="bx bx-user me-1"></i>' . htmlspecialchars($author) . '</span>';
                         echo '</div>';
-                        echo '<a href="/blog/post.php?slug=' . htmlspecialchars($post['slug']) . '" class="blog-link">Đọc tiếp <i class="bx bx-right-arrow-alt"></i></a>';
+                        echo '<a href="/views/user/pages/article-detail.php?slug=' . htmlspecialchars($post['slug']) . '" class="blog-link">Đọc tiếp <i class="bx bx-right-arrow-alt"></i></a>';
                         echo '</div>';
                         
                         echo '</div>';
@@ -806,7 +806,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
             </div>
             
             <div class="text-center mt-4" data-aos="fade-up">
-                <a href="/blog" class="btn btn-outline-primary btn-hover-fill">Xem tất cả bài viết</a>
+                <a href="/views/user/pages/articles.php" class="btn btn-outline-primary btn-hover-fill">Xem tất cả bài viết</a>
             </div>
         </div>
     </section>
@@ -875,7 +875,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
     </a>
 </div>
 
-<!-- Modal quick view sản phẩm -->
+<!-- Modal quick view sản phẩm
 <div class="modal fade" id="quickViewModal" tabindex="-1" aria-labelledby="quickViewModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
@@ -894,7 +894,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
             </div>
         </div>
     </div>
-</div>
+</div> -->
 
 <?php include_once __DIR__ . '/views/user/layouts/footer.php'; ?>
 

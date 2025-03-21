@@ -31,35 +31,18 @@
     
     <!-- Products -->
     <li class="menu-item">
-      <a href="javascript:void(0)" class="menu-link menu-toggle">
+      <a href="/views/admin/pages/products/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-package"></i>
-        <div>Products</div>
+        <div>Quản lý Sản phẩm</div>
       </a>
-      <ul class="menu-sub">
-        <li class="menu-item">
-          <a href="/views/admin/pages/products/index.php" class="menu-link">
-            <div>All Products</div>
-          </a>
-        </li>
-        
-        <li class="menu-item">
-          <a href="products/variants.php" class="menu-link">
-            <div>Product Variants</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="products/attributes.php" class="menu-link">
-            <div>Attributes</div>
-          </a>
-        </li>
-      </ul>
+      
     </li>
 
     <!-- Categories -->
     <li class="menu-item">
       <a href="/views/admin/pages/categories/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-category"></i>
-        <div>Categories</div>
+        <div>Danh mục sản phẩm</div>
       </a>
       
     </li>
@@ -68,7 +51,7 @@
     <li class="menu-item">
       <a href="/views/admin/pages/brands/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-bookmark"></i>
-        <div>Brands</div>
+        <div>Thương hiệu</div>
       </a>
     </li>
 
@@ -81,7 +64,7 @@
     <li class="menu-item">
       <a href="/views/admin/pages/orders/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-cart"></i>
-        <div>Orders</div>
+        <div>Đơn hàng</div>
       </a>
       
     </li>
@@ -94,17 +77,17 @@
       </a>
       <ul class="menu-sub">
         <li class="menu-item">
-          <a href="finance/transactions.php" class="menu-link">
+          <a href="#" class="menu-link">
             <div>Transactions</div>
           </a>
         </li>
         <li class="menu-item">
-          <a href="finance/refunds.php" class="menu-link">
+          <a href="#" class="menu-link">
             <div>Refunds</div>
           </a>
         </li>
         <li class="menu-item">
-          <a href="finance/wallets.php" class="menu-link">
+          <a href="#" class="menu-link">
             <div>User Wallets</div>
           </a>
         </li>
@@ -115,7 +98,7 @@
     <li class="menu-item">
       <a href="javascript:void(0)" class="menu-link menu-toggle">
         <i class="menu-icon tf-icons bx bx-gift"></i>
-        <div>Promotions</div>
+        <div>Khuyến mãi</div>
       </a>
       <ul class="menu-sub">
          <!-- Liên kết đến trang mã giảm giá -->
@@ -130,14 +113,14 @@
 
     <!-- Users -->
     <li class="menu-header small text-uppercase">
-      <span class="menu-header-text">Users</span>
+        <span class="menu-header-text">Users</span>
     </li>
 
     <!-- User Management -->
     <li class="menu-item">
       <a href="/views/admin/pages/users/index.php" class="menu-link ">
         <i class="menu-icon tf-icons bx bx-user"></i>
-        <div>Users</div>
+        <div>Người dùng</div>
       </a>
        </li>
 
@@ -148,11 +131,11 @@
 
     <!-- Blog -->
     <li class="menu-item">
-      <a href="javascript:void(0)" class="menu-link menu-toggle">
+      <a href="/views/admin/pages/articles/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-news"></i>
-        <div>Blog</div>
+        <div>Bài viết</div>
       </a>
-      <ul class="menu-sub">
+      <!-- <ul class="menu-sub">
         <li class="menu-item">
           <a href="/views/admin/pages/posts/index.php" class="menu-link">
             <div>Posts</div>
@@ -164,45 +147,45 @@
             <div>Comments</div>
           </a>
         </li>
-      </ul>
+      </ul> -->
     </li>
-
+ss
     <!-- Reviews -->
     <li class="menu-item">
       <a href="/views/admin/pages/reviews/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-star"></i>
-        <div>Reviews</div>
+        <div>Đánh giá</div>
       </a>
     </li>
 
-    <!-- Communication -->
+    <!-- Communication
     <li class="menu-header small text-uppercase">
       <span class="menu-header-text">Communication (Đang phát triển)</span>
-    </li>
+    </li> -->
 
     <!-- Messages -->
-    <li class="menu-item">
+    <!-- <li class="menu-item">
       <a href="messages/contacts.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-message"></i>
         <div>Contact Messages</div>
       </a>
-    </li>
+    </li> -->
 
     <!-- Newsletter -->
-    <li class="menu-item">
+    <!-- <li class="menu-item">
       <a href="newsletter/subscribers.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-envelope"></i>
         <div>Newsletter</div>
       </a>
-    </li>
+    </li> -->
 
     <!-- Settings -->
-    <li class="menu-header small text-uppercase">
+    <!-- <li class="menu-header small text-uppercase">
       <span class="menu-header-text">Settings</span>
-    </li>
+    </li> -->
 
     <!-- General Settings -->
-    <li class="menu-item">
+    <!-- <li class="menu-item">
       <a href="javascript:void(0)" class="menu-link menu-toggle">
         <i class="menu-icon tf-icons bx bx-cog"></i>
         <div>Settings</div>
@@ -229,7 +212,7 @@
           </a>
         </li>
       </ul>
-    </li>
+    </li> -->
 
    
 

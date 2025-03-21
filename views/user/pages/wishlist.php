@@ -471,157 +471,147 @@ include_once __DIR__ . '/../layouts/navbar.php';
         outline: none;
     }
     
-    /* Grid view options */
+    /* Thay đổi CSS cho layout sản phẩm */
+    
+    /* Chuyển từ grid sang flexbox */
     .wishlist-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 25px;
-    }
-    
-    /* Grid sizes */
-    .grid-2 {
-        grid-template-columns: repeat(2, 1fr);
-    }
-    
-    .grid-3 {
-        grid-template-columns: repeat(3, 1fr);
-    }
-    
-    .grid-4 {
-        grid-template-columns: repeat(4, 1fr);
-    }
-    
-    /* List view */
-    .wishlist-list .wishlist-item {
-        width: 100%;
-        margin-bottom: 20px;
-    }
-    
-    .wishlist-list .wishlist-card {
         display: flex;
-        flex-direction: row;
-        height: auto;
+        flex-wrap: wrap;
+        margin: -12px; /* Tạo khoảng cách âm để bù lại padding của items */
     }
     
-    .wishlist-list .wishlist-img {
-        width: 30%;
-        height: 200px;
-        border-radius: 10px 0 0 10px;
+    .wishlist-item {
+        padding: 12px;
+        transition: all 0.3s ease;
     }
     
-    .wishlist-list .wishlist-body {
-        width: 55%;
-        border-radius: 0;
+    /* Các kích thước khác nhau cho chế độ xem */
+    .grid-3 .wishlist-item {
+        width: 33.333%;
     }
     
-    .wishlist-list .wishlist-footer {
-        width: 15%;
+    .grid-4 .wishlist-item {
+        width: 25%;
+    }
+    
+    .grid-2 .wishlist-item {
+        width: 50%;
+    }
+    
+    /* Chế độ xem list */
+    .wishlist-list {
         display: flex;
         flex-direction: column;
-        justify-content: center;
-        border-radius: 0 10px 10px 0;
-        border-top: none;
-        border-left: 1px solid #f0f0f0;
+        margin: 0;
     }
     
-    .wishlist-list .wishlist-title {
-        height: auto;
-        -webkit-line-clamp: 1;
-    }
-    
-    .wishlist-list .wishlist-desc {
-        height: auto;
-        -webkit-line-clamp: 2;
-    }
-    
-    /* Empty state with better design */
-    .empty-wishlist {
-        text-align: center;
-        padding: 60px 30px;
-        background-color: white;
-        border-radius: 15px;
-        box-shadow: 0 5px 20px rgba(0,0,0,0.05);
-        background-image: linear-gradient(to bottom right, #f8f9fa, #ffffff);
-        position: relative;
-        overflow: hidden;
-    }
-    
-    .empty-wishlist:before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 5px;
-        background: linear-gradient(to right, #4361ee, #3a56d4);
-    }
-    
-    .empty-wishlist i {
-        font-size: 80px;
-        color: #e0e0e0;
+    .wishlist-list .wishlist-item {
+        width: 100%;
+        padding: 0;
         margin-bottom: 20px;
-        display: inline-block;
-        background: linear-gradient(45deg, #f1f3fa, #e4e7f5);
-        width: 150px;
-        height: 150px;
-        line-height: 150px;
-        border-radius: 50%;
-        box-shadow: 0 10px 25px rgba(67, 97, 238, 0.1);
     }
     
     /* Responsive adjustments */
     @media (max-width: 1200px) {
-        .wishlist-grid {
-            grid-template-columns: repeat(3, 1fr);
+        .grid-4 .wishlist-item {
+            width: 33.333%;
         }
     }
     
     @media (max-width: 992px) {
-        .wishlist-grid {
-            grid-template-columns: repeat(2, 1fr);
-        }
-        
-        .wishlist-list .wishlist-card {
-            flex-direction: column;
-        }
-        
-        .wishlist-list .wishlist-img,
-        .wishlist-list .wishlist-body,
-        .wishlist-list .wishlist-footer {
-            width: 100%;
-        }
-        
-        .wishlist-list .wishlist-img {
-            height: 200px;
-            border-radius: 10px 10px 0 0;
-        }
-        
-        .wishlist-list .wishlist-footer {
-            flex-direction: row;
-            justify-content: space-between;
-            border-left: none;
-            border-top: 1px solid #f0f0f0;
-            border-radius: 0 0 10px 10px;
-        }
-    }
-    
-    @media (max-width: 768px) {
-        .wishlist-controls {
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 15px;
-        }
-        
-        .wishlist-actions-top {
-            width: 100%;
-            justify-content: space-between;
+        .grid-3 .wishlist-item,
+        .grid-4 .wishlist-item {
+            width: 50%;
         }
     }
     
     @media (max-width: 576px) {
-        .wishlist-grid {
-            grid-template-columns: 1fr;
+        .grid-2 .wishlist-item,
+        .grid-3 .wishlist-item,
+        .grid-4 .wishlist-item {
+            width: 100%;
         }
+    }
+    
+    /* Hiệu ứng hover cải tiến */
+    .wishlist-item {
+        transform: translateY(0); /* Reset transform ở item thay vì card */
+    }
+    
+    .wishlist-item:hover {
+        transform: translateY(-8px);
+        z-index: 2; /* Đảm bảo card hiển thị đè lên các card khác khi hover */
+    }
+    
+    .wishlist-card {
+        height: 100%;
+        margin: 0;
+        transform: none; /* Bỏ transform ở card */
+    }
+    
+    .wishlist-card:hover {
+        transform: none; /* Không cần transform ở card nữa */
+        box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
+    }
+    
+    /* Cải thiện hiệu ứng hover cho image */
+    .wishlist-img {
+        overflow: hidden;
+        background-color: #f8f9fa;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    /* Hiệu ứng ripple khi click */
+    .btn-wishlist-action {
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .btn-wishlist-action::after {
+        content: '';
+        position: absolute;
+        width: 100px;
+        height: 100px;
+        background: rgba(255, 255, 255, 0.3);
+        border-radius: 50%;
+        transform: scale(0);
+        transform-origin: center;
+        opacity: 0;
+        pointer-events: none;
+    }
+    
+    .btn-wishlist-action:active::after {
+        animation: ripple 0.5s ease-out;
+    }
+    
+    @keyframes ripple {
+        0% {
+            transform: scale(0);
+            opacity: 0.5;
+        }
+        100% {
+            transform: scale(2);
+            opacity: 0;
+        }
+    }
+    
+    /* Cải thiện empty state */
+    .empty-wishlist {
+        width: 100%;
+        max-width: 600px;
+        margin: 0 auto;
+    }
+    
+    /* Hiển thị nội dung theo chiều ngang */
+    .wishlist-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+        font-size: 0.8rem;
+        color: #6c757d;
     }
 </style>
 
@@ -855,7 +845,7 @@ include_once __DIR__ . '/../layouts/navbar.php';
                     
                     <?php if (!empty($wishlistItems)): ?>
                         <div class="card-footer bg-white border-top-0">
-                            <a href="/views/user/pages/shop.php" class="btn btn-outline-primary">
+                            <a href="/views/user/pages/products.php" class="btn btn-outline-primary">
                                 <i class="bx bx-shopping-bag me-1"></i> Tiếp tục mua sắm
                             </a>
                         </div>
@@ -887,14 +877,21 @@ document.addEventListener('DOMContentLoaded', function() {
             const viewType = this.getAttribute('data-view');
             const columns = this.getAttribute('data-columns');
             
-            // Thay đổi class của container
-            wishlistItems.className = viewType === 'list' 
-                ? 'wishlist-list' 
-                : `wishlist-grid grid-${columns}`;
+            // Thay đổi class của container - cập nhật logic này
+            if (viewType === 'list') {
+                wishlistItems.className = 'wishlist-list';
+            } else {
+                wishlistItems.className = `wishlist-grid grid-${columns}`;
+            }
                 
             // Lưu vào localStorage
             localStorage.setItem('wishlist_view', viewType);
             localStorage.setItem('wishlist_columns', columns);
+            
+            // Thêm một chút delay để hiệu ứng smooth hơn
+            setTimeout(() => {
+                window.dispatchEvent(new Event('resize'));
+            }, 300);
         });
     });
     
@@ -1001,33 +998,35 @@ document.addEventListener('DOMContentLoaded', function() {
         button.addEventListener('click', function() {
             const productId = this.getAttribute('data-product-id');
             
+            // Kiểm tra đăng nhập
+            if (!<?php if (!isset($_SESSION['user_id'])): ?>
+                window.location.href = '/views/user/pages/login.php?redirect=' + encodeURIComponent(window.location.href);
+                return;
+            <?php endif; ?>
+            
             // Hiển thị loading
             const originalText = this.innerHTML;
             this.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Đang thêm...';
             this.disabled = true;
             
-            const formData = new FormData();
-            formData.append('action', 'add_to_cart');
-            formData.append('product_id', productId);
-            
-            fetch('/views/user/pages/wishlist.php', {
+            fetch('/api/user/cart.php', {
                 method: 'POST',
-                body: formData
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `action=add&product_id=${productId}&quantity=1`
             })
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error('Network response was not ok');
-                }
-                
-                // Hiệu ứng thành công
-                this.innerHTML = '<i class="bx bx-check me-1"></i> Đã thêm';
-                showToast('success', 'Đã thêm sản phẩm vào giỏ hàng');
-                
-                // Khôi phục sau 2 giây
-                setTimeout(() => {
+            .then(response => response.json())
+            .then(result => {
+                // Xử lý kết quả
+                if (result.success) {
+                    this.innerHTML = '<i class="bx bx-check me-1"></i> Đã thêm';
+                    showToast('success', 'Đã thêm sản phẩm vào giỏ hàng');
+                } else {
                     this.innerHTML = originalText;
                     this.disabled = false;
-                }, 2000);
+                    showToast('error', result.message || 'Không thể thêm vào giỏ hàng. Vui lòng thử lại.');
+                }
             })
             .catch(error => {
                 console.error('Error:', error);
@@ -1038,34 +1037,75 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
     
-    // Các hàm phụ trợ được giữ nguyên từ code cũ
-    // ...
+    // Thêm hiệu ứng ripple cho các nút
+    document.querySelectorAll('.btn-wishlist-action').forEach(button => {
+        button.addEventListener('mousedown', function(e) {
+            const rect = this.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            const ripple = document.createElement('span');
+            ripple.className = 'ripple-effect';
+            ripple.style.left = `${x}px`;
+            ripple.style.top = `${y}px`;
+            
+            this.appendChild(ripple);
+            
+            setTimeout(() => {
+                ripple.remove();
+            }, 600);
+        });
+    });
+    
+    // Hiệu ứng mượt mà khi các items đang sắp xếp
+    function smoothTransition() {
+        const items = document.querySelectorAll('.wishlist-item');
+        items.forEach((item, index) => {
+            item.style.transitionDelay = `${index * 0.05}s`;
+            item.classList.add('fade-in');
+            
+            setTimeout(() => {
+                item.style.transitionDelay = '0s';
+            }, 500);
+        });
+    }
+    
+    // Thêm hiệu ứng smooth transition sau khi sắp xếp
+    const originalSortFunction = sortWishlistItems;
+    sortWishlistItems = function(property, direction) {
+        originalSortFunction(property, direction);
+        smoothTransition();
+    };
 });
 </script>
 
 <style>
-/* Additional styles for animations */
-@keyframes flash-update {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.3); background-color: #dc3545; }
+/* Animation styles */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
-.flash-update {
-    animation: flash-update 0.5s ease;
+.fade-in {
+    animation: fadeIn 0.3s ease forwards;
 }
 
-.wishlist-card {
-    position: relative;
-    transition: all 0.3s ease, opacity 0.3s ease, transform 0.3s ease;
+/* Ripple effect */
+.ripple-effect {
+    position: absolute;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.4);
+    width: 100px;
+    height: 100px;
+    margin-top: -50px;
+    margin-left: -50px;
+    animation: ripple-animation 0.6s ease-out;
+    pointer-events: none;
 }
 
-.wishlist-actions button {
-    transition: all 0.2s ease;
-}
-
-.wishlist-actions button:hover {
-    transform: scale(1.1);
-    box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+@keyframes ripple-animation {
+    from { transform: scale(0); opacity: 1; }
+    to { transform: scale(2.5); opacity: 0; }
 }
 </style>
 
