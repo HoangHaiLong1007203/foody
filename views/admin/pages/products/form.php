@@ -815,7 +815,7 @@ function addVariantToTable(variant) {
     tbody.appendChild(row);
 }
 
-// Sửa hàm submit form để xử lý variants đúng cách
+// Cập nhật hàm submit form để tính toán tổng số tồn kho
 document.getElementById('productForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     
@@ -833,6 +833,7 @@ document.getElementById('productForm').addEventListener('submit', async function
         // Xử lý variants
         const variants = [];
         const variantRows = document.querySelectorAll('#variantTableBody tr');
+        let totalVariantStock = 0;
         
         variantRows.forEach(row => {
             const variantData = {};
@@ -843,6 +844,9 @@ document.getElementById('productForm').addEventListener('submit', async function
             variantData.price = row.querySelector('[name="variants[price][]"]').value;
             variantData.sale_price = row.querySelector('[name="variants[sale_price][]"]').value || null;
             variantData.stock = row.querySelector('[name="variants[stock][]"]').value;
+            
+            // Cộng dồn tồn kho cho mỗi biến thể
+            totalVariantStock += parseInt(variantData.stock) || 0;
             
             // Lấy thông tin thuộc tính
             const attributesText = row.querySelector('[name="variants[attributes][]"]').value;
@@ -865,7 +869,13 @@ document.getElementById('productForm').addEventListener('submit', async function
         // Thêm variants vào formData dưới dạng JSON string
         formData.set('variants', JSON.stringify(variants));
         
+        // Tính tổng tồn kho (tồn kho sản phẩm chính + tổng tồn kho biến thể)
+        const mainStock = parseInt(formData.get('stock')) || 0;
+        // Không cần thiết lập stock ở đây vì server sẽ tính lại
+        // formData.set('stock', mainStock + totalVariantStock);
+        
         console.log('Sending variants data:', JSON.stringify(variants));
+        console.log('Total stock (main + variants):', mainStock + totalVariantStock);
         
         const response = await fetch('/api/products.php?action=save', {
             method: 'POST',
@@ -1111,7 +1121,7 @@ function loadProductVariants(variants) {
     }, 100);
 }
 
-// Cập nhật hàm loadProductData để sử dụng hàm loadProductVariants mới
+// Cập nhật hàm loadProductData để hiển thị tổng tồn kho
 async function loadProductData() {
     const urlParams = new URLSearchParams(window.location.search);
     const productId = urlParams.get('id');
@@ -1158,9 +1168,31 @@ async function loadProductData() {
                 }
             });
 
+            // Hiển thị thông tin về tổng tồn kho
+            const stockInput = document.querySelector('[name="stock"]');
+            if (stockInput && product.variants && product.variants.length > 0) {
+                const variantStockSum = product.variants.reduce((sum, variant) => sum + (parseInt(variant.stock) || 0), 0);
+                // Thêm thông tin tổng tồn kho gần input stock
+                const stockInfoEl = document.createElement('small');
+                stockInfoEl.className = 'text-info d-block mt-1';
+                stockInfoEl.innerHTML = `Tổng tồn kho (bao gồm biến thể): <strong>${(parseInt(product.stock) || 0) + variantStockSum}</strong>`;
+                stockInput.parentNode.appendChild(stockInfoEl);
+            }
+
             // Load variants if exists
             if (Array.isArray(product.variants)) {
                 loadProductVariants(product.variants);
+                
+                // Sau khi tải biến thể, tự động trích xuất thuộc tính nếu đang ở tab biến thể
+                setTimeout(() => {
+                    const variantsTab = document.querySelector('a[href="#variants"]');
+                    if (variantsTab && variantsTab.classList.contains('active')) {
+                        const attributes = extractAttributesFromVariants();
+                        if (attributes.length > 0) {
+                            renderAttributesList(attributes);
+                        }
+                    }
+                }, 100);
             }
             
             // Load images if exists
@@ -1282,63 +1314,6 @@ const ProductForm = {
                 }
             }
         } catch (error) {
-            this.showAlert('error', error.message);
-        } finally {
-            this.hideLoading();
-        }
-    },
-
-    // Submit form
-    async submitForm(formElement) {
-        try {
-            this.showLoading();
-            const formData = new FormData(formElement);
-            
-            // Lấy dữ liệu từ CKEditor
-            if (editors['description-editor']) {
-                formData.set('description', editors['description-editor'].getData());
-            }
-            if (editors['specifications-editor']) {
-                formData.set('specifications', editors['specifications-editor'].getData());
-            }
-
-            // Xử lý variants trước khi gửi
-            const variants = [];
-            const variantRows = document.querySelectorAll('#variantTableBody tr');
-            variantRows.forEach(row => {
-                variants.push({
-                    name: row.querySelector('[name="variants[name][]"]').value,
-                    sku: row.querySelector('[name="variants[sku][]"]').value,
-                    price: row.querySelector('[name="variants[price][]"]').value,
-                    sale_price: row.querySelector('[name="variants[sale_price][]"]').value || null,
-                    stock: row.querySelector('[name="variants[stock][]"]').value,
-                    attributes: row.querySelector('[name="variants[attributes][]"]').value
-                });
-            });
-            
-            // Thêm variants vào formData dưới dạng JSON string
-            formData.set('variants', JSON.stringify(variants));
-
-            const response = await fetch('/api/products.php?action=save', {
-                method: 'POST',
-                body: formData
-            });
-
-            const result = await response.json();
-            if (result.status === 'success') {
-                await Swal.fire({
-                    icon: 'success',
-                    title: 'Thành công',
-                    text: result.message,
-                    showConfirmButton: false,
-                    timer: 1500
-                });
-                window.location.href = '/views/admin/pages/products/';
-            } else {
-                throw new Error(result.message || 'Có lỗi xảy ra khi lưu sản phẩm');
-            }
-        } catch (error) {
-            console.error('Error:', error);
             this.showAlert('error', error.message);
         } finally {
             this.hideLoading();

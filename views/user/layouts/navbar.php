@@ -27,7 +27,7 @@
                         
                         if ($wishlistCount > 0):
                         ?>
-                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger wishlist-count-mobile">
                             <?php echo $wishlistCount; ?>
                         </span>
                         <?php endif; ?>
@@ -49,7 +49,7 @@
                         
                         if ($cartCount > 0):
                         ?>
-                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger cart-count">
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger cart-count-mobile">
                             <?php echo $cartCount; ?>
                         </span>
                         <?php endif; ?>
@@ -104,7 +104,7 @@
                                 <div class="position-relative">
                                     <i class="bx bx-heart fs-5"></i>
                                     <?php if ($wishlistCount > 0): ?>
-                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                                    <span class="position-absolute badge rounded-pill bg-danger wishlist-count">
                                         <?php echo $wishlistCount; ?>
                                     </span>
                                     <?php endif; ?>
@@ -116,7 +116,7 @@
                                 <div class="position-relative">
                                     <i class="bx bx-cart fs-5"></i>
                                     <?php if ($cartCount > 0): ?>
-                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger cart-count">
+                                    <span class="position-absolute badge rounded-pill bg-danger cart-count">
                                         <?php echo $cartCount; ?>
                                     </span>
                                     <?php endif; ?>
@@ -125,15 +125,40 @@
                         </li>
                         <li class="nav-item d-none d-lg-block dropdown ms-2">
                             <a class="nav-link nav-icon" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Tài khoản">
+                                <?php if (isset($_SESSION['user_id'])): ?>
+                                    <?php
+                                    // Lấy avatar từ database nếu chưa có trong session
+                                    if ((!isset($_SESSION['user_avatar']) || empty($_SESSION['user_avatar'])) && isset($pdo)) {
+                                        try {
+                                            $avatarStmt = $pdo->prepare("SELECT avatar FROM Users WHERE user_id = ?");
+                                            $avatarStmt->execute([$_SESSION['user_id']]);
+                                            $avatarResult = $avatarStmt->fetch(PDO::FETCH_ASSOC);
+                                            if ($avatarResult && !empty($avatarResult['avatar'])) {
+                                                $_SESSION['user_avatar'] = $avatarResult['avatar'];
+                                            }
+                                        } catch (Exception $e) {
+                                            // Silent fail
+                                        }
+                                    }
+                                    
+                                    $avatarUrl = isset($_SESSION['user_avatar']) && !empty($_SESSION['user_avatar']) 
+                                        ? $_SESSION['user_avatar'] 
+                                        : '/assets/img/avatar-default.png';
+                                    ?>
+                                    <div class="user-icon">
+                                        <img src="<?php echo $avatarUrl; ?>" alt="Avatar" class="w-100 h-100 user-avatar">
+                                    </div>
+                                <?php else: ?>
                                 <i class="bx bx-user-circle fs-5"></i>
+                                <?php endif; ?>
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end animate slideIn user-dropdown" aria-labelledby="userDropdown">
                                 <?php if (isset($_SESSION['user_id'])): ?>
                                     <li>
                                         <div class="dropdown-item-text d-flex align-items-center p-3 border-bottom">
                                             <div class="flex-shrink-0">
-                                                <img src="<?php echo isset($_SESSION['user_avatar']) && !empty($_SESSION['user_avatar']) ? $_SESSION['user_avatar'] : '/assets/img/avatar-default.png'; ?>" 
-                                                    class="rounded-circle" width="45" height="45" alt="Avatar">
+                                                <img src="<?php echo $avatarUrl; ?>" 
+                                                    class="user-avatar" width="45" height="45" alt="Avatar">
                                             </div>
                                             <div class="flex-grow-1 ms-3">
                                                 <p class="mb-0 fw-semibold"><?php echo isset($_SESSION['user_name']) ? htmlspecialchars($_SESSION['user_name']) : 'Người dùng'; ?></p>
@@ -145,6 +170,12 @@
                                     <li><a class="dropdown-item py-2" href="/views/user/pages/orders.php"><i class="bx bx-package me-2 text-primary"></i>Đơn hàng của tôi</a></li>
                                     <li><a class="dropdown-item py-2" href="/views/user/pages/addresses.php"><i class="bx bx-map me-2 text-primary"></i>Địa chỉ giao hàng</a></li>
                                     <li><a class="dropdown-item py-2" href="/views/user/pages/wishlist.php"><i class="bx bx-heart me-2 text-primary"></i>Sản phẩm yêu thích</a></li>
+                                    
+                                    <?php if (isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'admin'): ?>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item py-2 admin-link" href="/views/admin/pages/dashboard/index.php"><i class="bx bx-cube-alt me-2 text-warning"></i>Truy cập Admin</a></li>
+                                    <?php endif; ?>
+                                    
                                     <li><hr class="dropdown-divider"></li>
                                     <li><a class="dropdown-item py-2" href="/views/user/pages/logout.php"><i class="bx bx-log-out me-2 text-danger"></i>Đăng xuất</a></li>
                                 <?php else: ?>
@@ -352,6 +383,180 @@
             padding: 0 15px;
         }
     }
+    
+    /* Cải thiện hiển thị icon và badge số lượng */
+    .nav-icons .nav-icon {
+        position: relative;
+        width: 42px;
+        height: 42px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background-color: rgba(0, 0, 0, 0.03);
+        transition: all 0.3s ease;
+    }
+    
+    .nav-icons .nav-icon:hover {
+        background-color: rgba(0, 0, 0, 0.05);
+        transform: translateY(-2px);
+    }
+    
+    .nav-icons .nav-icon i {
+        font-size: 1.4rem;
+        color: #444;
+    }
+    
+    .nav-icons .nav-icon:hover i {
+        color: var(--primary-color);
+    }
+    
+    /* Phần badge hiển thị số lượng - Cải thiện */
+    .badge.rounded-pill.bg-danger {
+        position: absolute;
+        top: -8px !important;
+        right: -8px !important;
+        min-width: 22px;
+        height: 22px;
+        font-size: 11px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid #fff;
+        box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+        z-index: 5;
+        padding: 0.25rem 0.4rem;
+        transform: none !important;
+        transition: all 0.3s ease;
+        animation: badgePulse 2s infinite;
+    }
+    
+    @keyframes badgePulse {
+        0% {
+            transform: scale(1);
+        }
+        50% {
+            transform: scale(1.08);
+        }
+        100% {
+            transform: scale(1);
+        }
+    }
+    
+    /* Cải thiện hiển thị avatar - Tăng kích thước */
+    .user-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        overflow: hidden;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+        transition: all 0.3s ease;
+        border: 2px solid rgba(0, 0, 0, 0.05);
+        background-color: #f8f9fa;
+    }
+    
+    .user-icon:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        border-color: var(--primary-color);
+    }
+    
+    .user-avatar {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.5s;
+    }
+    
+    /* Cải thiện avatar trong dropdown */
+    .dropdown-item-text .user-avatar {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        border: 2px solid #fff;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    
+    .dropdown-menu.user-dropdown {
+        padding: 0.75rem 0;
+        border: none;
+        border-radius: 12px;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        margin-top: 12px;
+    }
+    
+    /* Thêm mũi tên lên trên dropdown */
+    .dropdown-menu.user-dropdown:before {
+        content: '';
+        position: absolute;
+        top: -8px;
+        right: 17px;
+        width: 16px;
+        height: 16px;
+        background-color: #fff;
+        transform: rotate(45deg);
+        border-left: 1px solid rgba(0,0,0,0.05);
+        border-top: 1px solid rgba(0,0,0,0.05);
+    }
+    
+    /* Sửa lỗi overlay tooltip */
+    .tooltip {
+        z-index: 1060 !important;
+    }
+    
+    /* Hiệu ứng khi hover vào icon */
+    @keyframes pulse {
+        0% {
+            box-shadow: 0 0 0 0 rgba(var(--primary-rgb), 0.4);
+        }
+        70% {
+            box-shadow: 0 0 0 8px rgba(var(--primary-rgb), 0);
+        }
+        100% {
+            box-shadow: 0 0 0 0 rgba(var(--primary-rgb), 0);
+        }
+    }
+    
+    .nav-icons .nav-item:hover .nav-icon {
+        animation: pulse 1.5s infinite;
+    }
+    
+    /* Badge cho desktop */
+    .wishlist-count, .cart-count {
+        top: -8px !important;
+        right: -8px !important;
+        min-width: 22px;
+        height: 22px;
+    }
+    
+    /* Badge cho mobile */
+    .wishlist-count-mobile, .cart-count-mobile {
+        top: -8px !important;
+        right: -8px !important;
+        min-width: 20px;
+        height: 20px;
+        font-size: 10px;
+    }
+    
+    /* Sửa mobile icons */
+    .d-lg-none .nav-icon {
+        width: 36px;
+        height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+    }
+    
+    /* Tạo hiệu ứng nổi bật cho dropdown item admin */
+    .dropdown-item.admin-link {
+        background-color: rgba(255, 193, 7, 0.05);
+    }
+    
+    .dropdown-item.admin-link:hover {
+        background-color: rgba(255, 193, 7, 0.1);
+    }
 </style>
 
 <script>
@@ -362,22 +567,48 @@ function updateCartCount() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                const cartCountElements = document.querySelectorAll('.cart-count');
+                const cartCountElements = document.querySelectorAll('.cart-count, .cart-count-mobile');
                 cartCountElements.forEach(element => {
                     if (element) {
                         element.textContent = data.total_quantity || 0;
                     
-                    // Hiển thị hoặc ẩn badge dựa trên số lượng
-                    if (data.total_quantity > 0) {
+                        // Hiển thị hoặc ẩn badge dựa trên số lượng
+                        if (data.total_quantity > 0) {
                             element.style.display = 'flex';
-                    } else {
+                        } else {
                             element.style.display = 'none';
+                        }
                     }
-                }
                 });
             }
         })
         .catch(error => console.error('Lỗi khi cập nhật số lượng giỏ hàng:', error));
+    <?php endif; ?>
+}
+
+// Cập nhật số lượng wishlist
+function updateWishlistCount() {
+    <?php if (isset($_SESSION['user_id'])): ?>
+    fetch('/api/wishlist.php?count=true')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const wishlistCountElements = document.querySelectorAll('.wishlist-count, .wishlist-count-mobile');
+                wishlistCountElements.forEach(element => {
+                    if (element) {
+                        element.textContent = data.count || 0;
+                    
+                        // Hiển thị hoặc ẩn badge dựa trên số lượng
+                        if (data.count > 0) {
+                            element.style.display = 'flex';
+                        } else {
+                            element.style.display = 'none';
+                        }
+                    }
+                });
+            }
+        })
+        .catch(error => console.error('Lỗi khi cập nhật số lượng wishlist:', error));
     <?php endif; ?>
 }
 
@@ -517,8 +748,43 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Cập nhật giỏ hàng
     updateCartCount();
+    updateWishlistCount();
     
-    // Lắng nghe sự kiện cập nhật giỏ hàng
-document.addEventListener('cart:updated', updateCartCount);
+    // Lắng nghe sự kiện cập nhật giỏ hàng và wishlist
+    document.addEventListener('cart:updated', updateCartCount);
+    document.addEventListener('wishlist:updated', updateWishlistCount);
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Tính toán giá trị RGB từ màu primary để dùng cho animation
+    const style = getComputedStyle(document.documentElement);
+    const primaryColor = style.getPropertyValue('--primary-color') || '#1e88e5';
+    
+    // Chuyển đổi HEX sang RGB
+    const getRgb = (hex) => {
+        // Remove # if present
+        hex = hex.replace('#', '').trim();
+        
+        // Convert 3-digit hex to 6-digits
+        if (hex.length === 3) {
+            hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+        }
+        
+        // Parse the hex values
+        const r = parseInt(hex.substring(0, 2), 16);
+        const g = parseInt(hex.substring(2, 4), 16);
+        const b = parseInt(hex.substring(4, 6), 16);
+        
+        return `${r}, ${g}, ${b}`;
+    };
+    
+    // Thêm biến --primary-rgb vào :root
+    document.documentElement.style.setProperty('--primary-rgb', getRgb(primaryColor));
+    
+    // Khởi tạo tooltips
+    const tooltips = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+    if (tooltips.length > 0) {
+        [...tooltips].map(tooltip => new bootstrap.Tooltip(tooltip));
+    }
 });
 </script> 

@@ -79,8 +79,8 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/user/layouts/navbar.php';
                             <h2 class="h4 fw-bold mt-4">9. Liên hệ</h2>
                             <p>Nếu bạn có bất kỳ câu hỏi nào về Chính sách Bảo mật này hoặc cách chúng tôi xử lý dữ liệu cá nhân của bạn, vui lòng liên hệ với chúng tôi qua:</p>
                             <p>Email: <a href="mailto:privacy@websaler.com">privacy@websaler.com</a><br>
-                            Điện thoại: 0987 654 321<br>
-                            Địa chỉ: 123 Đường ABC, Quận XYZ, TP Hồ Chí Minh</p>
+                            Điện thoại: 0878836354<br>
+                            Địa chỉ: 123 Đường ABC, Quận XYZ, TP Hà Nội</p>
                         </div>
                     </div>
                 </div>

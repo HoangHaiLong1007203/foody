@@ -86,6 +86,9 @@ try {
                 ");
                 $stmt->execute([$productId]);
                 $product['variants'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                
+                // Tính tổng tồn kho (bao gồm cả biến thể)
+                $product['total_stock'] = calculateTotalStock($pdo, $productId);
 
                 // Clear any previous output
                 if (ob_get_length()) ob_clean();
@@ -302,7 +305,8 @@ try {
                         b.name as brand_name,
                         (SELECT pi.image_url FROM Product_Images pi 
                          WHERE pi.product_id = p.product_id AND pi.is_primary = 1 LIMIT 1) as primary_image,
-                        (SELECT COUNT(*) FROM Product_Variants pv WHERE pv.product_id = p.product_id) as variant_count
+                        (SELECT COUNT(*) FROM Product_Variants pv WHERE pv.product_id = p.product_id) as variant_count,
+                        (SELECT COALESCE(SUM(pv.stock), 0) FROM Product_Variants pv WHERE pv.product_id = p.product_id) as variant_stock
                     FROM Products p
                     LEFT JOIN Categories c ON p.category_id = c.category_id
                     LEFT JOIN Brands b ON p.brand_id = b.brand_id
@@ -339,6 +343,9 @@ try {
                         $stmt->execute([$product['product_id']]);
                         $product['variants'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     }
+
+                    // Tổng tồn kho = tồn kho sản phẩm chính + tổng tồn kho biến thể
+                    $product['total_stock'] = $product['stock'] + $product['variant_stock'];
                 }
 
                 echo json_encode([
@@ -1009,6 +1016,12 @@ function handleProductVariants($pdo, $productId, $variants) {
                 ]);
             }
         }
+        
+        // Cập nhật tổng số lượng tồn kho
+        $totalStock = calculateTotalStock($pdo, $productId);
+        $updateStockStmt = $pdo->prepare("UPDATE Products SET stock = ? WHERE product_id = ?");
+        $updateStockStmt->execute([$totalStock, $productId]);
+        
     } catch (Exception $e) {
         error_log("Error inserting variants: " . $e->getMessage());
         if ($e instanceof PDOException) {
@@ -1020,5 +1033,28 @@ function handleProductVariants($pdo, $productId, $variants) {
 
 function cleanFileName($fileName) {
     return preg_replace("/[^a-zA-Z0-9.]/", "_", $fileName);
+}
+
+// Cập nhật hàm tính tổng số lượng tồn kho cho sản phẩm
+function calculateTotalStock($pdo, $productId) {
+    try {
+        // Lấy tồn kho từ sản phẩm chính
+        $stmt = $pdo->prepare("SELECT stock FROM Products WHERE product_id = ?");
+        $stmt->execute([$productId]);
+        $mainStock = (int)$stmt->fetchColumn();
+        
+        // Lấy tổng tồn kho từ các biến thể
+        $stmt = $pdo->prepare("SELECT COALESCE(SUM(stock), 0) FROM Product_Variants WHERE product_id = ?");
+        $stmt->execute([$productId]);
+        $variantStock = (int)$stmt->fetchColumn();
+        
+        // Tổng số lượng = tồn kho sản phẩm chính + tổng tồn kho từ các biến thể
+        $totalStock = $mainStock + $variantStock;
+        
+        return $totalStock;
+    } catch (Exception $e) {
+        error_log("Error calculating total stock: " . $e->getMessage());
+        return 0;
+    }
 }
 ?>

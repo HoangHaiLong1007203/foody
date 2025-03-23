@@ -32,7 +32,7 @@
                         <div class="col-md-6 col-lg-3 mb-4 mb-lg-0" data-aos="fade-up" data-aos-delay="100">
                             <a href="/" class="footer-logo d-block mb-4">
                                 <img src="/assets/img/logo.png" alt="WebSaler Logo" height="40">
-                                <span class="ms-2 h4 fw-bold text-primary">Web<span class="text-dark">Saler</span></span>
+                                <span class="ms-2 h4 fw-bold text-primary">Wis<span class="text-dark">Tron</span></span>
                             </a>
                             <p class="text-muted">WebSaler - Nền tảng mua sắm trực tuyến hàng đầu với đa dạng sản phẩm và dịch vụ chất lượng cao, mang đến trải nghiệm mua sắm tốt nhất cho bạn.</p>
                             <div class="social-links mt-3">
@@ -100,15 +100,15 @@
                             <ul class="footer-links footer-contact">
                                 <li>
                                     <i class="bx bx-map"></i>
-                                    <span>Địa chỉ: 123 Đường ABC, Quận XYZ, TP Hồ Chí Minh</span>
+                                    <span>Địa chỉ: 123 Đường ABC, Quận XYZ, TP Hà Nội</span>
                                 </li>
                                 <li>
                                     <i class="bx bx-phone"></i>
-                                    <span>Điện thoại: <a href="tel:0987654321">0987 654 321</a></span>
+                                    <span>Điện thoại: <a href="tel:0987654321">0878836354</a></span>
                                 </li>
                                 <li>
                                     <i class="bx bx-envelope"></i>
-                                    <span>Email: <a href="mailto:contact@websaler.com">contact@websaler.com</a></span>
+                                    <span>Email: <a href="mailto:convitcon12345678@gmail.com">convitcon12345678@gmail.com</a></span>
                                 </li>
                                 <li>
                                     <i class="bx bx-time"></i>

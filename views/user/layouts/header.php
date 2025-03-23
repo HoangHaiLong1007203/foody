@@ -149,6 +149,40 @@
                 transform: rotate(360deg);
             }
         }
+        
+        /* Cải thiện hiển thị avatar */
+        .avatar-image {
+            object-fit: cover;
+            border: 2px solid #fff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .nav-icon {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* Cải thiện hiển thị badge số lượng */
+        .badge-counter {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            min-width: 18px;
+            height: 18px;
+            font-size: 10px;
+            font-weight: 600;
+            border-radius: 50%;
+            background-color: var(--danger-color);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #fff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            z-index: 2;
+        }
     </style>
 </head>
 
