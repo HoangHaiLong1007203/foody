@@ -5,1527 +5,2088 @@ ini_set('display_errors', 1);
 
 // Kiểm tra đăng nhập
 if (!isset($_SESSION['user_id'])) {
-    header('Location: /views/user/pages/login.php');
+    header("Location: /login.php");
     exit;
 }
 
-// Kiểm tra có order_id không
-$orderId = isset($_GET['order_id']) ? intval($_GET['order_id']) : 0;
-if ($orderId <= 0) {
-    header('Location: /views/user/pages/orders.php');
+// Kiểm tra ID đơn hàng
+if (!isset($_GET['order_id']) || !is_numeric($_GET['order_id'])) {
+    header("Location: /views/user/pages/orders.php");
     exit;
 }
+
+$orderId = (int)$_GET['order_id'];
+$userId = $_SESSION['user_id'];
 
 try {
     $pdo = require_once __DIR__ . '/../../../config/database.php';
     
     // Lấy thông tin đơn hàng
     $stmt = $pdo->prepare("
-        SELECT o.*, 
-               COALESCE(COUNT(oi.order_item_id), 0) as total_items
+        SELECT o.*, u.email as user_email, CONCAT(u.first_name, ' ', u.last_name) as user_name
         FROM Orders o
-        LEFT JOIN Order_Items oi ON o.order_id = oi.order_id
+        JOIN Users u ON o.user_id = u.user_id
         WHERE o.order_id = ? AND o.user_id = ?
-        GROUP BY o.order_id
     ");
-    $stmt->execute([$orderId, $_SESSION['user_id']]);
+    $stmt->execute([$orderId, $userId]);
     $order = $stmt->fetch(PDO::FETCH_ASSOC);
     
     if (!$order) {
-        header('Location: /views/user/pages/orders.php');
+        // Không tìm thấy đơn hàng hoặc đơn hàng không thuộc về người dùng này
+        header("Location: /views/user/pages/orders.php");
         exit;
     }
     
-    // Lấy thông tin thanh toán từ session nếu có
-    $paymentResult = $_SESSION['payment_result'] ?? null;
+    // Lấy thông tin ngân hàng từ bảng Shop_Bank_Accounts
+    $bankStmt = $pdo->prepare("
+        SELECT * FROM Shop_Bank_Accounts 
+        WHERE status = 'active' AND is_default = 1 
+        LIMIT 1
+    ");
+    $bankStmt->execute();
+    $bankAccount = $bankStmt->fetch(PDO::FETCH_ASSOC);
+    
+    // Nếu không tìm thấy tài khoản mặc định, lấy tài khoản đầu tiên có trạng thái active
+    if (!$bankAccount) {
+        $bankStmt = $pdo->prepare("
+            SELECT * FROM Shop_Bank_Accounts 
+            WHERE status = 'active' 
+            LIMIT 1
+        ");
+        $bankStmt->execute();
+        $bankAccount = $bankStmt->fetch(PDO::FETCH_ASSOC);
+    }
+    
+    // Tạo cấu trúc tương thích với code hiện tại
+    $bankConfig = [
+        'bank_name' => $bankAccount ? $bankAccount['bank_name'] : 'Vietcombank',
+        'account_number' => $bankAccount ? $bankAccount['account_number'] : '1234567890',
+        'account_name' => $bankAccount ? $bankAccount['account_holder'] : 'CÔNG TY CỔ PHẦN WEBSALER',
+        'bank_branch' => $bankAccount ? $bankAccount['branch'] : 'Chi nhánh TP.HCM',
+        'qr_code' => $bankAccount && !empty($bankAccount['qr_image']) ? $bankAccount['qr_image'] : ''
+    ];
+    
+    // Kiểm tra xem có phải đơn hàng thanh toán chuyển khoản không
+    if ($order['payment_method'] != 'bank_transfer') {
+        // Nếu không phải, chuyển hướng đến trang chi tiết đơn hàng
+        header("Location: /views/user/pages/order-detail.php?id=" . $orderId);
+        exit;
+    }
+    
+    // Lấy thông tin về đơn hàng đã được thanh toán chưa
+    $isPaymentConfirmed = $order['payment_status'] === 'paid';
+    
+    // Kiểm tra xem khách hàng đã có xác nhận chuyển khoản trước đó hay chưa
+    $checkConfirmStmt = $pdo->prepare("
+        SELECT * FROM Bank_Transfer_Confirmations
+        WHERE order_id = ? AND user_id = ?
+        ORDER BY created_at DESC
+        LIMIT 1
+    ");
+    $checkConfirmStmt->execute([$orderId, $userId]);
+    $existingConfirmation = $checkConfirmStmt->fetch(PDO::FETCH_ASSOC);
+    
+    // Biến để kiểm soát form và thông báo
+    $paymentConfirmed = false;
+    $errorMessage = '';
+    $successMessage = '';
+    
+    // Xử lý khi người dùng gửi form xác nhận thanh toán
+    if (isset($_POST['confirm_payment']) && !$isPaymentConfirmed) {
+        $transferAmount = isset($_POST['transfer_amount']) ? (float)$_POST['transfer_amount'] : 0;
+        $transferDate = isset($_POST['transfer_date']) ? $_POST['transfer_date'] : null;
+        $transferBank = isset($_POST['transfer_bank']) ? trim($_POST['transfer_bank']) : '';
+        $transferNote = isset($_POST['transfer_note']) ? trim($_POST['transfer_note']) : '';
+        
+        // Kiểm tra thông tin
+        $errors = [];
+        if ($transferAmount <= 0 || $transferAmount != $order['total']) {
+            $errors[] = "Số tiền chuyển khoản phải bằng tổng đơn hàng";
+        }
+        
+        if (empty($transferDate)) {
+            $errors[] = "Vui lòng chọn ngày chuyển khoản";
+        } else {
+            // Chuyển định dạng ngày
+            $transferDateTime = date('Y-m-d H:i:s', strtotime($transferDate));
+        }
+        
+        if (empty($transferBank)) {
+            $errors[] = "Vui lòng nhập thông tin ngân hàng của bạn";
+        }
+        
+        // Xử lý upload biên lai (nếu có)
+        $receiptImage = '';
+        if (isset($_FILES['receipt_image']) && $_FILES['receipt_image']['error'] == 0) {
+            $allowedTypes = ['image/jpeg', 'image/png', 'image/jpg'];
+            $maxFileSize = 5 * 1024 * 1024; // 5MB
+            
+            if (!in_array($_FILES['receipt_image']['type'], $allowedTypes)) {
+                $errors[] = "Chỉ chấp nhận file ảnh định dạng JPG, JPEG hoặc PNG";
+            }
+            
+            if ($_FILES['receipt_image']['size'] > $maxFileSize) {
+                $errors[] = "Kích thước file không được vượt quá 5MB";
+            }
+            
+            if (empty($errors)) {
+                $uploadDir = __DIR__ . '/../../../uploads/receipts/';
+                if (!file_exists($uploadDir)) {
+                    mkdir($uploadDir, 0755, true);
+                }
+                
+                $fileName = time() . '_' . $orderId . '_' . basename($_FILES['receipt_image']['name']);
+                $filePath = $uploadDir . $fileName;
+                
+                if (move_uploaded_file($_FILES['receipt_image']['tmp_name'], $filePath)) {
+                    $receiptImage = '/uploads/receipts/' . $fileName;
+                } else {
+                    $errors[] = "Có lỗi khi tải lên biên lai chuyển khoản";
+                }
+            }
+        }
+        
+        // Nếu không có lỗi, thực hiện lưu thông tin
+        if (empty($errors)) {
+            try {
+                // Bắt đầu transaction
+                $pdo->beginTransaction();
+                
+                // Thêm xác nhận chuyển khoản vào bảng Bank_Transfer_Confirmations
+                $confirmStmt = $pdo->prepare("
+                    INSERT INTO Bank_Transfer_Confirmations (
+                        order_id, user_id, transfer_amount, bank_account, 
+                        transfer_date, receipt_image, note, status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
+                ");
+                $confirmStmt->execute([
+                    $orderId,
+                    $userId,
+                    $transferAmount,
+                    $transferBank,
+                    $transferDateTime,
+                    $receiptImage,
+                    $transferNote
+                ]);
+                
+                // Cập nhật trạng thái thanh toán trong bảng Orders
+                $stmt = $pdo->prepare("
+                    UPDATE Orders 
+                    SET payment_status = 'pending_confirmation', updated_at = NOW() 
+                    WHERE order_id = ? AND user_id = ?
+                ");
+                $stmt->execute([$orderId, $userId]);
+                
+                // Thêm vào lịch sử đơn hàng
+                $stmt = $pdo->prepare("
+                    INSERT INTO Order_History (order_id, user_id, status, note)
+                    VALUES (?, ?, ?, ?)
+                ");
+                $stmt->execute([
+                    $orderId, 
+                    $userId, 
+                    'pending', 
+                    'Khách hàng đã xác nhận thanh toán chuyển khoản, đang chờ xác minh'
+                ]);
+                
+                // Thêm thông tin giao dịch
+                $stmt = $pdo->prepare("
+                    INSERT INTO Payment_Transactions (
+                        order_id, user_id, provider, amount, currency, status, 
+                        payment_method, response_message, transaction_date
+                    ) VALUES (?, ?, 'manual', ?, 'VND', 'pending_confirmation', 'bank_transfer', ?, ?)
+                ");
+                $stmt->execute([
+                    $orderId,
+                    $userId,
+                    $transferAmount,
+                    'Khách hàng xác nhận đã chuyển khoản: ' . $transferBank,
+                    $transferDateTime
+                ]);
+                
+                // Commit transaction
+                $pdo->commit();
+                
+                $paymentConfirmed = true;
+                $successMessage = "Bạn đã xác nhận thanh toán thành công! Chúng tôi sẽ kiểm tra và cập nhật trong thời gian sớm nhất.";
+                
+                // Tải lại thông tin đơn hàng và xác nhận
+                $stmt = $pdo->prepare("
+                    SELECT o.*, u.email as user_email, CONCAT(u.first_name, ' ', u.last_name) as user_name
+                    FROM Orders o
+                    JOIN Users u ON o.user_id = u.user_id
+                    WHERE o.order_id = ? AND o.user_id = ?
+                ");
+                $stmt->execute([$orderId, $userId]);
+                $order = $stmt->fetch(PDO::FETCH_ASSOC);
+                
+                $checkConfirmStmt->execute([$orderId, $userId]);
+                $existingConfirmation = $checkConfirmStmt->fetch(PDO::FETCH_ASSOC);
+                
+                $isPaymentConfirmed = $order['payment_status'] === 'paid' || $order['payment_status'] === 'pending_confirmation';
+                
+            } catch (Exception $e) {
+                // Rollback transaction nếu có lỗi
+                $pdo->rollBack();
+                $errorMessage = "Có lỗi xảy ra khi xác nhận thanh toán: " . $e->getMessage();
+            }
+        } else {
+            // Nếu có lỗi validation, hiển thị thông báo
+            $errorMessage = implode("<br>", $errors);
+        }
+    }
     
 } catch (PDOException $e) {
     die("Lỗi kết nối cơ sở dữ liệu: " . $e->getMessage());
 }
 
 // Thiết lập tiêu đề trang
-$pageTitle = "Đặt hàng thành công - WebSaler";
-$pageMetaDescription = "Đơn hàng của bạn đã được đặt thành công";
+$pageTitle = "Xác nhận thanh toán đơn hàng #" . $order['order_code'];
+$pageMetaDescription = "Xác nhận thanh toán cho đơn hàng #" . $order['order_code'];
 
 // Load header
 include_once __DIR__ . '/../layouts/header.php';
 
 // Load navbar
 include_once __DIR__ . '/../layouts/navbar.php';
+
+// Hàm định dạng trạng thái thanh toán
+function getPaymentStatusInfo($status) {
+    $statusList = [
+        'pending' => [
+            'text' => 'Chờ thanh toán',
+            'color' => 'warning',
+            'icon' => 'bx-time'
+        ],
+        'pending_confirmation' => [
+            'text' => 'Đã thanh toán, chờ xác nhận',
+            'color' => 'info',
+            'icon' => 'bx-check'
+        ],
+        'paid' => [
+            'text' => 'Đã thanh toán',
+            'color' => 'success',
+            'icon' => 'bx-check-double'
+        ],
+        'failed' => [
+            'text' => 'Thanh toán thất bại',
+            'color' => 'danger',
+            'icon' => 'bx-x-circle'
+        ],
+        'refunded' => [
+            'text' => 'Đã hoàn tiền',
+            'color' => 'secondary',
+            'icon' => 'bx-revision'
+        ]
+    ];
+    
+    return $statusList[$status] ?? $statusList['pending'];
+}
+
+$paymentStatus = getPaymentStatusInfo($order['payment_status']);
 ?>
 
-<style>
-    .success-container {
-        max-width: 800px;
-        margin: 0 auto;
-        padding: 40px 20px;
-    }
-    
-    .success-card {
-        background-color: #fff;
-        border-radius: 10px;
-        box-shadow: 0 4px 20px rgba(0,0,0,0.08);
-        overflow: hidden;
-    }
-    
-    .success-header {
-        background-color: #4CAF50;
-        color: white;
-        padding: 20px;
-        text-align: center;
-    }
-    
-    .success-icon {
-        font-size: 60px;
-        margin-bottom: 15px;
-    }
-    
-    .success-title {
-        font-size: 24px;
-        font-weight: 700;
-    }
-    
-    .success-body {
-        padding: 30px;
-    }
-    
-    .order-detail {
-        background-color: #f9f9f9;
-        padding: 20px;
-        border-radius: 8px;
-        margin-bottom: 20px;
-    }
-    
-    .order-info-title {
-        font-weight: 600;
-        margin-bottom: 15px;
-        font-size: 18px;
-    }
-    
-    .info-row {
-        display: flex;
-        justify-content: space-between;
-        margin-bottom: 10px;
-    }
-    
-    .info-label {
-        color: #666;
-    }
-    
-    .info-value {
-        font-weight: 600;
-        text-align: right;
-    }
-    
-    .action-buttons {
-        margin-top: 30px;
-        display: flex;
-        gap: 15px;
-    }
-    
-    .btn-action {
-        flex: 1;
-        padding: 12px;
-        border-radius: 8px;
-        font-weight: 600;
-        text-align: center;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-    
-    .payment-success {
-        background-color: #e8f5e9;
-        border-radius: 8px;
-        padding: 15px;
-        margin-bottom: 20px;
-        border-left: 4px solid #4caf50;
-    }
-    
-    .payment-info-title {
-        font-weight: 600;
-        margin-bottom: 10px;
-        color: #2e7d32;
-    }
-    
-    /* Nâng cấp trải nghiệm người dùng */
-    .card-body {
-        transition: all 0.3s ease;
-    }
-    
-    .btn {
-        transition: all 0.2s ease;
-    }
-    
-    .btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-    }
-    
-    .btn:active {
-        transform: translateY(1px);
-    }
-    
-    /* Thêm style cho file upload */
-    .file-upload-wrapper {
-        transition: all 0.3s ease;
-    }
-    
-    .file-upload-preview {
-        transition: all 0.3s ease;
-        border: 2px dashed #ced4da;
-    }
-    
-    /* Thanh tiến trình trạng thái đơn hàng */
-    .order-progress {
-        margin: 40px 0 30px;
-    }
-    
-    .order-progress-track {
-        display: flex;
-        justify-content: space-between;
-        position: relative;
-        margin-bottom: 30px;
-    }
-    
-    .order-progress-track:before {
-        content: '';
-        position: absolute;
-        top: 25px;
-        left: 0;
-        height: 4px;
-        width: 100%;
-        background-color: #e9ecef;
-        z-index: 1;
-    }
-    
-    .order-progress-step {
-        position: relative;
-        z-index: 2;
-        flex: 1;
-        text-align: center;
-        padding: 0 10px;
-    }
-    
-    .order-progress-icon {
-        width: 50px;
-        height: 50px;
-        border-radius: 50%;
-        background-color: #e9ecef;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin: 0 auto 10px;
-        font-size: 24px;
-        color: #adb5bd;
-        transition: all 0.3s ease;
-        border: 4px solid #fff;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
-    }
-    
-    .order-progress-label {
-        font-size: 0.85rem;
-        font-weight: 500;
-        color: #6c757d;
-        transition: all 0.3s ease;
-    }
-    
-    /* Trạng thái tiến trình */
-    .order-progress-step.completed .order-progress-icon {
-        background-color: #4CAF50;
-        color: white;
-    }
-    
-    .order-progress-step.completed .order-progress-label {
-        color: #4CAF50;
-        font-weight: 600;
-    }
-    
-    .order-progress-step.active .order-progress-icon {
-        background-color: #3f51b5;
-        color: white;
-        transform: scale(1.1);
-        animation: pulse 1.5s infinite;
-    }
-    
-    .order-progress-step.active .order-progress-label {
-        color: #3f51b5;
-        font-weight: 600;
-    }
-    
-    .order-progress-step.cancelled .order-progress-icon {
-        background-color: #f44336;
-        color: white;
-    }
-    
-    .order-progress-step.cancelled .order-progress-label {
-        color: #f44336;
-    }
-    
-    @keyframes pulse {
-        0% {
-            box-shadow: 0 0 0 0 rgba(63, 81, 181, 0.7);
-        }
-        70% {
-            box-shadow: 0 0 0 10px rgba(63, 81, 181, 0);
-        }
-        100% {
-            box-shadow: 0 0 0 0 rgba(63, 81, 181, 0);
-        }
-    }
-    
-    /* Bank Account Styling */
-    .bank-account-section {
-        position: relative;
-        overflow: hidden;
-        transition: all 0.3s ease;
-    }
-    
-    .bank-info-card {
-        background-color: #f8f9fa;
-        border-radius: 8px;
-        border: 1px solid #e9ecef;
-        padding: 15px;
-        margin-bottom: 15px;
-        transition: all 0.3s ease;
-    }
-    
-    .bank-info-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
-    }
-    
-    .bank-info-header {
-        display: flex;
-        align-items: center;
-        margin-bottom: 10px;
-    }
-    
-    .bank-logo {
-        width: 40px;
-        height: 40px;
-        border-radius: 6px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 20px;
-        background-color: #fff;
-        margin-right: 10px;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.05);
-    }
-    
-    .bank-name {
-        font-weight: 600;
-        font-size: 1.1rem;
-        margin-bottom: 0;
-    }
-    
-    .bank-account-detail {
-        display: flex;
-        justify-content: space-between;
-        margin-bottom: 8px;
-    }
-    
-    .bank-detail-label {
-        color: #6c757d;
-        font-size: 0.9rem;
-    }
-    
-    .bank-detail-value {
-        font-weight: 600;
-        font-size: 0.9rem;
-    }
-    
-    .copy-btn {
-        background: none;
-        border: none;
-        color: #3f51b5;
-        padding: 0;
-        margin-left: 5px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-    
-    .copy-btn:hover {
-        color: #303f9f;
-        transform: scale(1.1);
-    }
-    
-    .copyable-text {
-        display: flex;
-        align-items: center;
-    }
-    
-    /* QR Code Styling */
-    .qr-container {
-        background-color: white;
-        border-radius: 10px;
-        padding: 15px;
-        box-shadow: 0 3px 10px rgba(0,0,0,0.1);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        transition: all 0.3s ease;
-    }
-    
-    .qr-container:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 6px 15px rgba(0,0,0,0.15);
-    }
-    
-    .qr-image {
-        max-width: 180px;
-        border-radius: 5px;
-        border: 1px solid #e9ecef;
-        padding: 5px;
-        background-color: white;
-    }
-    
-    .qr-label {
-        margin-top: 10px;
-        font-size: 0.9rem;
-        color: #495057;
-        text-align: center;
-    }
-    
-    /* Styles cho nút xác nhận hiện đại */
-    .btn-ripple {
-        position: relative;
-        overflow: hidden;
-        transform: translate3d(0, 0, 0);
-    }
-    
-    .btn-ripple:after {
-        content: "";
-        display: block;
-        position: absolute;
-        width: 100%;
-        height: 100%;
-        top: 0;
-        left: 0;
-        pointer-events: none;
-        background-image: radial-gradient(circle, #fff 10%, transparent 10.01%);
-        background-repeat: no-repeat;
-        background-position: 50%;
-        transform: scale(10, 10);
-        opacity: 0;
-        transition: transform 0.5s, opacity 1s;
-    }
-    
-    .btn-ripple:active:after {
-        transform: scale(0, 0);
-        opacity: 0.3;
-        transition: 0s;
-    }
-    
-    .btn-shine {
-        position: absolute;
-        top: 0;
-        left: -100%;
-        width: 50px;
-        height: 100%;
-        background: rgba(255, 255, 255, 0.3);
-        transform: skewX(-30deg);
-        animation: shine 3s infinite;
-    }
-    
-    @keyframes shine {
-        0% { left: -100%; }
-        20% { left: 100%; }
-        100% { left: 100%; }
-    }
-    
-    /* Animated payment icon */
-    .animated-icon {
-        animation: pulse-icon 2s infinite;
-    }
-    
-    @keyframes pulse-icon {
-        0% {
-            transform: scale(1);
-        }
-        50% {
-            transform: scale(1.1);
-        }
-        100% {
-            transform: scale(1);
-        }
-    }
-    
-    /* Modern file upload */
-    .file-upload-modern {
-        position: relative;
-        width: 100%;
-        min-height: 200px;
-        border: 2px dashed #ced4da;
-        border-radius: 8px;
-        transition: all 0.3s ease;
-        overflow: hidden;
-    }
-    
-    .file-upload-modern:hover {
-        border-color: #3f51b5;
-        background-color: rgba(63, 81, 181, 0.03);
-    }
-    
-    .file-upload-placeholder {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        height: 100%;
-        min-height: 180px;
-        padding: 20px;
-        cursor: pointer;
-    }
-    
-    .file-upload-icon {
-        font-size: 3rem;
-        color: #3f51b5;
-        margin-bottom: 10px;
-    }
-    
-    .file-upload-text {
-        font-weight: 500;
-        margin-bottom: 5px;
-    }
-    
-    .file-upload-input {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        opacity: 0;
-        cursor: pointer;
-    }
-    
-    .file-upload-preview {
-        background-color: #f8f9fa;
-        border-radius: 8px;
-    }
-    
-    /* Modern input styling */
-    .input-group-with-icon .input-group-text {
-        border-right: 0;
-    }
-    
-    .input-group-with-icon .form-control {
-        border-left: 0;
-    }
-    
-    .form-control:focus, .form-select:focus {
-        border-color: #3f51b5;
-        box-shadow: 0 0 0 0.25rem rgba(63, 81, 181, 0.25);
-    }
-    
-    .form-control-modern {
-        padding: 0.5rem 1rem;
-        height: 46px;
-    }
-    
-    /* Section styling */
-    .form-section {
-        position: relative;
-        padding-top: 10px;
-    }
-    
-    .section-title {
-        display: flex;
-        align-items: center;
-        margin-bottom: 15px;
-        padding-bottom: 10px;
-        border-bottom: 1px solid #e9ecef;
-    }
-    
-    /* Confirmation card */
-    .confirmation-card {
-        position: relative;
-        border-radius: 10px;
-        box-shadow: 0 5px 15px rgba(0,0,0,0.08) !important;
-    }
-    
-    .confirmation-header {
-        text-align: center;
-        padding-bottom: 15px;
-        border-bottom: 1px solid #f0f0f0;
-    }
-    
-    .confirmation-icon {
-        width: 60px;
-        height: 60px;
-        background-color: rgba(63, 81, 181, 0.1);
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin: 0 auto 15px;
-        font-size: 28px;
-        color: #3f51b5;
-    }
-    
-    .confirmation-agreement {
-        background-color: #f8f9fa;
-        border: 1px solid #e9ecef;
-    }
-    
-    /* Button styling */
-    .btn-submit-confirm {
-        transition: all 0.3s ease;
-        box-shadow: 0 4px 12px rgba(0, 123, 0, 0.2);
-    }
-    
-    .btn-submit-confirm:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 15px rgba(0, 123, 0, 0.3);
-    }
-    
-    /* Payment confirmation button */
-    .payment-confirm-container {
-        background-color: rgba(245, 247, 250, 0.6);
-        border-radius: 10px;
-        border: 1px dashed #3f51b5;
-    }
-</style>
+<!-- Giữ nguyên phần style đã có -->
 
-<main class="py-5">
-    <div class="success-container">
-        <div class="success-card">
-            <div class="success-header">
-                <div class="success-icon">
-                    <i class="bx bx-check-circle"></i>
-                </div>
-                <h1 class="success-title">Đặt hàng thành công!</h1>
-                <p class="mb-0">Cảm ơn bạn đã đặt hàng tại WebSaler</p>
+<main>
+    <div class="payment-container">
+        <?php if (!empty($errorMessage)): ?>
+        <div class="alert alert-danger">
+            <i class="bx bx-error-circle me-2"></i> <?php echo $errorMessage; ?>
+        </div>
+        <?php endif; ?>
+        
+        <?php if (!empty($successMessage)): ?>
+        <div class="alert alert-success">
+            <i class="bx bx-check-circle me-2"></i> <?php echo $successMessage; ?>
+        </div>
+        <?php endif; ?>
+        
+        <div class="payment-card">
+            <div class="payment-header">
+                <h1 class="payment-title">Thanh toán đơn hàng #<?php echo htmlspecialchars($order['order_code']); ?></h1>
+                <p class="payment-subtitle">Vui lòng hoàn tất thanh toán để đơn hàng được xử lý</p>
             </div>
             
-            <div class="success-body">
-                <?php if (isset($paymentResult) && $paymentResult['status'] == 'paid'): ?>
-                <div class="payment-success">
-                    <div class="payment-info-title">
-                        <i class="bx bx-check-circle me-2"></i> Thanh toán thành công
+            <div class="payment-body">
+                <div class="payment-status status-<?php echo $paymentStatus['color']; ?>">
+                    <div class="status-icon">
+                        <i class='bx <?php echo $paymentStatus['icon']; ?>'></i>
                     </div>
-                    <div class="info-row">
-                        <div class="info-label">Số tiền thanh toán:</div>
-                        <div class="info-value"><?php echo number_format($paymentResult['amount'], 0, ',', '.'); ?>₫</div>
-                    </div>
-                    <div class="info-row">
-                        <div class="info-label">Ngân hàng:</div>
-                        <div class="info-value"><?php echo htmlspecialchars($paymentResult['bank_code']); ?></div>
-                    </div>
-                    <div class="info-row">
-                        <div class="info-label">Thời gian thanh toán:</div>
-                        <div class="info-value"><?php echo htmlspecialchars($paymentResult['transaction_date']); ?></div>
-                    </div>
-                </div>
-                <?php endif; ?>
-                
-                <div class="order-detail">
-                    <h4 class="order-info-title">Thông tin đơn hàng</h4>
-                    
-                    <div class="info-row">
-                        <div class="info-label">Mã đơn hàng:</div>
-                        <div class="info-value"><?php echo htmlspecialchars($order['order_code']); ?></div>
-                    </div>
-                    
-                    <div class="info-row">
-                        <div class="info-label">Ngày đặt hàng:</div>
-                        <div class="info-value"><?php echo date('d/m/Y H:i', strtotime($order['created_at'])); ?></div>
-                    </div>
-                    
-                    <div class="info-row">
-                        <div class="info-label">Số lượng sản phẩm:</div>
-                        <div class="info-value"><?php echo $order['total_items']; ?> sản phẩm</div>
-                    </div>
-                    
-                    <div class="info-row">
-                        <div class="info-label">Tổng tiền:</div>
-                        <div class="info-value"><?php echo number_format($order['total'], 0, ',', '.'); ?>₫</div>
-                    </div>
-                    
-                    <div class="info-row">
-                        <div class="info-label">Phương thức thanh toán:</div>
-                        <div class="info-value">
-                            <?php 
-                            switch ($order['payment_method']) {
-                                case 'cod':
-                                    echo 'Thanh toán khi nhận hàng (COD)';
-                                    break;
-                                case 'bank_transfer':
-                                    echo 'Chuyển khoản ngân hàng';
-                                    break;
-                                case 'vnpay':
-                                    echo 'Thanh toán qua VNPay';
-                                    break;
-                                case 'momo':
-                                    echo 'Thanh toán qua Ví MoMo';
-                                    break;
-                                default:
-                                    echo htmlspecialchars($order['payment_method']);
-                            }
-                            ?>
-                        </div>
-                    </div>
-                    
-                    <div class="info-row">
-                        <div class="info-label">Trạng thái thanh toán:</div>
-                        <div class="info-value">
-                            <?php 
-                            switch ($order['payment_status']) {
-                                case 'pending':
-                                    echo '<span class="badge bg-warning">Chờ thanh toán</span>';
-                                    break;
-                                case 'paid':
-                                    echo '<span class="badge bg-success">Đã thanh toán</span>';
-                                    break;
-                                case 'failed':
-                                    echo '<span class="badge bg-danger">Thanh toán thất bại</span>';
-                                    break;
-                                case 'refunded':
-                                    echo '<span class="badge bg-info">Đã hoàn tiền</span>';
-                                    break;
-                                default:
-                                    echo '<span class="badge bg-secondary">'. htmlspecialchars($order['payment_status']) .'</span>';
-                            }
-                            ?>
-                        </div>
-                    </div>
-                    
-                    <div class="info-row">
-                        <div class="info-label">Trạng thái đơn hàng:</div>
-                        <div class="info-value">
-                            <?php 
-                            switch ($order['status']) {
-                                case 'pending':
-                                    echo '<span class="badge bg-warning">Chờ xử lý</span>';
-                                    break;
-                                case 'processing':
-                                    echo '<span class="badge bg-primary">Đang xử lý</span>';
-                                    break;
-                                case 'shipping':
-                                    echo '<span class="badge bg-info">Đang vận chuyển</span>';
-                                    break;
-                                case 'completed':
-                                    echo '<span class="badge bg-success">Hoàn thành</span>';
-                                    break;
-                                case 'cancelled':
-                                    echo '<span class="badge bg-danger">Đã hủy</span>';
-                                    break;
-                                default:
-                                    echo '<span class="badge bg-secondary">'. htmlspecialchars($order['status']) .'</span>';
-                            }
-                            ?>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="order-detail">
-                    <h4 class="order-info-title">Trạng thái đơn hàng</h4>
-                    
-                    <div class="order-progress mb-4">
-                        <div class="order-progress-track">
-                            <?php
-                            $orderStatus = $order['status'];
-                            $stages = [
-                                'pending' => ['icon' => 'bx-receipt', 'label' => 'Đơn hàng đã đặt'],
-                                'processing' => ['icon' => 'bx-package', 'label' => 'Đang xử lý'],
-                                'shipping' => ['icon' => 'bx-car', 'label' => 'Đang vận chuyển'],
-                                'completed' => ['icon' => 'bx-check-circle', 'label' => 'Hoàn thành']
-                            ];
-                            
-                            $stageCompleted = false;
-                            $currentFound = false;
-                            
-                            foreach ($stages as $stage => $details) {
-                                if ($orderStatus == 'cancelled') {
-                                    $class = 'cancelled';
-                                    $stageCompleted = ($stage == 'pending');
-                                    $currentFound = ($stage == 'pending');
-                                } else {
-                                    switch ($stage) {
-                                        case 'pending':
-                                            $stageCompleted = true;
-                                            break;
-                                        case 'processing':
-                                            $stageCompleted = in_array($orderStatus, ['processing', 'shipping', 'completed']);
-                                            break;
-                                        case 'shipping':
-                                            $stageCompleted = in_array($orderStatus, ['shipping', 'completed']);
-                                            break;
-                                        case 'completed':
-                                            $stageCompleted = ($orderStatus == 'completed');
-                                            break;
-                                    }
-                                    
-                                    if (!$currentFound && !$stageCompleted && $stage != 'pending') {
-                                        $class = 'active';
-                                        $currentFound = true;
-                                    } else {
-                                        $class = $stageCompleted ? 'completed' : 'pending';
-                                    }
-                                }
-                            ?>
-                                <div class="order-progress-step <?php echo $class; ?>">
-                                    <div class="order-progress-icon">
-                                        <i class="bx <?php echo $details['icon']; ?>"></i>
-                                    </div>
-                                    <div class="order-progress-label"><?php echo $details['label']; ?></div>
-                                </div>
-                            <?php } ?>
-                        </div>
-                    </div>
-                    
-                    <?php if ($order['payment_method'] == 'bank_transfer' && $order['payment_status'] == 'pending'): ?>
-                    <div class="alert alert-warning">
-                        <div class="d-flex align-items-center mb-2">
-                            <i class="bx bx-info-circle fs-4 me-2"></i>
-                            <div class="fw-medium">Thanh toán đang chờ xác nhận</div>
-                        </div>
-                        <p class="mb-0">Vui lòng thanh toán đơn hàng của bạn bằng chuyển khoản ngân hàng và gửi thông tin xác nhận để chúng tôi xử lý đơn hàng nhanh chóng.</p>
-                    </div>
+                    <h2 class="status-text"><?php echo $paymentStatus['text']; ?></h2>
+                    <?php if ($order['payment_status'] == 'pending'): ?>
+                    <p class="status-description">Vui lòng thanh toán theo thông tin bên dưới để hoàn tất đơn hàng</p>
+                    <?php elseif ($order['payment_status'] == 'pending_confirmation'): ?>
+                    <p class="status-description">Chúng tôi đang xác minh giao dịch của bạn. Vui lòng đợi trong ít phút.</p>
+                    <?php elseif ($order['payment_status'] == 'paid'): ?>
+                    <p class="status-description">Đơn hàng của bạn đã được thanh toán thành công và đang được xử lý</p>
                     <?php endif; ?>
                 </div>
                 
-                <div class="order-detail">
-                    <h4 class="order-info-title">Thông tin giao hàng</h4>
-                    
-                    <div class="info-row">
-                        <div class="info-label">Người nhận:</div>
-                        <div class="info-value"><?php echo htmlspecialchars($order['shipping_name']); ?></div>
-                    </div>
-                    
-                    <div class="info-row">
-                        <div class="info-label">Số điện thoại:</div>
-                        <div class="info-value"><?php echo htmlspecialchars($order['shipping_phone']); ?></div>
-                    </div>
-                    
-                    <div class="info-row">
-                        <div class="info-label">Địa chỉ giao hàng:</div>
-                        <div class="info-value"><?php echo htmlspecialchars($order['shipping_address']); ?></div>
-                    </div>
-                    
-                    <div class="info-row">
-                        <div class="info-label">Phương thức vận chuyển:</div>
-                        <div class="info-value"><?php echo htmlspecialchars($order['shipping_method']); ?></div>
-                    </div>
-                    
-                    <?php if (!empty($order['shipping_note'])): ?>
-                    <div class="info-row">
-                        <div class="info-label">Ghi chú giao hàng:</div>
-                        <div class="info-value"><?php echo htmlspecialchars($order['shipping_note']); ?></div>
-                    </div>
-                    <?php endif; ?>
-                </div>
-                
-                <?php if ($order['payment_method'] == 'bank_transfer' && $order['payment_status'] == 'pending'): ?>
-                <div class="order-detail bank-account-section">
-                    <h4 class="order-info-title">Thông tin thanh toán chuyển khoản</h4>
-                    
-                    <?php
-                    // Lấy tài khoản ngân hàng mặc định
-                    $stmtBank = $pdo->prepare("SELECT * FROM Shop_Bank_Accounts WHERE is_default = 1 AND status = 'active'");
-                    $stmtBank->execute();
-                    $defaultBank = $stmtBank->fetch(PDO::FETCH_ASSOC);
-                    
-                    // Lấy tất cả tài khoản ngân hàng
-                    $stmtAllBanks = $pdo->prepare("SELECT * FROM Shop_Bank_Accounts WHERE status = 'active' ORDER BY is_default DESC");
-                    $stmtAllBanks->execute();
-                    $allBanks = $stmtAllBanks->fetchAll(PDO::FETCH_ASSOC);
-                    
-                    // Kiểm tra xem đã có xác nhận thanh toán chưa
-                    $stmtConfirm = $pdo->prepare("SELECT * FROM Bank_Transfer_Confirmations WHERE order_id = ? ORDER BY created_at DESC LIMIT 1");
-                    $stmtConfirm->execute([$orderId]);
-                    $existingConfirmation = $stmtConfirm->fetch(PDO::FETCH_ASSOC);
-                    ?>
-                    
-                    <div class="alert alert-primary mb-4">
-                        <div class="d-flex">
-                            <div class="flex-shrink-0">
-                                <i class="bx bx-info-circle fs-3"></i>
-                            </div>
-                            <div class="flex-grow-1 ms-3">
-                                <h5 class="alert-heading">Hướng dẫn thanh toán</h5>
-                                <p>Để hoàn tất đơn hàng, vui lòng chuyển khoản tới một trong các tài khoản dưới đây và xác nhận sau khi thanh toán.</p>
-                                <ol class="mb-0">
-                                    <li>Chuyển khoản đúng số tiền <strong><?php echo number_format($order['total'], 0, ',', '.'); ?>₫</strong></li>
-                                    <li>Nội dung chuyển khoản: <strong><?php echo htmlspecialchars($order['order_code']); ?></strong></li>
-                                    <li>Sau khi chuyển khoản, nhấn vào nút "Xác nhận đã thanh toán" bên dưới</li>
-                                </ol>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-7">
-                            <?php foreach ($allBanks as $bank): ?>
-                            <div class="bank-info-card">
-                                <div class="bank-info-header">
-                                    <div class="bank-logo">
-                                        <?php
-                                        $bankIcons = [
-                                            'Vietcombank' => 'bx bx-building-house',
-                                            'Techcombank' => 'bx bx-credit-card',
-                                            'BIDV' => 'bx bx-money',
-                                            // Các ngân hàng khác
-                                        ];
-                                        $iconClass = isset($bankIcons[$bank['bank_name']]) ? $bankIcons[$bank['bank_name']] : 'bx bx-bank';
-                                        ?>
-                                        <i class="<?php echo $iconClass; ?>"></i>
-                                    </div>
-                                    <h5 class="bank-name"><?php echo htmlspecialchars($bank['bank_name']); ?></h5>
-                                </div>
-                                
-                                <div class="bank-account-detail">
-                                    <div class="bank-detail-label">Chủ tài khoản:</div>
-                                    <div class="bank-detail-value copyable-text">
-                                        <?php echo htmlspecialchars($bank['account_holder']); ?>
-                                        <button class="copy-btn" data-copy="<?php echo htmlspecialchars($bank['account_holder']); ?>" title="Sao chép">
-                                            <i class="bx bx-copy"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                                
-                                <div class="bank-account-detail">
-                                    <div class="bank-detail-label">Số tài khoản:</div>
-                                    <div class="bank-detail-value copyable-text">
-                                        <strong><?php echo htmlspecialchars($bank['account_number']); ?></strong>
-                                        <button class="copy-btn" data-copy="<?php echo htmlspecialchars($bank['account_number']); ?>" title="Sao chép">
-                                            <i class="bx bx-copy"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                                
-                                <?php if (!empty($bank['branch'])): ?>
-                                <div class="bank-account-detail">
-                                    <div class="bank-detail-label">Chi nhánh:</div>
-                                    <div class="bank-detail-value"><?php echo htmlspecialchars($bank['branch']); ?></div>
+                <?php if ($order['payment_status'] == 'pending'): ?>
+                <div class="payment-info">
+                    <div class="bank-details">
+                        <h3 class="bank-title">
+                            <i class='bx bx-credit-card'></i> Thông tin chuyển khoản
+                        </h3>
+                        
+                        <?php if ($bankAccount): ?>
+                        <div class="bank-card">
+                            <div class="bank-logo">
+                                <?php if (!empty($bankAccount['bank_logo'])): ?>
+                                <img src="<?php echo htmlspecialchars($bankAccount['bank_logo']); ?>" alt="<?php echo htmlspecialchars($bankAccount['bank_name']); ?>" class="bank-logo-img">
+                                <?php else: ?>
+                                <div class="bank-logo-placeholder">
+                                    <i class='bx bxs-bank'></i>
                                 </div>
                                 <?php endif; ?>
-                                
-                                <div class="bank-account-detail">
-                                    <div class="bank-detail-label">Nội dung CK:</div>
-                                    <div class="bank-detail-value copyable-text">
-                                        <strong><?php echo htmlspecialchars($order['order_code']); ?></strong>
-                                        <button class="copy-btn" data-copy="<?php echo htmlspecialchars($order['order_code']); ?>" title="Sao chép">
-                                            <i class="bx bx-copy"></i>
-                                        </button>
-                                    </div>
-                                </div>
+                                <span class="bank-name-badge"><?php echo htmlspecialchars($bankAccount['bank_name']); ?></span>
                             </div>
-                            <?php endforeach; ?>
-                        </div>
-                        
-                        <div class="col-md-5">
-                            <?php if (!empty($defaultBank['qr_image'])): ?>
-                            <div class="qr-container">
-                                <h6 class="mb-2">Quét mã QR để thanh toán nhanh</h6>
-                                <img src="<?php echo htmlspecialchars($defaultBank['qr_image']); ?>" alt="QR Code" class="qr-image">
-                                <div class="qr-label">Quét mã QR bằng ứng dụng ngân hàng</div>
-                                <div class="mt-2">
-                                    <button class="btn btn-sm btn-outline-primary" id="downloadQrBtn" data-qr="<?php echo htmlspecialchars($defaultBank['qr_image']); ?>">
-                                        <i class="bx bx-download"></i> Tải mã QR
+                            
+                            <div class="bank-account-number">
+                                <span class="label">Số tài khoản</span>
+                                <div class="value-container">
+                                    <span class="value"><?php echo htmlspecialchars($bankAccount['account_number']); ?></span>
+                                    <button class="copy-btn" data-copy="<?php echo htmlspecialchars($bankAccount['account_number']); ?>" title="Sao chép">
+                                        <i class='bx bx-copy'></i>
                                     </button>
                                 </div>
                             </div>
-                            <?php else: ?>
-                            <div class="alert alert-warning">
-                                <i class="bx bx-info-circle"></i> QR code đang được cập nhật
+                            
+                            <div class="bank-account-name">
+                                <span class="label">Tên tài khoản</span>
+                                <div class="value-container">
+                                    <span class="value"><?php echo htmlspecialchars($bankAccount['account_holder']); ?></span>
+                                    <button class="copy-btn" data-copy="<?php echo htmlspecialchars($bankAccount['account_holder']); ?>" title="Sao chép">
+                                        <i class='bx bx-copy'></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <?php if (!empty($bankAccount['branch'])): ?>
+                            <div class="bank-branch">
+                                <span class="label">Chi nhánh</span>
+                                <div class="value-container">
+                                    <span class="value"><?php echo htmlspecialchars($bankAccount['branch']); ?></span>
+                                    <button class="copy-btn" data-copy="<?php echo htmlspecialchars($bankAccount['branch']); ?>" title="Sao chép">
+                                        <i class='bx bx-copy'></i>
+                                    </button>
+                                </div>
                             </div>
                             <?php endif; ?>
                             
-                            <div class="alert alert-success mt-3">
-                                <div class="d-flex">
-                                    <div class="flex-shrink-0">
-                                        <i class="bx bx-check-shield fs-3"></i>
-                                    </div>
-                                    <div class="flex-grow-1 ms-3">
-                                        <h5 class="alert-heading">Số tiền cần thanh toán</h5>
-                                        <div class="fs-3 fw-bold text-success"><?php echo number_format($order['total'], 0, ',', '.'); ?>₫</div>
-                                        <div class="mt-2">
-                                            <button class="btn btn-sm btn-outline-success copy-btn" data-copy="<?php echo $order['total']; ?>">
-                                                <i class="bx bx-copy"></i> Sao chép số tiền
-                                            </button>
-                                        </div>
-                                    </div>
+                            <div class="bank-transfer-content">
+                                <span class="label">Nội dung chuyển khoản</span>
+                                <div class="value-container">
+                                    <span class="value highlight-content"><?php echo htmlspecialchars($order['order_code']); ?></span>
+                                    <button class="copy-btn" data-copy="<?php echo htmlspecialchars($order['order_code']); ?>" title="Sao chép">
+                                        <i class='bx bx-copy'></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="bank-transfer-amount">
+                                <span class="label">Số tiền cần chuyển</span>
+                                <div class="value-container">
+                                    <span class="value highlight-amount"><?php echo number_format($order['total'], 0, ',', '.'); ?>₫</span>
+                                    <button class="copy-btn" data-copy="<?php echo $order['total']; ?>" title="Sao chép">
+                                        <i class='bx bx-copy'></i>
+                                    </button>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                    
-                    <div class="mt-4">
-                        <?php if ($existingConfirmation): ?>
-                            <div class="alert alert-<?php echo ($existingConfirmation['status'] == 'approved' ? 'success' : ($existingConfirmation['status'] == 'rejected' ? 'danger' : 'info')); ?> alert-dismissible fade show">
-                                <div class="d-flex">
-                                    <div class="flex-shrink-0">
-                                        <?php if ($existingConfirmation['status'] == 'pending'): ?>
-                                            <i class="bx bx-time-five fs-1"></i>
-                                        <?php elseif ($existingConfirmation['status'] == 'approved'): ?>
-                                            <i class="bx bx-check-circle fs-1"></i>
-                                        <?php else: ?>
-                                            <i class="bx bx-x-circle fs-1"></i>
-                                        <?php endif; ?>
-                                    </div>
-                                    <div class="flex-grow-1 ms-3">
-                                        <h5 class="alert-heading">
-                                            <?php 
-                                            if ($existingConfirmation['status'] == 'pending') {
-                                                echo 'Đang chờ xác nhận thanh toán';
-                                            } elseif ($existingConfirmation['status'] == 'approved') {
-                                                echo 'Thanh toán đã được xác nhận';
-                                            } else {
-                                                echo 'Xác nhận thanh toán bị từ chối';
-                                            }
-                                            ?>
-                                        </h5>
-                                        <?php if ($existingConfirmation['status'] == 'pending'): ?>
-                                            <p><i class="bx bx-time me-1"></i> Yêu cầu xác nhận thanh toán của bạn đang được xử lý. Chúng tôi sẽ cập nhật trạng thái đơn hàng sau khi kiểm tra.</p>
-                                            <div class="d-flex align-items-center mt-2">
-                                                <div class="spinner-grow spinner-grow-sm text-info me-2" role="status"></div>
-                                                <span class="text-muted">Vui lòng chờ trong 24 giờ làm việc</span>
-                                            </div>
-                                        <?php elseif ($existingConfirmation['status'] == 'approved'): ?>
-                                            <p><i class="bx bx-check me-1"></i> Thanh toán của bạn đã được xác nhận thành công. Đơn hàng của bạn đang được xử lý.</p>
-                                            <p class="mb-0 text-success"><i class="bx bx-calendar-check me-1"></i> Đã xác nhận vào: <?php echo date('d/m/Y H:i', strtotime($existingConfirmation['updated_at'])); ?></p>
-                                        <?php else: ?>
-                                            <p><i class="bx bx-error-circle me-1"></i> Thanh toán bị từ chối. Lý do: <strong><?php echo htmlspecialchars($existingConfirmation['admin_note']); ?></strong></p>
-                                            <p>Vui lòng gửi lại xác nhận thanh toán với thông tin chính xác.</p>
-                                        <?php endif; ?>
-                                    </div>
-                                </div>
+                        
+                        <?php if (!empty($bankAccount['qr_image'])): ?>
+                        <div class="qr-code-container">
+                            <div class="qr-header">
+                                <i class='bx bx-qr-scan'></i>
+                                <span>Quét mã QR để thanh toán nhanh</span>
                             </div>
-                            
-                            <?php if ($existingConfirmation['status'] == 'rejected'): ?>
-                                <button class="btn btn-primary btn-lg w-100 position-relative overflow-hidden" data-bs-toggle="collapse" data-bs-target="#confirmationForm">
-                                    <span class="btn-shine"></span>
-                                    <i class="bx bx-refresh me-2"></i> Gửi lại xác nhận thanh toán
-                                </button>
-                            <?php endif; ?>
-                        <?php else: ?>
-                            <div class="payment-confirm-container text-center py-4">
-                                <div class="animated-icon mb-3">
-                                    <i class="bx bx-credit-card-front fs-1 text-primary"></i>
-                                </div>
-                                <h4 class="mb-3">Bạn đã hoàn tất thanh toán?</h4>
-                                <p class="mb-4 text-muted">Sau khi chuyển khoản, vui lòng xác nhận để chúng tôi sớm xử lý đơn hàng của bạn</p>
-                                <button class="btn btn-primary btn-lg btn-ripple w-100 d-flex align-items-center justify-content-center" data-bs-toggle="collapse" data-bs-target="#confirmationForm">
-                                    <i class="bx bx-check-shield me-2 fs-5"></i>
-                                    <span>Xác nhận đã thanh toán</span>
-                                </button>
+                            <div class="qr-image">
+                                <img src="<?php echo htmlspecialchars($bankAccount['qr_image']); ?>" alt="QR Code thanh toán" class="qr-img">
                             </div>
+                            <div class="qr-instructions">
+                                <p>Sử dụng chức năng quét mã QR trong ứng dụng ngân hàng để thanh toán nhanh chóng và chính xác.</p>
+                            </div>
+                        </div>
                         <?php endif; ?>
                         
-                        <div class="collapse <?php echo (!$existingConfirmation || $existingConfirmation['status'] == 'rejected') ? 'mt-3' : ''; ?>" id="confirmationForm">
-                            <div class="card card-body border-0 shadow-sm confirmation-card">
-                                <div class="confirmation-header mb-4">
-                                    <div class="confirmation-icon">
-                                        <i class="bx bx-receipt"></i>
-                                    </div>
-                                    <h5 class="card-title">Xác nhận thanh toán chuyển khoản</h5>
-                                    <p class="text-muted mb-0">Vui lòng cung cấp thông tin chính xác để chúng tôi dễ dàng xác minh</p>
+                        <?php else: ?>
+                        <!-- Hiển thị thông tin ngân hàng mặc định nếu không tìm thấy trong database -->
+                        <div class="bank-card">
+                            <div class="bank-logo">
+                                <div class="bank-logo-placeholder">
+                                    <i class='bx bxs-bank'></i>
                                 </div>
-                                
-                                <form action="/api/payment-confirmation.php" method="post" enctype="multipart/form-data" id="paymentConfirmForm" class="needs-validation" novalidate>
-                                    <input type="hidden" name="order_id" value="<?php echo $orderId; ?>">
-                                    
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="form-group mb-3">
-                                                <label for="transfer_amount" class="form-label fw-medium">
-                                                    <i class="bx bx-money text-primary me-1"></i> Số tiền đã chuyển:
-                                                </label>
-                                                <div class="input-group input-group-with-icon">
-                                                    <span class="input-group-text bg-transparent">
-                                                        <i class="bx bx-dollar"></i>
-                                                    </span>
-                                                    <input type="number" class="form-control" id="transfer_amount" name="transfer_amount" value="<?php echo $order['total']; ?>" required>
-                                                    <span class="input-group-text bg-light">VNĐ</span>
-                                                    <div class="invalid-feedback">Vui lòng nhập số tiền chuyển khoản</div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="form-group mb-3">
-                                                <label for="transfer_date" class="form-label fw-medium">
-                                                    <i class="bx bx-calendar text-primary me-1"></i> Ngày chuyển khoản:
-                                                </label>
-                                                <div class="input-group input-group-with-icon">
-                                                    <span class="input-group-text bg-transparent">
-                                                        <i class="bx bx-calendar"></i>
-                                                    </span>
-                                                    <input type="datetime-local" class="form-control" id="transfer_date" name="transfer_date" required>
-                                                    <div class="invalid-feedback">Vui lòng chọn ngày chuyển khoản</div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <div class="form-group mb-3">
-                                        <label for="bank_account" class="form-label fw-medium">
-                                            <i class="bx bx-bank text-primary me-1"></i> Tài khoản chuyển khoản:
-                                        </label>
-                                        <select class="form-select" id="bank_account" name="bank_account" required>
-                                            <option value="">-- Chọn tài khoản đã chuyển --</option>
-                                            <?php
-                                            // Fetch bank accounts from database
-                                            $stmt = $pdo->query("SELECT * FROM Shop_Bank_Accounts WHERE status = 'active' ORDER BY is_default DESC");
-                                            while($bank = $stmt->fetch(PDO::FETCH_ASSOC)): 
-                                            ?>
-                                                <option value="<?php echo htmlspecialchars($bank['bank_name'] . ' - ' . $bank['account_number']); ?>">
-                                                    <?php echo htmlspecialchars($bank['bank_name'] . ' - ' . $bank['account_holder'] . ' - ' . $bank['account_number']); ?>
-                                                </option>
-                                            <?php endwhile; ?>
-                                        </select>
-                                        <div class="invalid-feedback">Vui lòng chọn tài khoản đã chuyển khoản</div>
-                                    </div>
-                                    
-                                    <div class="form-group mb-3">
-                                        <label for="receipt_image" class="form-label fw-medium">
-                                            <i class="bx bx-image text-primary me-1"></i> Ảnh biên lai chuyển khoản:
-                                        </label>
-                                        <input type="file" class="form-control" id="receipt_image" name="receipt_image" accept="image/*" required>
-                                        <div class="form-text">Hỗ trợ các định dạng: JPG, JPEG, PNG, GIF, WEBP. Kích thước tối đa: 5MB</div>
-                                        <div class="invalid-feedback">Vui lòng tải lên ảnh biên lai chuyển khoản</div>
-                                    </div>
-                                    
-                                    <div class="form-group mb-4">
-                                        <label for="note" class="form-label fw-medium">
-                                            <i class="bx bx-note text-primary me-1"></i> Ghi chú (nếu có):
-                                        </label>
-                                        <textarea class="form-control" id="note" name="note" rows="3" placeholder="Ví dụ: Thông tin người chuyển khoản, nội dung chuyển khoản..."></textarea>
-                                    </div>
-                                    
-                                    <div class="d-grid gap-2">
-                                        <button type="submit" class="btn btn-primary btn-lg">
-                                            <i class="bx bx-check-circle me-2"></i> Gửi xác nhận thanh toán
-                                        </button>
-                                    </div>
-                                </form>
+                                <span class="bank-name-badge">Vietcombank</span>
+                            </div>
+                            
+                            <div class="bank-account-number">
+                                <span class="label">Số tài khoản</span>
+                                <div class="value-container">
+                                    <span class="value">1234567890</span>
+                                    <button class="copy-btn" data-copy="1234567890" title="Sao chép">
+                                        <i class='bx bx-copy'></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="bank-account-name">
+                                <span class="label">Tên tài khoản</span>
+                                <div class="value-container">
+                                    <span class="value">CÔNG TY CỔ PHẦN WEBSALER</span>
+                                    <button class="copy-btn" data-copy="CÔNG TY CỔ PHẦN WEBSALER" title="Sao chép">
+                                        <i class='bx bx-copy'></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="bank-branch">
+                                <span class="label">Chi nhánh</span>
+                                <div class="value-container">
+                                    <span class="value">Chi nhánh TP.HCM</span>
+                                    <button class="copy-btn" data-copy="Chi nhánh TP.HCM" title="Sao chép">
+                                        <i class='bx bx-copy'></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="bank-transfer-content">
+                                <span class="label">Nội dung chuyển khoản</span>
+                                <div class="value-container">
+                                    <span class="value highlight-content"><?php echo htmlspecialchars($order['order_code']); ?></span>
+                                    <button class="copy-btn" data-copy="<?php echo htmlspecialchars($order['order_code']); ?>" title="Sao chép">
+                                        <i class='bx bx-copy'></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="bank-transfer-amount">
+                                <span class="label">Số tiền cần chuyển</span>
+                                <div class="value-container">
+                                    <span class="value highlight-amount"><?php echo number_format($order['total'], 0, ',', '.'); ?>₫</span>
+                                    <button class="copy-btn" data-copy="<?php echo $order['total']; ?>" title="Sao chép">
+                                        <i class='bx bx-copy'></i>
+                                    </button>
+                                </div>
                             </div>
                         </div>
+                        <?php endif; ?>
                     </div>
                     
-                    <div class="alert alert-warning mt-4">
-                        <p class="mb-0"><i class="bx bx-info-circle me-1"></i> Sau khi chuyển khoản, vui lòng xác nhận thông tin bằng cách tải lên biên lai hoặc gửi về email <a href="mailto:support@websaler.com">convitcon12345678@gmail.com</a> hoặc nhắn tin qua Zalo theo số <strong>0878836354</strong> để được xác nhận thanh toán nhanh chóng.</p>
+                    <div class="order-details">
+                        <h3 class="order-title">
+                            <i class='bx bx-receipt'></i> Thông tin đơn hàng
+                        </h3>
+                        
+                        <div class="order-item">
+                            <div class="order-label">Mã đơn hàng</div>
+                            <div class="order-value">#<?php echo htmlspecialchars($order['order_code']); ?></div>
+                        </div>
+                        
+                        <div class="order-item">
+                            <div class="order-label">Ngày đặt hàng</div>
+                            <div class="order-value"><?php echo date('d/m/Y H:i', strtotime($order['created_at'])); ?></div>
+                        </div>
+                        
+                        <div class="order-item">
+                            <div class="order-label">Khách hàng</div>
+                            <div class="order-value"><?php echo htmlspecialchars($order['user_name']); ?></div>
+                        </div>
+                        
+                        <div class="order-item">
+                            <div class="order-label">Phương thức thanh toán</div>
+                            <div class="order-value">Chuyển khoản ngân hàng</div>
+                        </div>
+                        
+                        <div class="order-item">
+                            <div class="order-label">Tạm tính</div>
+                            <div class="order-value"><?php echo number_format($order['subtotal'], 0, ',', '.'); ?>₫</div>
+                        </div>
+                        
+                        <?php if ($order['discount_amount'] > 0): ?>
+                        <div class="order-item">
+                            <div class="order-label">Giảm giá</div>
+                            <div class="order-value">-<?php echo number_format($order['discount_amount'], 0, ',', '.'); ?>₫</div>
+                        </div>
+                        <?php endif; ?>
+                        
+                        <div class="order-item">
+                            <div class="order-label">Phí vận chuyển</div>
+                            <div class="order-value"><?php echo number_format($order['shipping_fee'], 0, ',', '.'); ?>₫</div>
+                        </div>
+                        
+                        <div class="order-total">
+                            <div class="order-total-label">Tổng thanh toán</div>
+                            <div class="order-total-value"><?php echo number_format($order['total'], 0, ',', '.'); ?>₫</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="divider"></div>
+                
+                <div class="payment-instructions">
+                    <h4><i class='bx bx-info-circle me-2'></i> Hướng dẫn thanh toán</h4>
+                    <ol class="instruction-list">
+                        <li>Thực hiện chuyển khoản theo thông tin ngân hàng ở trên</li>
+                        <li>Nhập đúng nội dung chuyển khoản là: <span class="highlight"><?php echo htmlspecialchars($order['order_code']); ?></span></li>
+                        <li>Số tiền chuyển khoản chính xác: <span class="highlight"><?php echo number_format($order['total'], 0, ',', '.'); ?>₫</span></li>
+                        <li>Sau khi chuyển khoản thành công, điền thông tin và nhấn nút "Tôi đã thanh toán" bên dưới</li>
+                        <li>Đơn hàng của bạn sẽ được xử lý sau khi chúng tôi xác nhận thanh toán</li>
+                    </ol>
+                </div>
+                
+                <!-- Form xác nhận thanh toán nâng cao -->
+                <div class="confirmation-form mt-4">
+                    <h4 class="mb-3"><i class='bx bx-check-shield me-2'></i> Xác nhận thanh toán</h4>
+                    
+                    <form action="" method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
+                        <input type="hidden" name="confirm_payment" value="1">
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="transfer_amount" class="form-label">Số tiền đã chuyển <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control" id="transfer_amount" name="transfer_amount" 
+                                           value="<?php echo $order['total']; ?>" required>
+                                    <span class="input-group-text">VNĐ</span>
+                                </div>
+                                <div class="form-text">Vui lòng nhập đúng số tiền bạn đã chuyển khoản</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="transfer_date" class="form-label">Thời gian chuyển khoản <span class="text-danger">*</span></label>
+                                <input type="datetime-local" class="form-control" id="transfer_date" name="transfer_date" 
+                                       value="<?php echo date('Y-m-d\TH:i'); ?>" required>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="transfer_bank" class="form-label">Ngân hàng/Tài khoản chuyển tiền <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="transfer_bank" name="transfer_bank" 
+                                   placeholder="VD: Vietcombank - Nguyen Van A - 1234567890" required>
+                            <div class="form-text">Vui lòng nhập tên ngân hàng, tên chủ tài khoản và số tài khoản bạn đã dùng để chuyển tiền</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="receipt_image" class="form-label">Hình ảnh biên lai (không bắt buộc)</label>
+                            <input type="file" class="form-control" id="receipt_image" name="receipt_image" accept="image/jpeg,image/png,image/jpg">
+                            <div class="form-text">Bạn có thể tải lên hình ảnh biên lai hoặc ảnh chụp màn hình xác nhận chuyển khoản (JPG, PNG, tối đa 5MB)</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="transfer_note" class="form-label">Ghi chú (không bắt buộc)</label>
+                            <textarea class="form-control" id="transfer_note" name="transfer_note" rows="3" 
+                                      placeholder="Nhập thêm thông tin về giao dịch nếu cần"></textarea>
+                        </div>
+                        
+                        <div class="d-grid gap-2 mt-4">
+                            <button type="submit" class="btn btn-success">
+                                <i class='bx bx-check-circle me-2'></i> Tôi đã thanh toán
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <?php endif; ?>
+                
+                <?php if ($order['payment_status'] == 'pending_confirmation' && $existingConfirmation): ?>
+                <div class="divider"></div>
+                
+                <!-- Hiển thị thông tin xác nhận đã gửi -->
+                <div class="confirmation-details">
+                    <h4 class="mb-3"><i class='bx bx-receipt me-2'></i> Thông tin xác nhận thanh toán của bạn</h4>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <ul class="list-group mb-4">
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">Ngày gửi xác nhận:</span>
+                                    <span class="fw-bold"><?php echo date('d/m/Y H:i', strtotime($existingConfirmation['created_at'])); ?></span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">Số tiền đã chuyển:</span>
+                                    <span class="fw-bold"><?php echo number_format($existingConfirmation['transfer_amount'], 0, ',', '.'); ?>₫</span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">Thời gian chuyển khoản:</span>
+                                    <span class="fw-bold"><?php echo date('d/m/Y H:i', strtotime($existingConfirmation['transfer_date'])); ?></span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">Từ tài khoản:</span>
+                                    <span class="fw-bold"><?php echo htmlspecialchars($existingConfirmation['bank_account']); ?></span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">Trạng thái:</span>
+                                    <span class="badge bg-<?php echo $existingConfirmation['status'] == 'pending' ? 'warning' : ($existingConfirmation['status'] == 'approved' ? 'success' : 'danger'); ?>">
+                                        <?php 
+                                        if ($existingConfirmation['status'] == 'pending') {
+                                            echo 'Đang chờ xác nhận';
+                                        } elseif ($existingConfirmation['status'] == 'approved') {
+                                            echo 'Đã xác nhận';
+                                        } else {
+                                            echo 'Từ chối';
+                                        }
+                                        ?>
+                                    </span>
+                                </li>
+                                <?php if (!empty($existingConfirmation['note'])): ?>
+                                <li class="list-group-item">
+                                    <span class="text-muted">Ghi chú của bạn:</span>
+                                    <p class="mt-1 mb-0"><?php echo nl2br(htmlspecialchars($existingConfirmation['note'])); ?></p>
+                                </li>
+                                <?php endif; ?>
+                            </ul>
+                        </div>
+                        
+                        <?php if (!empty($existingConfirmation['receipt_image'])): ?>
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h5 class="mb-0">Biên lai đã tải lên</h5>
+                                </div>
+                                <div class="card-body text-center">
+                                    <a href="<?php echo htmlspecialchars($existingConfirmation['receipt_image']); ?>" target="_blank" class="d-block receipt-preview">
+                                        <img src="<?php echo htmlspecialchars($existingConfirmation['receipt_image']); ?>" alt="Biên lai chuyển khoản" class="img-fluid rounded" style="max-height: 300px;">
+                                    </a>
+                                    <a href="<?php echo htmlspecialchars($existingConfirmation['receipt_image']); ?>" target="_blank" class="btn btn-sm btn-outline-primary mt-2">
+                                        <i class='bx bx-fullscreen me-1'></i> Xem đầy đủ
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class='bx bx-info-circle me-2'></i> Xác nhận thanh toán của bạn đang được xử lý. Chúng tôi sẽ kiểm tra và cập nhật trạng thái đơn hàng trong thời gian sớm nhất.
                     </div>
                 </div>
                 <?php endif; ?>
                 
-                <div class="action-buttons">
-                    <a href="/views/user/pages/orders.php" class="btn btn-primary btn-action">
-                        <i class="bx bx-package me-2"></i> Xem đơn hàng của tôi
+                <?php if ($order['payment_status'] == 'paid'): ?>
+                <div class="divider"></div>
+                
+                <div class="payment-completion text-center">
+                    <div class="mb-4">
+                        <i class='bx bx-check-circle' style="font-size: 72px; color: var(--success-color);"></i>
+                    </div>
+                    <h3>Cảm ơn bạn đã đặt hàng!</h3>
+                    <p>Đơn hàng của bạn đã được thanh toán thành công và đang được xử lý.</p>
+                    <p>Bạn sẽ nhận được email xác nhận về đơn hàng trong thời gian sớm nhất.</p>
+                </div>
+                <?php endif; ?>
+                
+                <div class="payment-actions mt-4">
+                    <?php if ($order['payment_status'] == 'pending' && !$existingConfirmation): ?>
+                    <!-- Nút xác nhận thanh toán đã được thay thế bằng form ở trên -->
+                    <?php endif; ?>
+                    
+                    <a href="/views/user/pages/order-detail.php?id=<?php echo $orderId; ?>" class="btn btn-outline">
+                        <i class='bx bx-receipt'></i> Xem chi tiết đơn hàng
                     </a>
                     
-                    <a href="/views/user/pages/products.php" class="btn btn-outline-primary btn-action">
-                        <i class="bx bx-shopping-bag me-2"></i> Tiếp tục mua sắm
+                    <a href="/views/user/pages/orders.php" class="btn btn-outline">
+                        <i class='bx bx-arrow-back'></i> Quay lại đơn hàng của tôi
                     </a>
                 </div>
                 
-                <div class="mt-4 text-center">
-                    <p class="mb-0">Nếu bạn có thắc mắc về đơn hàng, vui lòng liên hệ với chúng tôi qua <a href="mailto:convitcon12345678@gmail.com">convitcon12345678@gmail.com</a> hoặc hotline <strong>0878836354</strong></p>
+                <?php if ($order['payment_status'] == 'pending_confirmation'): ?>
+                <div class="divider"></div>
+                
+                <div class="payment-note">
+                    <div class="alert alert-info">
+                        <i class='bx bx-info-circle me-2'></i>
+                        <strong>Lưu ý:</strong> Việc xác nhận thanh toán sẽ mất từ 5-15 phút trong giờ hành chính. Vui lòng kiểm tra lại sau.
+                    </div>
+                </div>
+                <?php endif; ?>
+            </div>
+        </div>
+        
+        <?php if ($order['payment_status'] == 'pending'): ?>
+        <div class="payment-faq">
+            <h3 class="mb-4"><i class='bx bx-help-circle me-2'></i> Câu hỏi thường gặp</h3>
+            
+            <div class="accordion" id="paymentFAQ">
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="headingOne">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="false" aria-controls="collapseOne">
+                            Mất bao lâu để xác nhận thanh toán?
+                        </button>
+                    </h2>
+                    <div id="collapseOne" class="accordion-collapse collapse" aria-labelledby="headingOne" data-bs-parent="#paymentFAQ">
+                        <div class="accordion-body">
+                            Thông thường, hệ thống sẽ xác nhận thanh toán trong vòng 5-15 phút trong giờ hành chính. Ngoài giờ hành chính, thời gian xác nhận có thể kéo dài hơn.
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="headingTwo">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
+                            Tôi đã chuyển khoản nhưng chưa nhận được xác nhận?
+                        </button>
+                    </h2>
+                    <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo" data-bs-parent="#paymentFAQ">
+                        <div class="accordion-body">
+                            Vui lòng kiểm tra lại thông tin chuyển khoản và đảm bảo đã nhập đúng nội dung chuyển khoản. Nếu bạn đã chuyển khoản đúng nhưng vẫn chưa nhận được xác nhận sau 24 giờ, vui lòng liên hệ với chúng tôi qua email hỗ trợ hoặc hotline.
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="headingThree">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree" aria-expanded="false" aria-controls="collapseThree">
+                            Tôi có thể thay đổi phương thức thanh toán không?
+                        </button>
+                    </h2>
+                    <div id="collapseThree" class="accordion-collapse collapse" aria-labelledby="headingThree" data-bs-parent="#paymentFAQ">
+                        <div class="accordion-body">
+                            Hiện tại, bạn không thể thay đổi phương thức thanh toán sau khi đã đặt hàng. Vui lòng liên hệ với bộ phận chăm sóc khách hàng nếu bạn gặp khó khăn trong việc thanh toán.
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="headingFour">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFour" aria-expanded="false" aria-controls="collapseFour">
+                            Tôi cần giữ lại biên lai chuyển khoản không?
+                        </button>
+                    </h2>
+                    <div id="collapseFour" class="accordion-collapse collapse" aria-labelledby="headingFour" data-bs-parent="#paymentFAQ">
+                        <div class="accordion-body">
+                            Chúng tôi khuyến nghị bạn nên giữ lại biên lai hoặc chụp màn hình xác nhận chuyển khoản để làm bằng chứng thanh toán trong trường hợp cần thiết.
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="headingFive">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFive" aria-expanded="false" aria-controls="collapseFive">
+                            Tại sao tôi nên tải lên biên lai chuyển khoản?
+                        </button>
+                    </h2>
+                    <div id="collapseFive" class="accordion-collapse collapse" aria-labelledby="headingFive" data-bs-parent="#paymentFAQ">
+                        <div class="accordion-body">
+                            Việc tải lên biên lai chuyển khoản sẽ giúp chúng tôi xác minh giao dịch của bạn nhanh chóng và chính xác hơn, đặc biệt trong trường hợp ngân hàng chậm cập nhật giao dịch hoặc có sự cố về hệ thống.
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
+        <?php endif; ?>
     </div>
 </main>
 
+<style>
+/* Variables cho màu sắc và thiết kế nhất quán */
+:root {
+  --primary-color: #4F46E5;
+  --primary-hover: #4338CA;
+  --success-color: #10B981;
+  --warning-color: #F59E0B;
+  --danger-color: #EF4444; 
+  --info-color: #3B82F6;
+  --light-color: #F9FAFB;
+  --dark-color: #1F2937;
+  --text-muted: #6B7280;
+  --border-color: #E5E7EB;
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --border-radius: 0.5rem;
+  --transition: all 0.3s ease;
+}
+
+/* Container chính */
+.payment-container {
+  max-width: 1200px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+/* Card thanh toán */
+.payment-card {
+  background-color: white;
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  margin-bottom: 2rem;
+  transition: var(--transition);
+}
+
+.payment-card:hover {
+  box-shadow: var(--shadow-lg);
+}
+
+/* Header thanh toán */
+.payment-header {
+  background: linear-gradient(135deg, var(--primary-color), #6366F1);
+  color: white;
+  padding: 1.5rem 2rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.payment-header::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  right: -50%;
+  width: 100%;
+  height: 200%;
+  background: rgba(255, 255, 255, 0.1);
+  transform: rotate(30deg);
+  pointer-events: none;
+}
+
+.payment-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.payment-subtitle {
+  font-size: 1rem;
+  opacity: 0.9;
+}
+
+/* Body của thanh toán */
+.payment-body {
+  padding: 2rem;
+}
+
+/* Trạng thái thanh toán */
+.payment-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 2.5rem;
+  padding: 1.5rem;
+  border-radius: var(--border-radius);
+  position: relative;
+  overflow: hidden;
+}
+
+.payment-status::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: currentColor;
+  opacity: 0.05;
+  pointer-events: none;
+}
+
+.status-success {
+  color: var(--success-color);
+}
+
+.status-warning {
+  color: var(--warning-color);
+}
+
+.status-danger {
+  color: var(--danger-color);
+}
+
+.status-info {
+  color: var(--info-color);
+}
+
+.status-icon {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background-color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+  border: 3px solid currentColor;
+  box-shadow: 0 0 0 8px rgba(currentColor, 0.1);
+}
+
+.status-icon i {
+  font-size: 2.25rem;
+  color: currentColor;
+}
+
+.status-text {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+  color: currentColor;
+}
+
+.status-description {
+  color: var(--text-muted);
+  max-width: 500px;
+}
+
+/* Thông tin thanh toán */
+.payment-info {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+@media (min-width: 768px) {
+  .payment-info {
+    grid-template-columns: 1.2fr 0.8fr;
+  }
+}
+
+/* Chi tiết ngân hàng */
+.bank-details, .order-details {
+  background-color: var(--light-color);
+  border-radius: var(--border-radius);
+  padding: 1.5rem;
+  height: 100%;
+}
+
+.bank-title, .order-title {
+  display: flex;
+  align-items: center;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--dark-color);
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.bank-title i, .order-title i {
+  font-size: 1.5rem;
+  margin-right: 0.75rem;
+  color: var(--primary-color);
+}
+
+.bank-item, .order-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px dashed var(--border-color);
+}
+
+.bank-item:last-child, .order-item:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.bank-label, .order-label {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.bank-value, .order-value {
+  font-weight: 500;
+  color: var(--dark-color);
+  display: flex;
+  align-items: center;
+  text-align: right;
+}
+
+.order-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--border-color);
+}
+
+.order-total-label {
+  font-weight: 600;
+  color: var(--dark-color);
+  font-size: 1.1rem;
+}
+
+.order-total-value {
+  font-weight: 700;
+  color: var(--primary-color);
+  font-size: 1.25rem;
+}
+
+/* QR Code */
+.qr-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.qr-code img {
+  max-width: 100%;
+  height: auto;
+  max-height: 200px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+  padding: 0.5rem;
+  background-color: white;
+}
+
+.qr-text {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+/* Nút sao chép */
+.copy-btn {
+  background-color: transparent;
+  border: none;
+  cursor: pointer;
+  margin-left: 0.5rem;
+  color: var(--text-muted);
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+
+.copy-btn:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+  color: var(--primary-color);
+}
+
+/* Divider */
+.divider {
+  border-top: 1px solid var(--border-color);
+  margin: 2rem 0;
+}
+
+/* Hướng dẫn thanh toán */
+.payment-instructions {
+  background-color: var(--light-color);
+  border-radius: var(--border-radius);
+  padding: 1.5rem;
+  border-left: 4px solid var(--info-color);
+  margin-bottom: 2rem;
+}
+
+.payment-instructions h4 {
+  color: var(--dark-color);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.payment-instructions h4 i {
+  color: var(--info-color);
+  font-size: 1.25rem;
+}
+
+.instruction-list {
+  padding-left: 1.5rem;
+  margin-bottom: 0;
+}
+
+.instruction-list li {
+  margin-bottom: 0.75rem;
+  padding-left: 0.5rem;
+}
+
+.instruction-list li:last-child {
+  margin-bottom: 0;
+}
+
+.highlight {
+  background-color: rgba(79, 70, 229, 0.1);
+  color: var(--primary-color);
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  display: inline-block;
+}
+
+/* Form xác nhận thanh toán hiện đại */
+.confirmation-form {
+  background-color: white;
+  border-radius: var(--border-radius);
+  padding: 2rem;
+  box-shadow: var(--shadow-md);
+  position: relative;
+  overflow: hidden;
+  margin-top: 2rem;
+  border: 1px solid var(--border-color);
+}
+
+.confirmation-form::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 100%;
+  background: linear-gradient(to bottom, var(--primary-color), var(--info-color));
+}
+
+.confirmation-form h4 {
+  color: var(--primary-color);
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+}
+
+.confirmation-form h4 i {
+  font-size: 1.5rem;
+  margin-right: 0.75rem;
+  background: linear-gradient(45deg, var(--primary-color), var(--info-color));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.form-label {
+  font-weight: 600;
+  color: var(--dark-color);
+  margin-bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.form-control {
+  border: 2px solid var(--border-color);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  transition: var(--transition);
+}
+
+.form-control:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+}
+
+.form-control.is-invalid {
+  border-color: var(--danger-color);
+}
+
+.form-text {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+.input-group {
+  position: relative;
+}
+
+.input-group .form-control {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.input-group-text {
+  background-color: var(--light-color);
+  border: 2px solid var(--border-color);
+  border-left: 0;
+  padding: 0.75rem 1rem;
+  border-top-right-radius: 0.5rem;
+  border-bottom-right-radius: 0.5rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+textarea.form-control {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.btn {
+  padding: 0.75rem 1.5rem;
+  font-weight: 600;
+  border-radius: 0.5rem;
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.btn-success {
+  background: linear-gradient(45deg, var(--success-color), #059669);
+  border: none;
+  color: white;
+  box-shadow: 0 4px 6px rgba(16, 185, 129, 0.2);
+}
+
+.btn-success:hover {
+  background: linear-gradient(45deg, #059669, var(--success-color));
+  transform: translateY(-2px);
+  box-shadow: 0 6px 8px rgba(16, 185, 129, 0.3);
+}
+
+.btn-success:active {
+  transform: translateY(0);
+}
+
+.btn-success i {
+  font-size: 1.25rem;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 2px solid var(--border-color);
+  color: var(--dark-color);
+  margin-right: 1rem;
+}
+
+.btn-outline:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  background-color: rgba(79, 70, 229, 0.05);
+}
+
+.btn-outline i {
+  font-size: 1.25rem;
+}
+
+.d-grid {
+  display: grid;
+}
+
+.gap-2 {
+  gap: 0.5rem;
+}
+
+.invalid-feedback {
+  color: var(--danger-color);
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+/* Xem trước ảnh */
+#receipt-preview-container {
+  background-color: var(--light-color);
+  border-radius: var(--border-radius);
+  padding: 1rem;
+  border: 1px dashed var(--border-color);
+  transition: var(--transition);
+}
+
+#receipt-preview-container:hover {
+  border-color: var(--primary-color);
+}
+
+#receipt-preview-image {
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition);
+}
+
+#receipt-preview-image:hover {
+  transform: scale(1.02);
+}
+
+/* Chi tiết xác nhận */
+.confirmation-details {
+  background-color: white;
+  border-radius: var(--border-radius);
+  padding: 2rem;
+  box-shadow: var(--shadow-md);
+  position: relative;
+  overflow: hidden;
+}
+
+.confirmation-details::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 100%;
+  background: linear-gradient(to bottom, var(--info-color), var(--primary-color));
+}
+
+.confirmation-details h4 {
+  color: var(--info-color);
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+}
+
+.confirmation-details h4 i {
+  font-size: 1.5rem;
+  margin-right: 0.75rem;
+  background: linear-gradient(45deg, var(--info-color), var(--primary-color));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.list-group {
+  border-radius: var(--border-radius);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.list-group-item {
+  border: 1px solid var(--border-color);
+  padding: 1rem 1.25rem;
+}
+
+.list-group-item:first-child {
+  border-top-left-radius: var(--border-radius);
+  border-top-right-radius: var(--border-radius);
+}
+
+.list-group-item:last-child {
+  border-bottom-left-radius: var(--border-radius);
+  border-bottom-right-radius: var(--border-radius);
+}
+
+.card {
+  border-radius: var(--border-radius);
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+  height: 100%;
+}
+
+.card-header {
+  background-color: var(--light-color);
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.card-header h5 {
+  margin: 0;
+  color: var(--dark-color);
+  font-weight: 600;
+}
+
+.card-body {
+  padding: 1.25rem;
+}
+
+.receipt-preview {
+  transition: var(--transition);
+  border-radius: var(--border-radius);
+  overflow: hidden;
+  display: block;
+  position: relative;
+}
+
+.receipt-preview img {
+  transition: var(--transition);
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--border-radius);
+}
+
+.receipt-preview:hover img {
+  transform: scale(1.03);
+}
+
+.btn-outline-primary {
+  border: 1px solid var(--primary-color);
+  background-color: transparent;
+  color: var(--primary-color);
+}
+
+.btn-outline-primary:hover {
+  background-color: var(--primary-color);
+  color: white;
+}
+
+.btn-sm {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+/* Hoàn thành thanh toán */
+.payment-completion {
+  padding: 2rem;
+  background-color: var(--light-color);
+  border-radius: var(--border-radius);
+  text-align: center;
+}
+
+.payment-completion i {
+  font-size: 4rem;
+  color: var(--success-color);
+  margin-bottom: 1.5rem;
+  display: inline-block;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.payment-completion h3 {
+  color: var(--dark-color);
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+
+.payment-completion p {
+  color: var(--text-muted);
+  max-width: 500px;
+  margin: 0 auto 0.5rem;
+}
+
+/* Nút actions */
+.payment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 2rem;
+  justify-content: center;
+}
+
+@media (min-width: 576px) {
+  .payment-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* Ghi chú thanh toán */
+.payment-note {
+  margin-top: 1.5rem;
+}
+
+.alert {
+  border-radius: var(--border-radius);
+  padding: 1rem 1.25rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.alert i {
+  font-size: 1.25rem;
+  margin-top: 0.125rem;
+}
+
+.alert-info {
+  background-color: rgba(59, 130, 246, 0.1);
+  color: var(--info-color);
+  border-left: 4px solid var(--info-color);
+}
+
+.alert-success {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: var(--success-color);
+  border-left: 4px solid var(--success-color);
+}
+
+.alert-danger {
+  background-color: rgba(239, 68, 68, 0.1);
+  color: var(--danger-color);
+  border-left: 4px solid var(--danger-color);
+}
+
+.alert-warning {
+  background-color: rgba(245, 158, 11, 0.1);
+  color: var(--warning-color);
+  border-left: 4px solid var(--warning-color);
+}
+
+/* FAQ */
+.payment-faq {
+  background-color: white;
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow-md);
+  padding: 2rem;
+  margin-bottom: 2rem;
+}
+
+.payment-faq h3 {
+  display: flex;
+  align-items: center;
+  color: var(--dark-color);
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+}
+
+.payment-faq h3 i {
+  font-size: 1.5rem;
+  margin-right: 0.75rem;
+  color: var(--primary-color);
+}
+
+.accordion-item {
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius) !important;
+  overflow: hidden;
+  margin-bottom: 1rem;
+  background-color: white;
+  transition: var(--transition);
+}
+
+.accordion-item:hover {
+  box-shadow: var(--shadow-sm);
+  border-color: var(--primary-color);
+}
+
+.accordion-button {
+  padding: 1.25rem;
+  font-weight: 600;
+  color: var(--dark-color);
+  background-color: white;
+  transition: var(--transition);
+}
+
+.accordion-button:not(.collapsed) {
+  color: var(--primary-color);
+  background-color: rgba(79, 70, 229, 0.05);
+}
+
+.accordion-button:focus {
+  box-shadow: none;
+  outline: none;
+}
+
+.accordion-button::after {
+  transition: var(--transition);
+}
+
+.accordion-body {
+  padding: 1.25rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+/* Responsive */
+@media (max-width: 767px) {
+  .payment-container {
+    padding: 0 0.5rem;
+  }
+  
+  .payment-body {
+    padding: 1.5rem;
+  }
+  
+  .payment-header {
+    padding: 1.25rem 1.5rem;
+  }
+  
+  .payment-title {
+    font-size: 1.5rem;
+  }
+  
+  .bank-details, .order-details {
+    padding: 1.25rem;
+  }
+  
+  .confirmation-form, .confirmation-details {
+    padding: 1.5rem;
+  }
+  
+  .payment-faq {
+    padding: 1.5rem;
+  }
+  
+  .accordion-button {
+    padding: 1rem;
+  }
+  
+  .accordion-body {
+    padding: 1rem;
+  }
+}
+
+/* Các hiệu ứng hover và focus */
+.form-control:hover:not(:focus) {
+  border-color: #D1D5DB;
+}
+
+.btn:focus, .form-control:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.25);
+}
+
+/* Animation khi load trang */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.payment-status, .payment-info, .payment-instructions, 
+.confirmation-form, .confirmation-details, .payment-completion,
+.payment-actions, .payment-faq {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --light-color: #1E293B;
+    --dark-color: #F8FAFC;
+    --text-muted: #94A3B8;
+    --border-color: #334155;
+  }
+  
+  body {
+    background-color: #0F172A;
+    color: #F8FAFC;
+  }
+  
+  .payment-card, .confirmation-form, .confirmation-details, .payment-faq,
+  .accordion-item, .accordion-button, .card, .card-header {
+    background-color: #1E293B;
+  }
+  
+  .form-control, .input-group-text, #receipt-preview-container {
+    background-color: #334155;
+    color: #F8FAFC;
+    border-color: #475569;
+  }
+  
+  .form-control::placeholder {
+    color: #94A3B8;
+  }
+  
+  .alert-info, .alert-success, .alert-danger, .alert-warning {
+    background-color: rgba(30, 41, 59, 0.8);
+  }
+}
+
+/* Print styles */
+@media print {
+  .payment-container {
+    margin: 0;
+    padding: 0;
+  }
+  
+  .payment-card {
+    box-shadow: none;
+    border: 1px solid #ddd;
+  }
+  
+  .payment-actions, .payment-faq, .copy-btn, .payment-note,
+  .confirmation-form, .btn-outline-primary {
+    display: none !important;
+  }
+  
+  .payment-header {
+    background: #f5f5f5 !important;
+    color: #333 !important;
+  }
+  
+  .status-icon {
+    border: 2px solid currentColor;
+    box-shadow: none;
+  }
+  
+  @page {
+    size: A4;
+    margin: 1cm;
+  }
+}
+
+/* CSS mới cho phần hiển thị thông tin ngân hàng */
+.bank-card {
+  background: white;
+  border-radius: var(--border-radius);
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  margin-bottom: 1.5rem;
+}
+
+.bank-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 150px;
+  height: 150px;
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.1) 0%, rgba(79, 70, 229, 0.05) 50%, transparent 100%);
+  border-radius: 0 0 0 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.bank-logo {
+  display: flex;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  position: relative;
+}
+
+.bank-logo-img {
+  height: 40px;
+  width: auto;
+  max-width: 120px;
+  object-fit: contain;
+  margin-right: 1rem;
+}
+
+.bank-logo-placeholder {
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(45deg, var(--primary-color), #6366F1);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 1rem;
+}
+
+.bank-logo-placeholder i {
+  color: white;
+  font-size: 1.5rem;
+}
+
+.bank-name-badge {
+  background: var(--light-color);
+  padding: 0.35rem 0.75rem;
+  border-radius: 50px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--primary-color);
+  border: 1px solid rgba(79, 70, 229, 0.2);
+}
+
+.bank-account-number, .bank-account-name, .bank-branch, .bank-transfer-content, .bank-transfer-amount {
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px dashed var(--border-color);
+  position: relative;
+}
+
+.bank-transfer-amount {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.bank-account-number .label, 
+.bank-account-name .label, 
+.bank-branch .label, 
+.bank-transfer-content .label,
+.bank-transfer-amount .label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+
+.value-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bank-account-number .value, 
+.bank-account-name .value, 
+.bank-branch .value, 
+.bank-transfer-content .value,
+.bank-transfer-amount .value {
+  font-weight: 600;
+  font-size: 1.1rem;
+  color: var(--dark-color);
+  letter-spacing: 0.5px;
+  font-family: monospace;
+  background: var(--light-color);
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  flex-grow: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.highlight-content {
+  color: var(--primary-color) !important;
+  font-weight: 700 !important;
+  background: rgba(79, 70, 229, 0.1) !important;
+  border: 1px dashed var(--primary-color);
+}
+
+.highlight-amount {
+  color: var(--success-color) !important;
+  font-weight: 700 !important;
+  background: rgba(16, 185, 129, 0.1) !important;
+  border: 1px dashed var(--success-color);
+}
+
+.copy-btn {
+  background-color: var(--light-color);
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  margin-left: 0.75rem;
+  color: var(--text-muted);
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.copy-btn:hover {
+  background-color: var(--primary-color);
+  color: white;
+  border-color: var(--primary-color);
+  transform: translateY(-2px);
+}
+
+.copy-btn:active {
+  transform: translateY(0);
+}
+
+/* QR Code styles */
+.qr-code-container {
+  background: white;
+  border-radius: var(--border-radius);
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  text-align: center;
+  border: 1px solid var(--border-color);
+}
+
+.qr-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1rem;
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+.qr-header i {
+  font-size: 1.5rem;
+  margin-right: 0.5rem;
+}
+
+.qr-image {
+  margin: 1rem auto;
+  padding: 0.5rem;
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+  display: inline-block;
+  position: relative;
+}
+
+.qr-img {
+  max-width: 200px;
+  height: auto;
+}
+
+.qr-image::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  right: -5px;
+  bottom: -5px;
+  border: 2px dashed var(--primary-color);
+  border-radius: calc(var(--border-radius) + 3px);
+  opacity: 0.3;
+  animation: dashedBorder 20s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes dashedBorder {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.qr-instructions {
+  margin-top: 1rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* Responsive for bank details */
+@media (max-width: 576px) {
+  .value-container {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .bank-account-number .value, 
+  .bank-account-name .value, 
+  .bank-branch .value, 
+  .bank-transfer-content .value,
+  .bank-transfer-amount .value {
+    margin-bottom: 0.5rem;
+    font-size: 1rem;
+    white-space: normal;
+    word-break: break-all;
+  }
+  
+  .copy-btn {
+    align-self: flex-end;
+    margin-left: 0;
+  }
+}
+
+/* ... rest of existing CSS ... */
+</style>
+
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Xử lý chọn ngân hàng khác trong form
-    const bankSelector = document.getElementById('bank_from');
-    const otherBankContainer = document.getElementById('otherBankContainer');
-    const otherBankInput = document.getElementById('other_bank');
-    
-    if (bankSelector) {
-        bankSelector.addEventListener('change', function() {
-            if (this.value === 'other') {
-                otherBankContainer.style.display = 'block';
-                otherBankInput.setAttribute('required', 'required');
-            } else {
-                otherBankContainer.style.display = 'none';
-                otherBankInput.removeAttribute('required');
-            }
-        });
-    }
-    
-    // Xử lý preview ảnh upload
-    const receiptImage = document.getElementById('receipt_image');
-    const imagePreview = document.getElementById('imagePreview');
-    const previewImage = document.getElementById('previewImage');
-    const clearImageBtn = document.getElementById('clearImageBtn');
-    
-    if (receiptImage) {
-        receiptImage.addEventListener('change', function() {
-            if (this.files && this.files[0]) {
-                const reader = new FileReader();
-                
-                reader.onload = function(e) {
-                    previewImage.src = e.target.result;
-                    imagePreview.style.display = 'block';
-                    clearImageBtn.style.display = 'block';
-                }
-                
-                reader.readAsDataURL(this.files[0]);
-            }
-        });
-    }
-    
-    if (clearImageBtn) {
-        clearImageBtn.addEventListener('click', function() {
-            receiptImage.value = '';
-            imagePreview.style.display = 'none';
-            this.style.display = 'none';
-        });
-    }
-    
-    // Xử lý sao chép nội dung
+    // Xử lý nút sao chép
     const copyButtons = document.querySelectorAll('.copy-btn');
+    
     copyButtons.forEach(button => {
         button.addEventListener('click', function() {
-            const textToCopy = this.dataset.copy;
-            navigator.clipboard.writeText(textToCopy).then(() => {
-                // Thay đổi icon thành check trong thời gian ngắn
-                const icon = this.querySelector('i');
-                const originalClass = icon.className;
-                icon.className = 'bx bx-check';
-                
-                // Hiển thị tooltip
-                showToast('Đã sao chép vào clipboard!');
-                
-                // Đặt lại icon sau 1.5 giây
-                setTimeout(() => {
-                    icon.className = originalClass;
-                }, 1500);
-            });
+            const textToCopy = this.getAttribute('data-copy');
+            const originalIcon = this.innerHTML;
+            
+            // Tạo textarea ẩn để copy
+            const textarea = document.createElement('textarea');
+            textarea.value = textToCopy;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = 0;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            
+            // Thay đổi icon khi copy thành công
+            this.innerHTML = '<i class="bx bx-check"></i>';
+            this.style.color = 'var(--success-color)';
+            
+            // Sau 1.5 giây, đổi lại icon ban đầu
+            setTimeout(() => {
+                this.innerHTML = originalIcon;
+                this.style.color = '';
+            }, 1500);
         });
     });
     
-    // Xử lý download QR
-    const downloadQrBtn = document.getElementById('downloadQrBtn');
-    if (downloadQrBtn) {
-        downloadQrBtn.addEventListener('click', function() {
-            const qrUrl = this.dataset.qr;
-            const link = document.createElement('a');
-            link.href = qrUrl;
-            link.download = 'qr-payment.png';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        });
+    // Animation cho status icon
+    const statusIcon = document.querySelector('.status-icon');
+    if (statusIcon) {
+        statusIcon.style.transform = 'scale(0.5)';
+        statusIcon.style.opacity = '0';
+        statusIcon.style.transition = 'all 0.5s ease';
+        
+        setTimeout(() => {
+            statusIcon.style.transform = 'scale(1)';
+            statusIcon.style.opacity = '1';
+        }, 100);
     }
     
-    // Validate form trước khi submit
-    const paymentConfirmForm = document.getElementById('paymentConfirmForm');
-    if (paymentConfirmForm) {
-        paymentConfirmForm.addEventListener('submit', function(e) {
-            const transferAmount = document.getElementById('transfer_amount').value;
-            const orderTotal = <?php echo $order['total']; ?>;
-            
-            // Kiểm tra số tiền chuyển khoản
-            if (parseInt(transferAmount) !== parseInt(orderTotal)) {
-                if (!confirm('Số tiền bạn nhập (' + transferAmount + '₫) khác với số tiền đơn hàng (' + orderTotal + '₫). Bạn có chắc chắn muốn tiếp tục?')) {
-                    e.preventDefault();
-                    return false;
-                }
-            }
-            
-            // Kiểm tra ảnh biên lai
-            const receiptImage = document.getElementById('receipt_image');
-            if (receiptImage.files.length === 0) {
-                e.preventDefault();
-                showToast('Vui lòng tải lên ảnh biên lai thanh toán', 'error');
-                return false;
-            }
-            
-            // Kiểm tra xác nhận
-            const confirmCorrect = document.getElementById('confirmCorrect');
-            if (!confirmCorrect.checked) {
-                e.preventDefault();
-                showToast('Vui lòng xác nhận thông tin thanh toán là chính xác', 'error');
-                return false;
-            }
-            
-            // Hiển thị loading
-            showLoadingOverlay('Đang gửi xác nhận thanh toán...');
-        });
-    }
-    
-    // Hiển thị toast message
-    function showToast(message, type = 'success') {
-        // Xóa toast cũ nếu có
-        const existingToast = document.querySelector('.toast-container');
-        if (existingToast) {
-            existingToast.remove();
-        }
+    // Animation cho các phần tử khác
+    const fadeInElements = document.querySelectorAll('.payment-info, .payment-instructions, .payment-actions, .confirmation-form, .confirmation-details');
+    fadeInElements.forEach((element, index) => {
+        element.style.opacity = '0';
+        element.style.transform = 'translateY(20px)';
+        element.style.transition = 'all 0.5s ease';
         
-        const toastHtml = `
-        <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080">
-            <div class="toast align-items-center text-white bg-${type === 'success' ? 'success' : 'danger'} border-0" role="alert" aria-live="assertive" aria-atomic="true">
-                <div class="d-flex">
-                    <div class="toast-body">
-                        <i class="bx ${type === 'success' ? 'bx-check' : 'bx-x'}-circle me-2"></i> ${message}
-                    </div>
-                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-                </div>
-            </div>
-        </div>
-        `;
-        
-        document.body.insertAdjacentHTML('beforeend', toastHtml);
-        const toastElement = document.querySelector('.toast');
-        const toast = new bootstrap.Toast(toastElement, { delay: 3000 });
-        toast.show();
-    }
-    
-    // Hiển thị overlay loading
-    function showLoadingOverlay(message = 'Đang xử lý...') {
-        // Tạo và thêm overlay vào body
-        const overlay = document.createElement('div');
-        overlay.className = 'loading-overlay';
-        overlay.style.position = 'fixed';
-        overlay.style.top = '0';
-        overlay.style.left = '0';
-        overlay.style.width = '100%';
-        overlay.style.height = '100%';
-        overlay.style.backgroundColor = 'rgba(0, 0, 0, 0.5)';
-        overlay.style.display = 'flex';
-        overlay.style.alignItems = 'center';
-        overlay.style.justifyContent = 'center';
-        overlay.style.zIndex = '9999';
-        
-        // Tạo spinner
-        const spinner = document.createElement('div');
-        spinner.className = 'loading-spinner';
-        spinner.style.backgroundColor = 'white';
-        spinner.style.borderRadius = '8px';
-        spinner.style.padding = '30px';
-        spinner.style.textAlign = 'center';
-        spinner.style.boxShadow = '0 0 20px rgba(0, 0, 0, 0.2)';
-        
-        // HTML bên trong spinner
-        spinner.innerHTML = `
-            <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;">
-                <span class="visually-hidden">Loading...</span>
-            </div>
-            <h5>${message}</h5>
-            <div class="progress mt-3" style="height: 6px;">
-                <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%"></div>
-            </div>
-        `;
-        
-        overlay.appendChild(spinner);
-        document.body.appendChild(overlay);
-        
-        return overlay;
-    }
-    
-    // Khởi tạo các tooltips nếu có
-    if (typeof bootstrap !== 'undefined' && typeof bootstrap.Tooltip !== 'undefined') {
-        const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-        tooltipTriggerList.map(function (tooltipTriggerEl) {
-            return new bootstrap.Tooltip(tooltipTriggerEl);
-        });
-    }
-    
-    // Hiển thị thời gian đếm ngược cho thanh toán (nếu cần)
-    const paymentDeadlineElement = document.getElementById('paymentDeadline');
-    if (paymentDeadlineElement) {
-        const orderDate = new Date('<?php echo $order['created_at']; ?>');
-        const deadlineDate = new Date(orderDate.getTime() + (24 * 60 * 60 * 1000)); // 24h deadline
-        
-        function updateCountdown() {
-            const now = new Date();
-            const diff = deadlineDate - now;
-            
-            if (diff <= 0) {
-                paymentDeadlineElement.innerHTML = '<span class="text-danger">Hết thời gian thanh toán</span>';
-                return;
-            }
-            
-            const hours = Math.floor(diff / (1000 * 60 * 60));
-            const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-            const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-            
-            paymentDeadlineElement.innerHTML = `
-                <span class="countdown-item">${hours.toString().padStart(2, '0')}</span>:
-                <span class="countdown-item">${minutes.toString().padStart(2, '0')}</span>:
-                <span class="countdown-item">${seconds.toString().padStart(2, '0')}</span>
-            `;
-        }
-        
-        // Cập nhật ban đầu
-        updateCountdown();
-        
-        // Cập nhật mỗi giây
-        setInterval(updateCountdown, 1000);
-    }
-    
-    // Thêm hiệu ứng cho các form input
-    const formInputs = document.querySelectorAll('.form-control, .form-select');
-    formInputs.forEach(input => {
-        input.addEventListener('focus', function() {
-            this.parentElement.classList.add('input-focused');
-        });
-        
-        input.addEventListener('blur', function() {
-            this.parentElement.classList.remove('input-focused');
-        });
+        setTimeout(() => {
+            element.style.opacity = '1';
+            element.style.transform = 'translateY(0)';
+        }, 300 + (index * 200));
     });
     
-    // Auto-format số tài khoản khi nhập
-    const accountNumberInput = document.getElementById('account_number');
-    if (accountNumberInput) {
-        accountNumberInput.addEventListener('input', function() {
-            // Chỉ giữ lại số
-            this.value = this.value.replace(/\D/g, '');
-            
-            // Format với dấu cách theo nhóm 4 số
-            if (this.value.length > 4) {
-                let formatted = '';
-                for (let i = 0; i < this.value.length; i += 4) {
-                    formatted += this.value.substr(i, 4) + ' ';
-                }
-                this.value = formatted.trim();
-            }
-        });
-    }
-    
-    // Xử lý drag and drop cho file upload
-    const fileUpload = document.querySelector('.file-upload-modern');
-    const fileInput = document.getElementById('receipt_image');
-    const uploadPlaceholder = document.getElementById('uploadPlaceholder');
-    
-    if (fileUpload) {
-        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-            fileUpload.addEventListener(eventName, preventDefaults, false);
-        });
-        
-        function preventDefaults(e) {
-            e.preventDefault();
-            e.stopPropagation();
-        }
-        
-        ['dragenter', 'dragover'].forEach(eventName => {
-            fileUpload.addEventListener(eventName, highlight, false);
-        });
-        
-        ['dragleave', 'drop'].forEach(eventName => {
-            fileUpload.addEventListener(eventName, unhighlight, false);
-        });
-        
-        function highlight() {
-            fileUpload.classList.add('border-primary');
-            fileUpload.style.backgroundColor = 'rgba(63, 81, 181, 0.05)';
-        }
-        
-        function unhighlight() {
-            fileUpload.classList.remove('border-primary');
-            fileUpload.style.backgroundColor = '';
-        }
-        
-        fileUpload.addEventListener('drop', handleDrop, false);
-        
-        function handleDrop(e) {
-            const dt = e.dataTransfer;
-            const files = dt.files;
-            fileInput.files = files;
-            
-            if (files && files[0]) {
-                handleFiles(files);
-            }
-        }
-        
-        function handleFiles(files) {
-            const file = files[0];
-            if (file.type.startsWith('image/')) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    previewImage.src = e.target.result;
-                    imagePreview.style.display = 'block';
-                    uploadPlaceholder.style.display = 'none';
-                }
-                reader.readAsDataURL(file);
-            }
-        }
-        
-        uploadPlaceholder.addEventListener('click', function() {
-            fileInput.click();
-        });
-    }
-    
-    // Form validation with Bootstrap
-    const forms = document.querySelectorAll('.needs-validation');
-    
-    Array.from(forms).forEach(form => {
-        form.addEventListener('submit', event => {
+    // Form validation
+    const form = document.querySelector('.needs-validation');
+    if (form) {
+        form.addEventListener('submit', function(event) {
             if (!form.checkValidity()) {
                 event.preventDefault();
                 event.stopPropagation();
+            } else {
+                // Hiển thị xác nhận 
+                if (!confirm('Bạn xác nhận đã chuyển khoản đầy đủ số tiền cho đơn hàng? Sau khi xác nhận, chúng tôi sẽ kiểm tra và cập nhật trạng thái đơn hàng của bạn.')) {
+                    event.preventDefault();
+                }
             }
             
             form.classList.add('was-validated');
-        }, false);
-    });
-    
-    // Hiệu ứng khi click vào nút
-    const rippleButtons = document.querySelectorAll('.btn-ripple');
-    
-    rippleButtons.forEach(button => {
-        button.addEventListener('click', function(e) {
-            const posX = e.clientX - this.getBoundingClientRect().left;
-            const posY = e.clientY - this.getBoundingClientRect().top;
-            
-            const rippleElement = document.createElement('span');
-            rippleElement.className = 'ripple';
-            rippleElement.style.width = `${this.offsetWidth * 2}px`;
-            rippleElement.style.height = `${this.offsetWidth * 2}px`;
-            rippleElement.style.left = `${posX - this.offsetWidth}px`;
-            rippleElement.style.top = `${posY - this.offsetWidth}px`;
-            
-            this.appendChild(rippleElement);
-            
-            setTimeout(() => {
-                rippleElement.remove();
-            }, 500);
         });
-    });
+    }
     
-    // Hiển thị thông báo khi thay đổi số tiền
-    const transferAmountInput = document.getElementById('transfer_amount');
-    if (transferAmountInput) {
-        const orderTotal = <?php echo $order['total']; ?>;
-        transferAmountInput.addEventListener('change', function() {
-            if (parseInt(this.value) !== parseInt(orderTotal)) {
-                const warningEl = document.createElement('div');
-                warningEl.className = 'alert alert-warning mt-2 animated fadeIn';
-                warningEl.innerHTML = `
-                    <div class="d-flex align-items-center">
-                        <i class="bx bx-error-circle me-2"></i>
-                        <div>Số tiền nhập khác với số tiền đơn hàng (${orderTotal.toLocaleString('vi-VN')}₫)</div>
-                    </div>
-                `;
-                
-                // Remove existing warning if any
-                const existingWarning = this.parentElement.nextElementSibling;
-                if (existingWarning && existingWarning.classList.contains('alert-warning')) {
-                    existingWarning.remove();
-                }
-                
-                this.parentElement.after(warningEl);
-            } else {
-                // Remove warning if amount matches
-                const existingWarning = this.parentElement.nextElementSibling;
-                if (existingWarning && existingWarning.classList.contains('alert-warning')) {
-                    existingWarning.remove();
-                }
+    // Xem trước ảnh khi chọn file
+    const receiptInput = document.getElementById('receipt_image');
+    if (receiptInput) {
+        receiptInput.addEventListener('change', function() {
+            const file = this.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    // Tạo xem trước ảnh nếu chưa có
+                    let previewContainer = document.getElementById('receipt-preview-container');
+                    if (!previewContainer) {
+                        previewContainer = document.createElement('div');
+                        previewContainer.id = 'receipt-preview-container';
+                        previewContainer.className = 'mt-3 text-center';
+                        previewContainer.innerHTML = '<p class="mb-2">Xem trước:</p>';
+                        const img = document.createElement('img');
+                        img.id = 'receipt-preview-image';
+                        img.className = 'img-fluid rounded';
+                        img.style.maxHeight = '200px';
+                        previewContainer.appendChild(img);
+                        receiptInput.parentNode.appendChild(previewContainer);
+                    }
+                    // Cập nhật ảnh xem trước
+                    const previewImage = document.getElementById('receipt-preview-image');
+                    previewImage.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
             }
         });
     }
+    
+    // Hiệu ứng hover cho các nút
+    const buttons = document.querySelectorAll('.btn');
+    buttons.forEach(button => {
+        button.addEventListener('mouseenter', function() {
+            const icon = this.querySelector('i');
+            if (icon) {
+                icon.style.transform = 'translateY(-3px)';
+                icon.style.transition = 'transform 0.3s ease';
+            }
+        });
+        
+        button.addEventListener('mouseleave', function() {
+            const icon = this.querySelector('i');
+            if (icon) {
+                icon.style.transform = 'translateY(0)';
+            }
+        });
+    });
 });
 </script>
 
-<?php
-// Xóa thông tin thanh toán khỏi session sau khi đã hiển thị
-unset($_SESSION['payment_result']);
-
-include_once __DIR__ . '/../layouts/footer.php';
-?>
+<?php include_once __DIR__ . '/../layouts/footer.php'; ?>

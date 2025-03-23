@@ -1041,6 +1041,18 @@ $paymentStatusInfo = getPaymentStatusLabel($order['payment_status']);
                         </button>
                         <?php endif; ?>
                         
+                        <?php if ($order['payment_status'] == 'pending'): ?>
+                        <?php if ($order['payment_method'] == 'bank_transfer'): ?>
+                        <a href="/views/user/pages/order-success.php?order_id=<?php echo $orderId; ?>" class="btn btn-success">
+                            <i class="bx bx-credit-card"></i> Thanh toán ngay
+                        </a>
+                        <?php elseif ($order['payment_method'] == 'vnpay'): ?>
+                        <a href="/views/user/pages/vnpay-return.php?order_id=<?php echo $orderId; ?>" class="btn btn-success">
+                            <i class="bx bx-credit-card"></i> Thanh toán qua VNPAY
+                        </a>
+                        <?php endif; ?>
+                        <?php endif; ?>
+                        
                         <a href="javascript:window.print();" class="btn btn-outline-primary">
                             <i class="bx bx-printer"></i> In đơn hàng
                         </a>
