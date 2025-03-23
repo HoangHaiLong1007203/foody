@@ -647,3 +647,27 @@ CREATE INDEX IF NOT EXISTS idx_refund_history_status ON Refund_History(status);
 CREATE INDEX IF NOT EXISTS idx_orders_is_refunded ON Orders(is_refunded);
 CREATE INDEX IF NOT EXISTS idx_orders_cancelled_at ON Orders(cancelled_at);
 CREATE INDEX IF NOT EXISTS idx_orders_cancelled_by ON Orders(cancelled_by);
+
+-- Create Site_Settings table to store website configuration
+CREATE TABLE IF NOT EXISTS Site_Settings (
+    setting_id INT PRIMARY KEY AUTO_INCREMENT,
+    setting_key VARCHAR(100) NOT NULL UNIQUE,
+    setting_value TEXT,
+    setting_group VARCHAR(50) DEFAULT 'general' COMMENT 'Group for organizing settings: general, appearance, banners, etc.',
+    description TEXT NULL COMMENT 'Description of the setting',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Insert default settings
+INSERT INTO Site_Settings (setting_key, setting_value, setting_group, description) VALUES 
+('site_name', 'WebSaler', 'general', 'Website name displayed in browser title'),
+('site_logo', '/assets/admin/img/favicon/favicon.ico', 'general', 'Website logo/favicon'),
+('hero_banner_1_image', '/assets/img/banners/hero-1.jpg', 'banners', 'First hero banner image'),
+('hero_banner_1_title', 'Linh kiện máy tính <br>chất lượng cao', 'banners', 'First hero banner title'),
+('hero_banner_1_subtitle', 'Khám phá các linh kiện máy tính cao cấp từ Wistron với hiệu suất vượt trội và độ bền cao', 'banners', 'First hero banner subtitle'),
+('hero_banner_1_badge', 'Wistron 2025', 'banners', 'First hero banner badge text'),
+('hero_banner_2_image', '/assets/img/banners/hero-2.jpg', 'banners', 'Second hero banner image'),
+('hero_banner_2_title', 'Nâng cấp Gaming <br>tối ưu hiệu suất', 'banners', 'Second hero banner title'),
+('hero_banner_2_subtitle', 'Linh kiện cao cấp dành cho game thủ với hiệu năng xử lý mạnh mẽ và làm mát hiệu quả', 'banners', 'Second hero banner subtitle'),
+('hero_banner_2_badge', 'Ưu đãi đặc biệt', 'banners', 'Second hero banner badge text');

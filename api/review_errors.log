@@ -1,0 +1,13 @@
+[2025-03-24 03:09:47] Attempting to update review status
+Data: {
+    "review_id": 1,
+    "status": "rejected"
+}
+--------
+[2025-03-24 03:09:47] Error in update-status: SQLSTATE[HY093]: Invalid parameter number
+Data: {
+    "review_id": 1,
+    "status": "rejected",
+    "trace": "#0 C:\\xampp\\htdocs\\api\\reviews.php(249): PDOStatement->execute()\n#1 {main}"
+}
+--------

@@ -3,10 +3,45 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo isset($pageTitle) ? $pageTitle : 'WebSaler - Mua sắm trực tuyến'; ?></title>
+    
+    <?php 
+    // Get site settings from database
+    $siteName = "WebSaler"; // Default name
+    $siteLogoPath = "/assets/img/favicon.ico"; // Default favicon path
+    $pageTitle = isset($pageTitle) ? $pageTitle : 'Mua sắm trực tuyến';
+    
+    // Fetch from database if available
+    try {
+        if (isset($pdo)) {
+            $settingsQuery = $pdo->query("SELECT setting_key, setting_value FROM Site_Settings WHERE setting_key IN ('site_name', 'site_logo')");
+            if ($settingsQuery) {
+                while ($row = $settingsQuery->fetch(PDO::FETCH_ASSOC)) {
+                    if ($row['setting_key'] == 'site_name' && !empty($row['setting_value'])) {
+                        $siteName = $row['setting_value'];
+                    } else if ($row['setting_key'] == 'site_logo' && !empty($row['setting_value'])) {
+                        $siteLogoPath = $row['setting_value'];
+                    }
+                }
+            }
+        }
+    } catch (Exception $e) {
+        // Silently fail - use defaults
+    }
+    ?>
+    
+    <title><?php echo htmlspecialchars($pageTitle); ?> | <?php echo htmlspecialchars($siteName); ?></title>
     
     <!-- Favicon -->
-    <link rel="icon" type="image/x-icon" href="/assets/img/favicon.ico">
+    <link rel="icon" type="image/x-icon" href="<?php echo htmlspecialchars($siteLogoPath); ?>">
+    <link rel="shortcut icon" href="<?php echo htmlspecialchars($siteLogoPath); ?>">
+    <link rel="apple-touch-icon" href="<?php echo htmlspecialchars($siteLogoPath); ?>">
+    
+    <!-- Meta Tags -->
+    <meta name="description" content="<?php echo htmlspecialchars($siteName); ?> - Mua sắm trực tuyến sản phẩm chất lượng cao">
+    <meta name="author" content="<?php echo htmlspecialchars($siteName); ?>">
+    <meta property="og:title" content="<?php echo htmlspecialchars($pageTitle); ?> | <?php echo htmlspecialchars($siteName); ?>">
+    <meta property="og:site_name" content="<?php echo htmlspecialchars($siteName); ?>">
+    <meta property="og:image" content="<?php echo htmlspecialchars($siteLogoPath); ?>">
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

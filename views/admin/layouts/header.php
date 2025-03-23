@@ -3,10 +3,40 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
-    <title>WebSaler - Admin Dashboard</title>
+    
+    <?php 
+    // Get site settings from database
+    $siteName = "WebSaler"; // Default name
+    $siteLogoPath = "/assets/admin/img/favicon/favicon.ico"; // Default logo path
+    
+    // Fetch from database if available
+    try {
+        // Make sure $pdo exists in this context
+        if (!isset($pdo) && isset($conn)) {
+            $pdo = $conn; // Use $conn if $pdo is not available
+        }
+        
+        if (isset($pdo)) {
+            $settingsQuery = $pdo->query("SELECT setting_key, setting_value FROM Site_Settings WHERE setting_key IN ('site_name', 'site_logo')");
+            if ($settingsQuery) {
+                while ($row = $settingsQuery->fetch(PDO::FETCH_ASSOC)) {
+                    if ($row['setting_key'] == 'site_name' && !empty($row['setting_value'])) {
+                        $siteName = $row['setting_value'];
+                    } else if ($row['setting_key'] == 'site_logo' && !empty($row['setting_value'])) {
+                        $siteLogoPath = $row['setting_value'];
+                    }
+                }
+            }
+        }
+    } catch (Exception $e) {
+        // Silently fail - use defaults
+    }
+    ?>
+    
+    <title><?php echo $siteName; ?> - Admin Dashboard</title>
     
     <!-- Favicon -->
-    <link rel="icon" type="image/x-icon" href="/assets/admin/img/favicon/favicon.ico" />
+    <link rel="icon" type="image/x-icon" href="<?php echo $siteLogoPath; ?>" />
     
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />

@@ -176,6 +176,62 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
         overflow-x: visible !important;
         overflow-y: visible !important;
     }
+
+    /* Payment status badges */
+    .payment-badge {
+        text-transform: capitalize;
+        font-size: 0.75rem;
+        font-weight: 500;
+        border-radius: 4px;
+        padding: 3px 8px;
+        transition: all 0.2s;
+    }
+    
+    .payment-badge:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    
+    .payment-pending { background-color: #ffe0b2; color: #7a4500; }
+    .payment-pending_confirmation { background-color: #b2dfdb; color: #004d40; }
+    .payment-paid { background-color: #c8e6c9; color: #1b5e20; }
+    .payment-failed { background-color: #ffcdd2; color: #b71c1c; }
+    .payment-refunded { background-color: #d1c4e9; color: #4527a0; }
+    .payment-partially_refunded { background-color: #e1bee7; color: #6a1b9a; }
+    
+    /* Modal styling for payment info */
+    .payment-info-section {
+        background-color: #f8f9fa;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 15px;
+    }
+    
+    .transaction-list {
+        max-height: 300px;
+        overflow-y: auto;
+    }
+    
+    .transaction-item {
+        padding: 12px;
+        border-radius: 6px;
+        margin-bottom: 8px;
+        background-color: white;
+        border-left: 4px solid #dee2e6;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    
+    .transaction-success {
+        border-left-color: #28a745;
+    }
+    
+    .transaction-failed {
+        border-left-color: #dc3545;
+    }
+    
+    .transaction-refund {
+        border-left-color: #6f42c1;
+    }
 </style>
 
 <!-- Layout page -->
@@ -337,6 +393,8 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                                 <option value="100">100 đơn/trang</option>
                             </select>
                         </div>
+                        <!-- Thêm vào phần ngay sau các bộ lọc hiện có -->
+                       
                     </div>
 
                     <div class="row mb-3">
@@ -361,6 +419,9 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                             </div>
                         </div>
                     </div>
+
+                    <!-- Thêm input ẩn để lưu trạng thái thanh toán cho bộ lọc -->
+                    <input type="hidden" id="paymentStatusFilter" value="">
 
                     <div class="table-responsive text-nowrap">
                         <table class="table table-hover">
@@ -581,6 +642,189 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                                     </button>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment Details Modal -->
+            <div class="modal fade" id="paymentModal" tabindex="-1">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Chi Tiết Thanh Toán</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body" id="paymentDetails">
+                            <div class="row mb-3">
+                                <div class="col-12">
+                                    <div class="alert alert-primary d-flex align-items-center" role="alert" id="payment-status-alert">
+                                        <i class="bx bx-info-circle me-2 fs-4"></i>
+                                        <div>
+                                            Trạng thái thanh toán: <span class="fw-bold" id="current-payment-status">đang xử lý</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row mb-4">
+                                <div class="col-md-6">
+                                    <h6 class="fw-semibold"><i class="bx bx-receipt text-primary me-1"></i> Thông Tin Đơn Hàng</h6>
+                                    <div class="mb-2 row">
+                                        <label class="col-md-4 col-form-label">Mã đơn hàng:</label>
+                                        <div class="col-md-8">
+                                            <p class="form-control-plaintext fw-bold" id="payment-order-id"></p>
+                                        </div>
+                                    </div>
+                                    <div class="mb-2 row">
+                                        <label class="col-md-4 col-form-label">Tổng tiền:</label>
+                                        <div class="col-md-8">
+                                            <p class="form-control-plaintext" id="payment-order-total"></p>
+                                        </div>
+                                    </div>
+                                    <div class="mb-2 row">
+                                        <label class="col-md-4 col-form-label">Ngày đặt:</label>
+                                        <div class="col-md-8">
+                                            <p class="form-control-plaintext" id="payment-order-date"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6 class="fw-semibold"><i class="bx bx-credit-card text-primary me-1"></i> Thông Tin Thanh Toán</h6>
+                                    <div class="mb-2 row">
+                                        <label class="col-md-4 col-form-label">Phương thức:</label>
+                                        <div class="col-md-8">
+                                            <p class="form-control-plaintext" id="payment-method"></p>
+                                        </div>
+                                    </div>
+                                    <div class="mb-2 row">
+                                        <label class="col-md-4 col-form-label">Trạng thái TT:</label>
+                                        <div class="col-md-8">
+                                            <p class="form-control-plaintext" id="payment-status"></p>
+                                        </div>
+                                    </div>
+                                    <div class="mb-2 row" id="payment-last-update-row">
+                                        <label class="col-md-4 col-form-label">Cập nhật:</label>
+                                        <div class="col-md-8">
+                                            <p class="form-control-plaintext" id="payment-last-update"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="transaction-list mb-4">
+                                <h6 class="fw-semibold mb-3"><i class="bx bx-transfer-alt text-primary me-1"></i> Lịch sử giao dịch</h6>
+                                <div id="transaction-history">
+                                    <div class="text-center py-3">
+                                        <div class="spinner-border text-primary" role="status">
+                                            <span class="visually-hidden">Đang tải...</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-4" id="bank-transfer-info" style="display:none;">
+                                <h6 class="fw-semibold mb-3"><i class="bx bx-bank text-primary me-1"></i> Thông tin chuyển khoản</h6>
+                                <div class="payment-info-section" id="bank-transfer-details">
+                                </div>
+                            </div>
+
+                            <div class="row mt-4">
+                                <div class="col-md-12">
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <h6 class="mb-0 fw-semibold"><i class="bx bx-transfer-alt text-primary me-1"></i> Cập Nhật Trạng Thái Thanh Toán</h6>
+                                        </div>
+                                        <div class="card-body">
+                                            <div class="row">
+                                                <div class="col-md-8">
+                                                    <select class="form-select" id="update-payment-status">
+                                                        <option value="pending">Chờ thanh toán</option>
+                                                        <option value="pending_confirmation">Chờ xác nhận</option>
+                                                        <option value="paid">Đã thanh toán</option>
+                                                        <option value="failed">Thanh toán thất bại</option>
+                                                        <option value="refunded">Đã hoàn tiền</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <button type="button" class="btn btn-primary w-100" onclick="updatePaymentStatus()">
+                                                        <i class="bx bx-check me-1"></i> Cập nhật
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <div class="row w-100">
+                                <div class="col-md-6 mb-2 mb-md-0">
+                                    <button type="button" class="btn btn-outline-danger w-100" id="btnRefundPayment" onclick="showRefundForm()">
+                                        <i class="bx bx-revision me-1"></i> Hoàn tiền
+                                    </button>
+                                </div>
+                                <div class="col-md-6 d-flex gap-2">
+                                    <button type="button" class="btn btn-secondary flex-fill" data-bs-dismiss="modal">Đóng</button>
+                                    <a href="#" id="btnViewAllPayments" class="btn btn-primary flex-fill" target="_blank">
+                                        <i class="bx bx-list-ul me-1"></i> Quản lý thanh toán
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Refund Modal -->
+            <div class="modal fade" id="refundModal" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Hoàn tiền đơn hàng</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <form id="refundForm">
+                                <input type="hidden" id="refund-order-id">
+                                <input type="hidden" id="refund-transaction-id">
+                                
+                                <div class="mb-3">
+                                    <label for="refund-amount" class="form-label">Số tiền hoàn lại</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control" id="refund-amount" required min="0">
+                                        <span class="input-group-text">VNĐ</span>
+                                    </div>
+                                    <div class="form-text">Số tiền hoàn lại không được vượt quá tổng tiền đơn hàng</div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="refund-reason" class="form-label">Lý do hoàn tiền</label>
+                                    <select class="form-select" id="refund-reason" required>
+                                        <option value="">-- Chọn lý do --</option>
+                                        <option value="customer_request">Theo yêu cầu khách hàng</option>
+                                        <option value="out_of_stock">Hết hàng</option>
+                                        <option value="shipping_error">Lỗi vận chuyển</option>
+                                        <option value="wrong_item">Sản phẩm không đúng</option>
+                                        <option value="damaged">Sản phẩm hư hỏng</option>
+                                        <option value="other">Lý do khác</option>
+                                    </select>
+                                </div>
+                                
+                                <div class="mb-3" id="other-reason-container" style="display:none;">
+                                    <label for="other-reason" class="form-label">Lý do cụ thể</label>
+                                    <textarea class="form-control" id="other-reason" rows="3"></textarea>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="admin-note" class="form-label">Ghi chú nội bộ</label>
+                                    <textarea class="form-control" id="admin-note" rows="3"></textarea>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                            <button type="button" class="btn btn-danger" onclick="processRefund()">Xác nhận hoàn tiền</button>
                         </div>
                     </div>
                 </div>
@@ -834,8 +1078,12 @@ function loadOrders(page = 1) {
                                     </div>
                                 </td>
                                 <td>
-                                    <span class="badge ${order.status} status-badge">${statusText[order.status] || order.status}</span>
-                                    <small class="d-block text-muted mt-1">${paymentStatusText[order.payment_status] || order.payment_status || ''}</small>
+                                    <div class="d-flex flex-column gap-1">
+                                        <span class="badge ${order.status} status-badge">${statusText[order.status] || order.status}</span>
+                                        <span class="badge payment-badge payment-${order.payment_status || 'pending'}" onclick="viewPaymentDetails(${order.order_id})" style="cursor: pointer;">
+                                            ${paymentStatusText[order.payment_status] || order.payment_status || 'Chưa thanh toán'}
+                                        </span>
+                                    </div>
                                 </td>
                                 <td>
                                     <div class="d-flex action-buttons">
@@ -847,38 +1095,7 @@ function loadOrders(page = 1) {
                                                 onclick="printSingleOrder(${order.order_id})" title="In hóa đơn">
                                             <i class="bx bx-printer action-icon"></i>
                                         </button>
-                                        <div class="dropdown">
-                                            <button type="button" class="btn btn-icon btn-sm btn-secondary dropdown-toggle hide-arrow" 
-                                                    data-bs-toggle="dropdown" title="Thao tác khác">
-                                                <i class="bx bx-dots-vertical-rounded action-icon"></i>
-                                            </button>
-                                            <div class="dropdown-menu dropdown-menu-end">
-                                                <a class="dropdown-item" href="javascript:void(0);" 
-                                                    onclick="updateOrderStatusQuick(${order.order_id}, 'pending')">
-                                                    <i class="bx bx-time-five me-1"></i> Đánh dấu chờ xử lý
-                                                </a>
-                                                <a class="dropdown-item" href="javascript:void(0);" 
-                                                    onclick="updateOrderStatusQuick(${order.order_id}, 'processing')">
-                                                    <i class="bx bx-cog me-1"></i> Đánh dấu đang xử lý
-                                                </a>
-                                                <a class="dropdown-item" href="javascript:void(0);" 
-                                                    onclick="updateOrderStatusQuick(${order.order_id}, 'shipping')">
-                                                    <i class="bx bx-package me-1"></i> Đánh dấu đang giao
-                                                </a>
-                                                <a class="dropdown-item" href="javascript:void(0);" 
-                                                    onclick="updateOrderStatusQuick(${order.order_id}, 'completed')">
-                                                    <i class="bx bx-check-circle me-1"></i> Đánh dấu hoàn thành
-                                                </a>
-                                                <div class="dropdown-divider"></div>
-                                                <a class="dropdown-item text-danger" href="javascript:void(0);" 
-                                                    onclick="showCancelConfirmation(${order.order_id})">
-                                                    <i class="bx bx-x-circle me-1"></i> Hủy đơn hàng
-                                                </a>
-                                                <a class="dropdown-item" href="javascript:void(0);" 
-                                                    onclick="updateOrderStatusQuick(${order.order_id}, 'refunded')">
-                                                    <i class="bx bx-revision me-1"></i> Đánh dấu hoàn tiền
-                                                </a>
-                                            </div>
+                                        
                                         </div>
                                     </div>
                                 </td>
@@ -1581,5 +1798,994 @@ function isToday(date) {
     return date.getDate() === today.getDate() &&
            date.getMonth() === today.getMonth() &&
            date.getFullYear() === today.getFullYear();
+}
+
+// Process refund
+function processRefund() {
+    const orderId = document.getElementById('refund-order-id').value;
+    const transactionId = document.getElementById('refund-transaction-id').value;
+    const amount = parseFloat(document.getElementById('refund-amount').value);
+    const reasonSelect = document.getElementById('refund-reason');
+    const reason = reasonSelect.value;
+    const otherReason = document.getElementById('other-reason').value;
+    const adminNote = document.getElementById('admin-note').value;
+    
+    // Validate inputs
+    if (!amount || amount <= 0) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Lỗi',
+            text: 'Vui lòng nhập số tiền hoàn hợp lệ',
+        });
+        return;
+    }
+    
+    if (!reason) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Lỗi',
+            text: 'Vui lòng chọn lý do hoàn tiền',
+        });
+        return;
+    }
+    
+    if (reason === 'other' && !otherReason) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Lỗi',
+            text: 'Vui lòng nhập lý do cụ thể',
+        });
+        return;
+    }
+    
+    // Prepare refund reason text
+    let reasonText = '';
+    if (reason === 'other') {
+        reasonText = otherReason;
+    } else {
+        reasonText = reasonSelect.options[reasonSelect.selectedIndex].text;
+    }
+    
+    // Confirm before processing
+    Swal.fire({
+        title: 'Xác nhận hoàn tiền?',
+        html: `
+            <p>Bạn có chắc chắn muốn hoàn tiền cho đơn hàng này?</p>
+            <ul class="text-start">
+                <li><strong>Số tiền:</strong> ${formatCurrency(amount)}</li>
+                <li><strong>Lý do:</strong> ${reasonText}</li>
+            </ul>
+            <p class="text-danger">Lưu ý: Thao tác này không thể hoàn tác!</p>
+        `,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Xác nhận hoàn tiền',
+        cancelButtonText: 'Hủy'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Show loading
+            Swal.fire({
+                title: 'Đang xử lý...',
+                text: 'Vui lòng đợi trong giây lát',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+            
+            // Process refund request
+            fetch('/api/payments.php?action=refund-transaction', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    transaction_id: transactionId,
+                    refund_amount: amount,
+                    reason: reasonText,
+                    note: adminNote
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Hoàn tiền thành công',
+                        text: 'Giao dịch hoàn tiền đã được xử lý thành công',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                    
+                    // Close both modals and reload orders
+                    bootstrap.Modal.getInstance(document.getElementById('refundModal')).hide();
+                    bootstrap.Modal.getInstance(document.getElementById('paymentModal')).hide();
+                    loadOrders(getCurrentPage());
+                } else {
+                    throw new Error(data.message || 'Không thể xử lý hoàn tiền');
+                }
+            })
+            .catch(error => {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Lỗi',
+                    text: error.message
+                });
+            });
+        }
+    });
+}
+
+// Show full receipt image
+function showReceiptImage(imageUrl) {
+    if (!imageUrl) return;
+    
+    Swal.fire({
+        imageUrl: imageUrl,
+        imageAlt: 'Biên lai thanh toán',
+        width: 800,
+        confirmButtonText: 'Đóng',
+        imageHeight: 'auto'
+    });
+}
+
+// Handle dynamic reason field
+document.getElementById('refund-reason').addEventListener('change', function() {
+    const otherReasonContainer = document.getElementById('other-reason-container');
+    otherReasonContainer.style.display = this.value === 'other' ? 'block' : 'none';
+});
+
+// Auto-update payment methods in filter when available
+document.addEventListener('DOMContentLoaded', function() {
+    // Initially hide refund modal
+    document.getElementById('refundModal').addEventListener('hidden.bs.modal', function() {
+        // Reset form
+        document.getElementById('refund-amount').value = '';
+        document.getElementById('refund-reason').value = '';
+        document.getElementById('other-reason').value = '';
+        document.getElementById('admin-note').value = '';
+        document.getElementById('other-reason-container').style.display = 'none';
+    });
+    
+    // Add quick filters for payment status
+    const filterContainer = document.querySelector('.quick-filters');
+    if (filterContainer) {
+        const paymentFilters = `
+            <button class="btn btn-sm btn-outline-danger quick-filter-btn" onclick="applyPaymentStatusFilter('pending')">
+                <i class="bx bx-time me-1"></i> Chưa thanh toán
+            </button>
+            <button class="btn btn-sm btn-outline-info quick-filter-btn" onclick="applyPaymentStatusFilter('pending_confirmation')">
+                <i class="bx bx-check me-1"></i> Chờ xác nhận TT
+            </button>
+            <button class="btn btn-sm btn-outline-success quick-filter-btn" onclick="applyPaymentStatusFilter('paid')">
+                <i class="bx bx-check-double me-1"></i> Đã thanh toán
+            </button>
+        `;
+        filterContainer.innerHTML += paymentFilters;
+    }
+});
+
+// Add payment status filter function
+function applyPaymentStatusFilter(status) {
+    // Save current payment status filter
+    document.getElementById('paymentStatusFilter').value = status;
+    
+    // Highlight active filter button
+    document.querySelectorAll('.quick-filter-btn').forEach(btn => {
+        btn.classList.remove('btn-filter-active');
+        if (btn.textContent.includes(status === 'pending' ? 'Chưa thanh toán' : 
+            (status === 'pending_confirmation' ? 'Chờ xác nhận' : 'Đã thanh toán'))) {
+            btn.classList.add('btn-filter-active');
+        }
+    });
+    
+    // Show filter badge
+    const badge = document.getElementById('paymentStatusFilterBadge');
+    if (badge) {
+        badge.classList.remove('d-none');
+    }
+    
+    // Load orders with new filter
+    loadOrders(1);
+}
+
+// Modify loadOrders function to include payment status filter
+const originalLoadOrders = loadOrders;
+loadOrders = function(page = 1) {
+    const search = document.getElementById('searchInput').value;
+    const status = document.getElementById('statusFilter').value;
+    const paymentStatus = document.getElementById('paymentStatusFilter') ? 
+        document.getElementById('paymentStatusFilter').value : '';
+    const limit = document.getElementById('pageSizeSelect').value;
+    const dateFrom = document.getElementById('dateFrom').value;
+    const dateTo = document.getElementById('dateTo').value;
+    
+    // Show loading indicator
+    document.getElementById('ordersTable').innerHTML = '<tr><td colspan="7" class="text-center"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Đang tải...</span></div></td></tr>';
+    
+    fetch(`/api/orders.php?action=list&page=${page}&limit=${limit}&search=${encodeURIComponent(search)}&status=${status}&payment_status=${paymentStatus}&date_from=${dateFrom}&date_to=${dateTo}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`Lỗi HTTP! Trạng thái: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log("API Response:", data);
+            
+            if (data.status === 'success') {
+                const tbody = document.getElementById('ordersTable');
+                
+                if (data.data && data.data.length > 0) {
+                    tbody.innerHTML = data.data.map(order => {
+                        // Kiểm tra đơn hàng trong ngày
+                        const orderDate = new Date(order.created_at);
+                        const isOrderToday = isToday(orderDate);
+                        const rowClass = isOrderToday ? 'highlighted-row' : '';
+                        const isNewClass = isOrderToday ? 'new-order' : '';
+                        
+                        // Translate status to Vietnamese
+                        const statusText = {
+                            'pending': 'Chờ xử lý',
+                            'processing': 'Đang xử lý',
+                            'shipping': 'Đang giao',
+                            'completed': 'Hoàn thành',
+                            'cancelled': 'Đã hủy',
+                            'refunded': 'Hoàn tiền'
+                        };
+                        
+                        // Translate payment status to Vietnamese
+                        const paymentStatusText = {
+                            'pending': '<i class="bx bx-time text-warning payment-method-icon"></i> Chờ thanh toán',
+                            'pending_confirmation': '<i class="bx bx-check text-info payment-method-icon"></i> Chờ xác nhận',
+                            'paid': '<i class="bx bx-check-double text-success payment-method-icon"></i> Đã thanh toán',
+                            'failed': '<i class="bx bx-x-circle text-danger payment-method-icon"></i> Thanh toán thất bại',
+                            'refunded': '<i class="bx bx-revision text-secondary payment-method-icon"></i> Hoàn tiền',
+                            'partially_refunded': '<i class="bx bx-revision text-info payment-method-icon"></i> Hoàn tiền một phần'
+                        };
+                        
+                        // Payment method icons
+                        const paymentMethodIcons = {
+                            'bank_transfer': '<i class="bx bx-bank payment-method-icon"></i>',
+                            'vnpay': '<i class="bx bx-credit-card payment-method-icon"></i>',
+                            'cod': '<i class="bx bx-money payment-method-icon"></i>',
+                            'paypal': '<i class="bx bxl-paypal payment-method-icon"></i>',
+                            'momo': '<i class="bx bx-wallet payment-method-icon"></i>'
+                        };
+                        
+                        // Thêm điều kiện để kiểm tra trạng thái thanh toán trễ hạn
+                        const isPaymentOverdue = (order.payment_status === 'pending') && 
+                            ((new Date() - new Date(order.created_at)) > (24 * 60 * 60 * 1000));
+                        
+                        const paymentClass = isPaymentOverdue ? 'payment-overdue' : '';
+                        
+                        return `
+                            <tr class="${rowClass} ${isNewClass}">
+                                <td>
+                                    <div class="form-check">
+                                        <input class="form-check-input order-checkbox" type="checkbox" value="${order.order_id}">
+                                    </div>
+                                </td>
+                                <td>
+                                    <strong>#${order.order_number || order.order_code || order.order_id}</strong>
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-column">
+                                        <span>${order.customer_name || order.shipping_name || 'Không có tên'}</span>
+                                        <small class="text-muted">${order.email || order.shipping_email || 'Không có email'}</small>
+                                    </div>
+                                </td>
+                                <td class="order-date">
+                                    <div class="d-flex flex-column">
+                                        <span>${formatDate(order.created_at)}</span>
+                                        <small class="text-muted">${formatTime(order.created_at)}</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-column">
+                                        <span class="fw-semibold">${formatCurrency(order.total_amount || order.total)}</span>
+                                        <small class="text-muted">${order.items_count || 0} sản phẩm</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-column gap-1">
+                                        <span class="badge ${order.status} status-badge">${statusText[order.status] || order.status}</span>
+                                        <span class="badge payment-badge payment-${order.payment_status || 'pending'} ${paymentClass}" 
+                                              onclick="viewPaymentDetails(${order.order_id})" style="cursor: pointer;">
+                                            ${paymentStatusText[order.payment_status] || order.payment_status || 'Chưa thanh toán'}
+                                        </span>
+                                        <small class="text-muted d-flex align-items-center">
+                                            ${paymentMethodIcons[order.payment_method] || ''}
+                                            ${order.payment_method || 'N/A'}
+                                        </small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex action-buttons">
+                                        <button type="button" class="btn btn-icon btn-sm btn-primary me-2" 
+                                                onclick="viewOrderDetails(${order.order_id})" title="Xem chi tiết">
+                                            <i class="bx bx-show action-icon"></i>
+                                        </button>
+                                        <div class="btn-group me-2">
+                                            <button type="button" class="btn btn-icon btn-sm btn-info dropdown-toggle" 
+                                                    data-bs-toggle="dropdown" aria-expanded="false" title="Trạng thái">
+                                                <i class="bx bx-transfer-alt action-icon"></i>
+                                            </button>
+                                            <ul class="dropdown-menu">
+                                                <li><a class="dropdown-item" href="javascript:void(0);" onclick="updateOrderStatusQuick(${order.order_id}, 'pending')">
+                                                    <i class="bx bx-time-five text-warning me-1"></i> Chờ xử lý</a>
+                                                </li>
+                                                <li><a class="dropdown-item" href="javascript:void(0);" onclick="updateOrderStatusQuick(${order.order_id}, 'processing')">
+                                                    <i class="bx bx-cog text-info me-1"></i> Đang xử lý</a>
+                                                </li>
+                                                <li><a class="dropdown-item" href="javascript:void(0);" onclick="updateOrderStatusQuick(${order.order_id}, 'shipping')">
+                                                    <i class="bx bx-package text-primary me-1"></i> Đang giao</a>
+                                                </li>
+                                                <li><a class="dropdown-item" href="javascript:void(0);" onclick="updateOrderStatusQuick(${order.order_id}, 'completed')">
+                                                    <i class="bx bx-check-circle text-success me-1"></i> Hoàn thành</a>
+                                                </li>
+                                                <li><hr class="dropdown-divider"></li>
+                                                <li><a class="dropdown-item" href="javascript:void(0);" onclick="updateOrderStatusQuick(${order.order_id}, 'cancelled')">
+                                                    <i class="bx bx-x-circle text-danger me-1"></i> Đã hủy</a>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                        <div class="btn-group">
+                                            <button type="button" class="btn btn-icon btn-sm btn-secondary dropdown-toggle" 
+                                                    data-bs-toggle="dropdown" aria-expanded="false" title="Thao tác">
+                                                <i class="bx bx-dots-vertical-rounded action-icon"></i>
+                                            </button>
+                                            <ul class="dropdown-menu">
+                                                <li><a class="dropdown-item" href="javascript:void(0);" onclick="printSingleOrder(${order.order_id})">
+                                                    <i class="bx bx-printer text-primary me-1"></i> In hóa đơn</a>
+                                                </li>
+                                                <li><a class="dropdown-item" href="javascript:void(0);" onclick="viewPaymentDetails(${order.order_id})">
+                                                    <i class="bx bx-credit-card text-info me-1"></i> Thanh toán</a>
+                                                </li>
+                                                <li><hr class="dropdown-divider"></li>
+                                                <li><a class="dropdown-item" href="javascript:void(0);" onclick="duplicateOrder(${order.order_id})">
+                                                    <i class="bx bx-duplicate text-success me-1"></i> Tạo đơn tương tự</a>
+                                                </li>
+                                                ${(order.status !== 'cancelled' && order.status !== 'refunded') ? `
+                                                <li><a class="dropdown-item text-danger" href="javascript:void(0);" onclick="showCancelConfirmation(${order.order_id})">
+                                                    <i class="bx bx-trash me-1"></i> Hủy đơn hàng</a>
+                                                </li>
+                                                ` : ''}
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                } else {
+                    // No orders found
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center">Không tìm thấy đơn hàng nào phù hợp với điều kiện tìm kiếm</td></tr>';
+                }
+
+                // Update pagination
+                updatePagination(data.pagination);
+                updateBulkActions();
+            } else {
+                throw new Error(data.message || 'Đã xảy ra lỗi không xác định');
+            }
+            
+            // Khi đã tải xong đơn hàng, cập nhật lại thống kê dựa trên bộ lọc hiện tại
+            loadSummaryStats();
+        })
+        .catch(error => {
+            console.error("Lỗi khi tải đơn hàng:", error);
+            document.getElementById('ordersTable').innerHTML = 
+                `<tr><td colspan="7" class="text-center text-danger">
+                    Lỗi tải đơn hàng: ${error.message}. Vui lòng thử lại hoặc liên hệ hỗ trợ.
+                </td></tr>`;
+            
+            // Show error notification
+            Swal.fire({
+                icon: 'error',
+                title: 'Lỗi Tải Đơn Hàng',
+                text: error.message,
+                footer: '<a href="javascript:void(0);" onclick="checkDatabaseConnection()">Kiểm tra kết nối cơ sở dữ liệu</a>'
+            });
+        });
+};
+
+// Thêm hàm để sao chép đơn hàng
+function duplicateOrder(orderId) {
+    Swal.fire({
+        title: 'Xác nhận tạo đơn tương tự?',
+        text: "Bạn có chắc chắn muốn tạo một đơn hàng mới với cùng thông tin sản phẩm?",
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Xác nhận',
+        cancelButtonText: 'Hủy'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            fetch(`/api/orders.php?action=duplicate&order_id=${orderId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Đã tạo đơn hàng mới',
+                            text: `Đơn hàng mới #${data.order_code} đã được tạo thành công.`,
+                            confirmButtonText: 'Xem đơn mới',
+                            showCancelButton: true,
+                            cancelButtonText: 'Đóng'
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                viewOrderDetails(data.order_id);
+                            }
+                            loadOrders(getCurrentPage());
+                        });
+                    } else {
+                        throw new Error(data.message || 'Không thể tạo đơn hàng mới');
+                    }
+                })
+                .catch(error => {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Lỗi',
+                        text: error.message
+                    });
+                });
+        }
+    });
+}
+
+// Thêm chức năng xem báo cáo thanh toán
+function viewPaymentReports() {
+    window.location.href = '/views/admin/pages/payments/reports.php';
+}
+
+// Hàm hỗ trợ thêm cho bộ lọc trạng thái thanh toán
+function resetPaymentFilter() {
+    if (document.getElementById('paymentStatusFilter')) {
+        document.getElementById('paymentStatusFilter').value = '';
+    }
+    
+    // Remove highlighting from payment filter buttons
+    document.querySelectorAll('.quick-filter-btn').forEach(btn => {
+        if (btn.textContent.includes('Chưa thanh toán') || 
+            btn.textContent.includes('Chờ xác nhận') || 
+            btn.textContent.includes('Đã thanh toán')) {
+            btn.classList.remove('btn-filter-active');
+        }
+    });
+    
+    // Hide payment filter badge
+    const badge = document.getElementById('paymentStatusFilterBadge');
+    if (badge) {
+        badge.classList.add('d-none');
+    }
+}
+
+// Hook into existing reset filters function
+const originalResetFilters = resetFilters;
+resetFilters = function() {
+    // Call original function
+    originalResetFilters();
+    
+    // Add our payment filter reset
+    resetPaymentFilter();
+};
+
+// Thêm hàm viewPaymentDetails vào trước các hàm JavaScript khác
+function viewPaymentDetails(orderId) {
+    // Hiển thị trạng thái đang tải
+    Swal.fire({
+        title: 'Đang tải...',
+        text: 'Vui lòng đợi trong giây lát',
+        allowOutsideClick: false,
+        didOpen: () => {
+            Swal.showLoading();
+        }
+    });
+    
+    // Lấy thông tin thanh toán của đơn hàng
+    fetch(`/api/orders.php?action=payment-details&order_id=${orderId}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! Status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Đóng thông báo đang tải
+            Swal.close();
+            
+            if (data.status === 'success') {
+                const { order, transactions, bankTransfer, refunds } = data.data;
+                
+                // Đảm bảo các đối tượng tồn tại trước khi truy cập thuộc tính
+                if (!order) {
+                    throw new Error('Dữ liệu đơn hàng không hợp lệ');
+                }
+                
+                // Cập nhật thông tin đơn hàng trong modal
+                document.getElementById('payment-order-id').textContent = `#${order.order_code || order.order_id}`;
+                document.getElementById('payment-order-total').textContent = formatCurrency(order.total || 0);
+                document.getElementById('payment-order-date').textContent = formatDateTime(order.created_at);
+                
+                // Cập nhật thông tin thanh toán
+                document.getElementById('payment-method').textContent = formatPaymentMethodName(order.payment_method);
+                document.getElementById('payment-status').innerHTML = formatPaymentStatus(order.payment_status);
+                
+                // Cập nhật select cho trạng thái thanh toán
+                const statusSelect = document.getElementById('update-payment-status');
+                statusSelect.value = order.payment_status || 'pending';
+                statusSelect.setAttribute('data-order-id', order.order_id);
+                
+                // Cập nhật trạng thái alert
+                updatePaymentStatusAlert(order.payment_status);
+                
+                // Hiển thị lịch sử giao dịch
+                const transactionHistory = document.getElementById('transaction-history');
+                if (transactions && transactions.length > 0) {
+                    let transactionHtml = '';
+                    transactions.forEach(transaction => {
+                        // Xác định class cho trạng thái giao dịch
+                        let statusClass = 'transaction-item';
+                        let statusIcon = 'bx-question-mark';
+                        
+                        if (transaction.status === 'success') {
+                            statusClass += ' transaction-success';
+                            statusIcon = 'bx-check-circle';
+                        } else if (transaction.status === 'failed') {
+                            statusClass += ' transaction-failed';
+                            statusIcon = 'bx-x-circle';
+                        } else if (parseFloat(transaction.amount) < 0) {
+                            statusClass += ' transaction-refund';
+                            statusIcon = 'bx-revision';
+                        }
+                        
+                        // Xác định nội dung giao dịch
+                        const isRefund = parseFloat(transaction.amount) < 0;
+                        const amount = Math.abs(parseFloat(transaction.amount || 0));
+                        const transactionType = isRefund ? 'Hoàn tiền' : 'Thanh toán';
+                        
+                        transactionHtml += `
+                            <div class="${statusClass}">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div>
+                                        <i class="bx ${statusIcon} me-1"></i>
+                                        <strong>${transactionType} ${formatCurrency(amount)}</strong>
+                                    </div>
+                                    <span class="text-muted">${formatDateTime(transaction.transaction_date)}</span>
+                                </div>
+                                <div class="mb-2">
+                                    <small class="text-muted me-3">
+                                        <i class="bx bx-credit-card me-1"></i> 
+                                        ${formatPaymentMethodName(transaction.payment_method)}
+                                    </small>
+                                    <small class="text-muted me-3">
+                                        <i class="bx bx-hash me-1"></i> 
+                                        ${transaction.provider_transaction_id || 'N/A'}
+                                    </small>
+                                </div>
+                                ${transaction.response_message ? `
+                                <div class="text-muted small">
+                                    <i class="bx bx-info-circle me-1"></i> 
+                                    ${transaction.response_message}
+                                </div>
+                                ` : ''}
+                            </div>
+                        `;
+                    });
+                    
+                    transactionHistory.innerHTML = transactionHtml;
+                } else {
+                    transactionHistory.innerHTML = `
+                        <div class="alert alert-info mb-0">
+                            <i class="bx bx-info-circle me-1"></i> 
+                            Không có giao dịch nào cho đơn hàng này
+                        </div>
+                    `;
+                }
+                
+                // Hiển thị thông tin chuyển khoản nếu có
+                const bankTransferInfo = document.getElementById('bank-transfer-info');
+                const bankTransferDetails = document.getElementById('bank-transfer-details');
+                
+                if (bankTransferInfo && bankTransferDetails) {
+                    if (bankTransfer && order.payment_method === 'bank_transfer') {
+                        // Định dạng trạng thái chuyển khoản
+                        let statusBadge = '';
+                        switch (bankTransfer.status) {
+                            case 'pending':
+                                statusBadge = '<span class="badge bg-warning">Chờ xác nhận</span>';
+                                break;
+                            case 'approved':
+                                statusBadge = '<span class="badge bg-success">Đã xác nhận</span>';
+                                break;
+                            case 'rejected':
+                                statusBadge = '<span class="badge bg-danger">Đã từ chối</span>';
+                                break;
+                            default:
+                                statusBadge = `<span class="badge bg-secondary">${bankTransfer.status}</span>`;
+                        }
+                        
+                        // Hiển thị thông tin chuyển khoản
+                        bankTransferDetails.innerHTML = `
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-2">
+                                        <small class="text-muted d-block">Số tiền chuyển:</small>
+                                        <div class="fw-bold">${formatCurrency(bankTransfer.transfer_amount)}</div>
+                                    </div>
+                                    <div class="mb-2">
+                                        <small class="text-muted d-block">Ngày chuyển khoản:</small>
+                                        <div>${formatDate(bankTransfer.transfer_date)}</div>
+                                    </div>
+                                    <div class="mb-2">
+                                        <small class="text-muted d-block">Tài khoản chuyển:</small>
+                                        <div>${bankTransfer.bank_account || 'N/A'}</div>
+                                    </div>
+                                    <div class="mb-2">
+                                        <small class="text-muted d-block">Trạng thái:</small>
+                                        <div>${statusBadge}</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-2">
+                                        <small class="text-muted d-block">Ghi chú của khách hàng:</small>
+                                        <div>${bankTransfer.customer_note || 'Không có ghi chú'}</div>
+                                    </div>
+                                    ${bankTransfer.admin_note ? `
+                                    <div class="mb-2">
+                                        <small class="text-muted d-block">Ghi chú của quản trị viên:</small>
+                                        <div>${bankTransfer.admin_note}</div>
+                                    </div>
+                                    ` : ''}
+                                    ${bankTransfer.receipt_image ? `
+                                    <div class="mb-2">
+                                        <small class="text-muted d-block">Ảnh biên lai:</small>
+                                        <div class="mt-1">
+                                            <img src="${bankTransfer.receipt_image}" class="img-thumbnail receipt-thumbnail" 
+                                                onclick="showReceiptImage('${bankTransfer.receipt_image}')" 
+                                                alt="Biên lai chuyển khoản" style="cursor: pointer;">
+                                        </div>
+                                    </div>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        `;
+                        
+                        bankTransferInfo.style.display = 'block';
+                    } else {
+                        bankTransferInfo.style.display = 'none';
+                    }
+                }
+                
+                // Cập nhật nút hoàn tiền: chỉ hiển thị nếu đã thanh toán
+                const btnRefundPayment = document.getElementById('btnRefundPayment');
+                if (btnRefundPayment) {
+                    btnRefundPayment.style.display = 
+                        (order.payment_status === 'paid') ? 'block' : 'none';
+                    btnRefundPayment.setAttribute('data-order-id', order.order_id);
+                }
+                
+                // Cập nhật link đến trang quản lý thanh toán
+                const btnViewAllPayments = document.getElementById('btnViewAllPayments');
+                if (btnViewAllPayments) {
+                    btnViewAllPayments.href = `/views/admin/pages/payments/index.php?order=${order.order_code || order.order_id}`;
+                }
+                
+                // Hiển thị modal
+                const paymentModal = new bootstrap.Modal(document.getElementById('paymentModal'));
+                paymentModal.show();
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Lỗi',
+                    text: data.message || 'Không thể tải thông tin thanh toán',
+                });
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching payment details:', error);
+            Swal.fire({
+                icon: 'error',
+                title: 'Lỗi',
+                text: 'Đã xảy ra lỗi khi tải thông tin thanh toán: ' + error.message,
+            });
+        });
+}
+
+// Hàm format tên phương thức thanh toán
+function formatPaymentMethodName(method) {
+    const methodMap = {
+        'bank_transfer': 'Chuyển khoản ngân hàng',
+        'vnpay': 'VNPay',
+        'cod': 'Thanh toán khi nhận hàng (COD)',
+        'momo': 'Ví MoMo',
+        'paypal': 'PayPal',
+        'manual': 'Thanh toán thủ công'
+    };
+    
+    return methodMap[method] || method || 'Không xác định';
+}
+
+// Hàm format trạng thái thanh toán
+function formatPaymentStatus(status) {
+    if (!status) return '<span class="badge payment-badge payment-pending">Chờ thanh toán</span>';
+    
+    const statusMap = {
+        'pending': '<span class="badge payment-badge payment-pending">Chờ thanh toán</span>',
+        'pending_confirmation': '<span class="badge payment-badge payment-pending_confirmation">Chờ xác nhận</span>',
+        'paid': '<span class="badge payment-badge payment-paid">Đã thanh toán</span>',
+        'failed': '<span class="badge payment-badge payment-failed">Thanh toán thất bại</span>',
+        'refunded': '<span class="badge payment-badge payment-refunded">Đã hoàn tiền</span>',
+        'partially_refunded': '<span class="badge payment-badge payment-partially_refunded">Hoàn tiền một phần</span>'
+    };
+    
+    return statusMap[status] || `<span class="badge payment-badge">${status}</span>`;
+}
+
+// Hàm hiển thị ảnh biên lai thanh toán đầy đủ
+function showReceiptImage(imageUrl) {
+    if (!imageUrl) return;
+    
+    Swal.fire({
+        imageUrl: imageUrl,
+        imageAlt: 'Biên lai thanh toán',
+        width: 800,
+        confirmButtonText: 'Đóng',
+        imageHeight: 'auto'
+    });
+}
+
+// Hàm cập nhật alert trạng thái thanh toán
+function updatePaymentStatusAlert(status) {
+    const alertEl = document.getElementById('payment-status-alert');
+    const statusTextEl = document.getElementById('current-payment-status');
+    
+    if (!alertEl || !statusTextEl) return;
+    
+    // Xóa các class alert hiện tại
+    alertEl.classList.remove('alert-primary', 'alert-warning', 'alert-success', 'alert-danger', 'alert-info', 'alert-secondary');
+    
+    // Thiết lập thông tin mặc định
+    let statusText = 'chờ thanh toán';
+    let alertClass = 'alert-warning';
+    let icon = 'bx-time';
+    
+    // Xác định thông tin dựa theo trạng thái
+    switch(status) {
+        case 'pending':
+            statusText = 'chờ thanh toán';
+            alertClass = 'alert-warning';
+            icon = 'bx-time';
+            break;
+        case 'pending_confirmation':
+            statusText = 'chờ xác nhận';
+            alertClass = 'alert-info';
+            icon = 'bx-check';
+            break;
+        case 'paid':
+            statusText = 'đã thanh toán';
+            alertClass = 'alert-success';
+            icon = 'bx-check-double';
+            break;
+        case 'failed':
+            statusText = 'thanh toán thất bại';
+            alertClass = 'alert-danger';
+            icon = 'bx-x-circle';
+            break;
+        case 'refunded':
+            statusText = 'đã hoàn tiền';
+            alertClass = 'alert-secondary';
+            icon = 'bx-revision';
+            break;
+        case 'partially_refunded':
+            statusText = 'hoàn tiền một phần';
+            alertClass = 'alert-info';
+            icon = 'bx-revision';
+            break;
+    }
+    
+    // Cập nhật các phần tử
+    statusTextEl.textContent = statusText;
+    alertEl.classList.add(alertClass);
+    
+    // Tìm và cập nhật icon
+    const iconEl = alertEl.querySelector('i');
+    if (iconEl) {
+        iconEl.className = `bx ${icon} me-2 fs-4`;
+    }
+}
+
+// Hàm kiểm tra phần tử tồn tại trước khi sử dụng
+function safeGetElement(id) {
+    const element = document.getElementById(id);
+    if (!element) {
+        console.warn(`Element with id '${id}' not found`);
+    }
+    return element;
+}
+
+// Thêm hàm để xử lý các định dạng
+function formatDate(dateString) {
+    if (!dateString) return 'N/A';
+    
+    try {
+        const date = new Date(dateString);
+        if (isNaN(date.getTime())) return dateString;
+        
+        return date.toLocaleDateString('vi-VN');
+    } catch (error) {
+        console.error('Error formatting date:', error);
+        return dateString || 'N/A';
+    }
+}
+
+function formatDateTime(dateString) {
+    if (!dateString) return 'N/A';
+    
+    try {
+        const date = new Date(dateString);
+        if (isNaN(date.getTime())) return dateString;
+        
+        return date.toLocaleDateString('vi-VN') + ' ' + 
+               date.toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'});
+    } catch (error) {
+        console.error('Error formatting datetime:', error);
+        return dateString || 'N/A';
+    }
+}
+
+// Thêm debug để ghi log các hoạt động của API
+window.addEventListener('error', function(e) {
+    console.error('Global error caught:', e.error);
+    
+    // Hiển thị thông báo lỗi cho người dùng
+    if (!document.querySelector('.swal2-container')) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Lỗi',
+            text: 'Đã xảy ra lỗi: ' + (e.error ? e.error.message : 'Không xác định'),
+            footer: '<a href="javascript:void(0)" onclick="showDebugInfo()">Xem thông tin debug</a>'
+        });
+    }
+});
+
+function showDebugInfo() {
+    Swal.fire({
+        title: 'Thông tin Debug',
+        html: `<pre style="text-align:left;max-height:400px;overflow-y:auto">User Agent: ${navigator.userAgent}</pre>`,
+        width: 800
+    });
+}
+
+// Thêm vào phần JavaScript của file index.php
+function updatePaymentStatus() {
+    const orderId = document.getElementById('update-payment-status').getAttribute('data-order-id');
+    const status = document.getElementById('update-payment-status').value;
+    
+    if (!orderId) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Lỗi',
+            text: 'Không tìm thấy ID đơn hàng'
+        });
+        return;
+    }
+    
+    Swal.fire({
+        title: 'Xác nhận cập nhật?',
+        text: `Bạn có chắc chắn muốn cập nhật trạng thái thanh toán thành "${status}"?`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Xác nhận',
+        cancelButtonText: 'Hủy'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Hiển thị loading
+            Swal.fire({
+                title: 'Đang xử lý...',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+            
+            fetch('/api/orders.php?action=update-payment-status', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    order_id: orderId,
+                    payment_status: status
+                })
+            })
+            .then(response => {
+                // Kiểm tra xem response có phải là JSON hay không
+                const contentType = response.headers.get('content-type');
+                if (contentType && contentType.includes('application/json')) {
+                    return response.json().then(data => {
+                        if (!response.ok) {
+                            return Promise.reject(data);
+                        }
+                        return data;
+                    });
+                } else {
+                    // Nếu không phải JSON, đọc dưới dạng text
+                    return response.text().then(text => {
+                        return Promise.reject({
+                            status: 'error',
+                            message: 'Server returned non-JSON response',
+                            details: text.substring(0, 200) + '...' // Chỉ hiển thị 200 ký tự đầu tiên
+                        });
+                    });
+                }
+            })
+            .then(data => {
+                if (data.status === 'success') {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Cập nhật thành công',
+                        text: data.message || 'Trạng thái thanh toán đã được cập nhật',
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+                    
+                    // Đóng modal và làm mới danh sách đơn hàng
+                    setTimeout(() => {
+                        const paymentModal = bootstrap.Modal.getInstance(document.getElementById('paymentModal'));
+                        if (paymentModal) {
+                            paymentModal.hide();
+                        }
+                        loadOrders(getCurrentPage());
+                    }, 1500);
+                } else {
+                    throw new Error(data.message || 'Không thể cập nhật trạng thái thanh toán');
+                }
+            })
+            .catch(error => {
+                console.error('Error updating payment status:', error);
+                
+                let errorMessage = 'Đã xảy ra lỗi khi cập nhật trạng thái thanh toán';
+                if (error.message) {
+                    errorMessage = error.message;
+                } else if (typeof error === 'string') {
+                    errorMessage = error;
+                } else if (error.details) {
+                    errorMessage += ': ' + error.details;
+                }
+                
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Lỗi',
+                    text: errorMessage,
+                    footer: '<a href="javascript:void(0)" onclick="showDebugConsole()">Xem thông tin debug</a>'
+                });
+            });
+        }
+    });
+}
+
+// Thêm hàm debug để giúp phát hiện lỗi
+function showDebugConsole() {
+    Swal.fire({
+        title: 'Debug Console',
+        html: `
+            <div style="text-align: left; height: 300px; overflow-y: auto; background: #f0f0f0; padding: 10px; font-family: monospace;">
+                <p>Nhấn F12 để mở Developer Console của trình duyệt để xem lỗi chi tiết.</p>
+                <p>Các bước kiểm tra:</p>
+                <ol>
+                    <li>Kiểm tra file error log của PHP</li>
+                    <li>Kiểm tra cấu trúc bảng dữ liệu</li>
+                    <li>Kiểm tra quyền truy cập cơ sở dữ liệu</li>
+                </ol>
+            </div>
+        `,
+        width: 600,
+        confirmButtonText: 'Đóng'
+    });
 }
 </script> 

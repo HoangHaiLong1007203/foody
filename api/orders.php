@@ -1,5 +1,59 @@
 <?php
+// Đảm bảo rằng bất kỳ lỗi nào cũng trả về dạng JSON, không phải HTML
 header('Content-Type: application/json');
+
+// Tắt hiển thị lỗi trực tiếp
+ini_set('display_errors', 0);
+error_reporting(E_ALL);
+
+// Bắt lỗi PHP và trả về dạng JSON
+function handleErrors($errno, $errstr, $errfile, $errline) {
+    $error = [
+        'status' => 'error',
+        'message' => 'PHP Error: ' . $errstr,
+        'details' => [
+            'file' => basename($errfile),
+            'line' => $errline,
+            'error_type' => $errno
+        ]
+    ];
+    
+    // Ghi log lỗi
+    error_log("PHP Error in orders.php: $errstr in $errfile on line $errline");
+    
+    // Chỉ trả về lỗi JSON cho lỗi nghiêm trọng
+    if ($errno == E_ERROR || $errno == E_CORE_ERROR || $errno == E_COMPILE_ERROR || $errno == E_USER_ERROR) {
+        echo json_encode($error);
+        exit;
+    }
+    
+    // Trả về true để PHP tiếp tục xử lý với lỗi không nghiêm trọng
+    return true;
+}
+
+// Đăng ký handler xử lý lỗi
+set_error_handler('handleErrors');
+
+// Bắt các exception không được xử lý
+set_exception_handler(function($e) {
+    $error = [
+        'status' => 'error',
+        'message' => 'Uncaught Exception: ' . $e->getMessage(),
+        'details' => [
+            'file' => basename($e->getFile()),
+            'line' => $e->getLine(),
+            'trace' => $e->getTraceAsString()
+        ]
+    ];
+    
+    // Ghi log lỗi
+    error_log("Uncaught Exception: " . $e->getMessage() . " in " . $e->getFile() . " on line " . $e->getLine());
+    
+    echo json_encode($error);
+    exit;
+});
+
+// Đảm bảo database.php đã được include
 require_once $_SERVER['DOCUMENT_ROOT'] . '/config/database.php';
 
 // Enable error reporting for debugging
@@ -1167,6 +1221,18 @@ try {
             updatePaymentStatus();
             break;
 
+        case 'get-payment-methods':
+            getPaymentMethods();
+            break;
+
+        case 'check-payment-status':
+            checkPaymentStatus();
+            break;
+
+        case 'payment-details':
+            getPaymentDetails();
+            break;
+
         default:
             throw new Exception('Invalid action: ' . $action);
     }
@@ -1184,27 +1250,28 @@ try {
 function updatePaymentStatus() {
     global $pdo;
     
-    // Nhận dữ liệu từ request
-    $data = json_decode(file_get_contents('php://input'), true);
-    
-    if (!isset($data['order_id']) || !isset($data['payment_status'])) {
-        echo json_encode(['status' => 'error', 'message' => 'Missing required parameters']);
-        return;
-    }
-    
-    $orderId = (int)$data['order_id'];
-    $paymentStatus = $data['payment_status'];
-    $note = isset($data['note']) ? $data['note'] : '';
-    $updateOrderStatus = isset($data['update_order_status']) ? (bool)$data['update_order_status'] : false;
-    
-    // Validate payment status
-    if (!in_array($paymentStatus, ['pending', 'paid', 'failed', 'refunded'])) {
-        echo json_encode(['status' => 'error', 'message' => 'Invalid payment status']);
-        return;
-    }
+    // Đảm bảo luôn trả về JSON
+    header('Content-Type: application/json');
     
     try {
-        $pdo->beginTransaction();
+        // Nhận dữ liệu từ request
+        $data = json_decode(file_get_contents('php://input'), true);
+        
+        if (!isset($data['order_id']) || !isset($data['payment_status'])) {
+            echo json_encode(['status' => 'error', 'message' => 'Missing required parameters']);
+            return;
+        }
+        
+        $orderId = (int)$data['order_id'];
+        $paymentStatus = $data['payment_status'];
+        $note = isset($data['note']) ? $data['note'] : '';
+        
+        // Validate payment status
+        $validStatuses = ['pending', 'pending_confirmation', 'paid', 'failed', 'refunded', 'partially_refunded'];
+        if (!in_array($paymentStatus, $validStatuses)) {
+            echo json_encode(['status' => 'error', 'message' => 'Invalid payment status']);
+            return;
+        }
         
         // Lấy thông tin đơn hàng hiện tại
         $stmt = $pdo->prepare("SELECT * FROM Orders WHERE order_id = ?");
@@ -1216,38 +1283,261 @@ function updatePaymentStatus() {
             return;
         }
         
+        // Lưu trạng thái thanh toán cũ để kiểm tra thay đổi
+        $oldStatus = $order['payment_status'];
+        
         // Cập nhật trạng thái thanh toán
         $stmt = $pdo->prepare("UPDATE Orders SET payment_status = ?, updated_at = NOW() WHERE order_id = ?");
         $stmt->execute([$paymentStatus, $orderId]);
         
         // Thêm vào lịch sử đơn hàng
-        $stmt = $pdo->prepare("INSERT INTO Order_History (order_id, user_id, status, note) 
-                               VALUES (?, ?, ?, ?)");
-        $stmt->execute([
-            $orderId,
-            $_SESSION['admin_user_id'],
-            'payment_' . $paymentStatus,
-            'Cập nhật trạng thái thanh toán: ' . $note
-        ]);
-        
-        // Nếu yêu cầu cập nhật trạng thái đơn hàng khi thanh toán thành công
-        if ($updateOrderStatus && $paymentStatus === 'paid' && $order['status'] === 'pending') {
-            $stmt = $pdo->prepare("UPDATE Orders SET status = 'processing', updated_at = NOW() WHERE order_id = ?");
-            $stmt->execute([$orderId]);
-            
-            // Thêm vào lịch sử đơn hàng
-            $stmt = $pdo->prepare("INSERT INTO Order_History (order_id, user_id, status, note) 
-                                   VALUES (?, ?, 'processing', 'Tự động chuyển sang trạng thái đang xử lý sau khi thanh toán thành công')");
-            $stmt->execute([
-                $orderId,
-                $_SESSION['admin_user_id']
-            ]);
+        $historyNote = "Cập nhật trạng thái thanh toán từ '$oldStatus' thành '$paymentStatus'";
+        if (!empty($note)) {
+            $historyNote .= ": $note";
         }
         
-        $pdo->commit();
-        echo json_encode(['status' => 'success', 'message' => 'Payment status updated successfully']);
+        // Kiểm tra xem bảng Order_History có tồn tại không
+        $stmt = $pdo->prepare("SHOW TABLES LIKE 'Order_History'");
+        $stmt->execute();
+        $tableExists = $stmt->rowCount() > 0;
+        
+        if ($tableExists) {
+            try {
+                $stmt = $pdo->prepare("INSERT INTO Order_History (order_id, user_id, status, note) 
+                                    VALUES (?, ?, ?, ?)");
+                                    
+                $userId = isset($_SESSION['admin_user_id']) ? $_SESSION['admin_user_id'] : null;
+                $historyStatus = 'payment_' . $paymentStatus;
+                
+                $stmt->execute([
+                    $orderId,
+                    $userId,
+                    $historyStatus,
+                    $historyNote
+                ]);
+            } catch (PDOException $e) {
+                // Ghi log lỗi nhưng không dừng quy trình
+                error_log("Error inserting into Order_History: " . $e->getMessage());
+            }
+        }
+        
+        // Xử lý trường hợp đặc biệt khi thanh toán thành công
+        if ($paymentStatus === 'paid' && $oldStatus !== 'paid') {
+            // Cập nhật trạng thái đơn hàng nếu đang chờ xử lý
+            if ($order['status'] === 'pending') {
+                $stmt = $pdo->prepare("UPDATE Orders SET status = 'processing', updated_at = NOW() WHERE order_id = ?");
+                $stmt->execute([$orderId]);
+                
+                if ($tableExists) {
+                    try {
+                        $stmt = $pdo->prepare("INSERT INTO Order_History (order_id, user_id, status, note) 
+                                            VALUES (?, ?, 'processing', 'Tự động cập nhật trạng thái đơn hàng sau khi thanh toán')");
+                        
+                        $userId = isset($_SESSION['admin_user_id']) ? $_SESSION['admin_user_id'] : null;
+                        
+                        $stmt->execute([
+                            $orderId,
+                            $userId
+                        ]);
+                    } catch (PDOException $e) {
+                        error_log("Error inserting processing status: " . $e->getMessage());
+                    }
+                }
+            }
+        }
+        
+        echo json_encode([
+            'status' => 'success',
+            'message' => 'Payment status updated successfully',
+            'data' => [
+                'old_status' => $oldStatus,
+                'new_status' => $paymentStatus
+            ]
+        ]);
     } catch (PDOException $e) {
-        $pdo->rollBack();
+        error_log("Database error in updatePaymentStatus: " . $e->getMessage());
+        echo json_encode(['status' => 'error', 'message' => 'Database error: ' . $e->getMessage()]);
+    } catch (Exception $e) {
+        error_log("General error in updatePaymentStatus: " . $e->getMessage());
+        echo json_encode(['status' => 'error', 'message' => 'Error: ' . $e->getMessage()]);
+    }
+}
+
+// Hàm lấy danh sách phương thức thanh toán
+function getPaymentMethods() {
+    try {
+        // Danh sách phương thức thanh toán mặc định
+        $paymentMethods = [
+            [
+                'code' => 'bank_transfer',
+                'name' => 'Chuyển khoản ngân hàng',
+                'description' => 'Thanh toán bằng chuyển khoản ngân hàng',
+                'icon' => 'bx-bank',
+                'enabled' => true
+            ],
+            [
+                'code' => 'cod',
+                'name' => 'Thanh toán khi nhận hàng (COD)',
+                'description' => 'Thanh toán bằng tiền mặt khi nhận hàng',
+                'icon' => 'bx-money',
+                'enabled' => true
+            ],
+            [
+                'code' => 'vnpay',
+                'name' => 'Thanh toán VNPay',
+                'description' => 'Thanh toán bằng VNPAY (ATM/QR/Thẻ tín dụng)',
+                'icon' => 'bx-credit-card',
+                'enabled' => true
+            ],
+            [
+                'code' => 'momo',
+                'name' => 'Ví MoMo',
+                'description' => 'Thanh toán qua ví điện tử MoMo',
+                'icon' => 'bx-wallet',
+                'enabled' => true
+            ]
+        ];
+        
+        echo json_encode([
+            'status' => 'success',
+            'data' => $paymentMethods
+        ]);
+    } catch (Exception $e) {
+        echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+    }
+}
+
+// Hàm kiểm tra trạng thái thanh toán
+function checkPaymentStatus() {
+    global $pdo;
+    
+    $orderId = isset($_GET['order_id']) ? $_GET['order_id'] : null;
+    
+    if (!$orderId) {
+        echo json_encode(['status' => 'error', 'message' => 'Missing order ID']);
+        return;
+    }
+    
+    try {
+        // Kiểm tra xem đơn hàng có tồn tại không
+        $stmt = $pdo->prepare("SELECT payment_status, payment_method, total FROM Orders WHERE order_id = ? OR order_code = ?");
+        $stmt->execute([$orderId, $orderId]);
+        $order = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if (!$order) {
+            echo json_encode(['status' => 'error', 'message' => 'Order not found']);
+            return;
+        }
+        
+        // Kiểm tra giao dịch thanh toán gần nhất
+        $stmt = $pdo->prepare("
+            SELECT * FROM Payment_Transactions 
+            WHERE order_id = ? 
+            ORDER BY transaction_date DESC 
+            LIMIT 1
+        ");
+        $stmt->execute([$orderId]);
+        $lastTransaction = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        $result = [
+            'payment_status' => $order['payment_status'] ?? 'pending',
+            'payment_method' => $order['payment_method'] ?? '',
+            'total_amount' => $order['total'] ?? 0,
+            'last_transaction' => $lastTransaction ?: null
+        ];
+        
+        // Nếu là chuyển khoản, kiểm tra xem có xác nhận nào không
+        if ($order['payment_method'] === 'bank_transfer') {
+            $stmt = $pdo->prepare("
+                SELECT * FROM Bank_Transfer_Confirmations 
+                WHERE order_id = ? 
+                ORDER BY created_at DESC 
+                LIMIT 1
+            ");
+            $stmt->execute([$orderId]);
+            $bankTransfer = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if ($bankTransfer) {
+                $result['bank_transfer'] = $bankTransfer;
+            }
+        }
+        
+        echo json_encode([
+            'status' => 'success',
+            'data' => $result
+        ]);
+    } catch (PDOException $e) {
+        echo json_encode(['status' => 'error', 'message' => 'Database error: ' . $e->getMessage()]);
+    }
+}
+
+function getPaymentDetails() {
+    global $pdo;
+    
+    $orderId = isset($_GET['order_id']) ? (int)$_GET['order_id'] : 0;
+    
+    if ($orderId <= 0) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid order ID']);
+        return;
+    }
+    
+    try {
+        // Lấy thông tin đơn hàng
+        $stmt = $pdo->prepare("SELECT o.*, 
+                               CONCAT(u.first_name, ' ', u.last_name) as customer_name,
+                               u.email, u.phone
+                              FROM Orders o
+                              LEFT JOIN Users u ON o.user_id = u.user_id
+                              WHERE o.order_id = ?");
+        $stmt->execute([$orderId]);
+        $order = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if (!$order) {
+            echo json_encode(['status' => 'error', 'message' => 'Order not found']);
+            return;
+        }
+        
+        // Lấy giao dịch thanh toán
+        $stmt = $pdo->prepare("SELECT * FROM Payment_Transactions 
+                              WHERE order_id = ? 
+                              ORDER BY transaction_date DESC");
+        $stmt->execute([$orderId]);
+        $transactions = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        
+        // Lấy thông tin xác nhận chuyển khoản (nếu có)
+        $bankTransfer = null;
+        if ($order['payment_method'] === 'bank_transfer') {
+            $stmt = $pdo->prepare("SELECT * FROM Bank_Transfer_Confirmations 
+                                  WHERE order_id = ? 
+                                  ORDER BY created_at DESC 
+                                  LIMIT 1");
+            $stmt->execute([$orderId]);
+            $bankTransfer = $stmt->fetch(PDO::FETCH_ASSOC);
+        }
+        
+        // Lấy thông tin hoàn tiền (nếu có)
+        $refunds = [];
+        if ($order['payment_status'] === 'refunded' || $order['payment_status'] === 'partially_refunded') {
+            $stmt = $pdo->prepare("SELECT r.*, CONCAT(u.first_name, ' ', u.last_name) as processed_by_name 
+                                  FROM Order_Refunds r 
+                                  LEFT JOIN Users u ON r.processed_by = u.user_id
+                                  WHERE r.order_id = ? 
+                                  ORDER BY r.processing_date DESC");
+            $stmt->execute([$orderId]);
+            $refunds = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+        
+        echo json_encode([
+            'status' => 'success', 
+            'data' => [
+                'order' => $order,
+                'transactions' => $transactions,
+                'bankTransfer' => $bankTransfer,
+                'refunds' => $refunds
+            ]
+        ]);
+        
+    } catch (PDOException $e) {
         echo json_encode(['status' => 'error', 'message' => 'Database error: ' . $e->getMessage()]);
     }
 }

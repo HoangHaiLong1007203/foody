@@ -5,8 +5,31 @@
             <div class="container-fluid px-0">
                 <!-- Logo -->
                 <a class="navbar-brand" href="/">
-                    <!-- <img src="/assets/img/logo.png" alt="WebSaler Logo" height="40" class="d-inline-block align-text-top me-2"> -->
-                    <span class="fw-bold text-primary">Wis<span class="text-dark">Tron</span></span>
+                    <?php 
+                    // Get site settings from database
+                    $siteName = "WebSaler"; // Default site name
+                    $siteLogoPath = "/assets/img/logo.png"; // Default logo path
+                    
+                    // Fetch from database if available
+                    try {
+                        if (isset($pdo)) {
+                            $settingsQuery = $pdo->query("SELECT setting_key, setting_value FROM Site_Settings WHERE setting_key IN ('site_name', 'site_logo')");
+                            if ($settingsQuery) {
+                                while ($row = $settingsQuery->fetch(PDO::FETCH_ASSOC)) {
+                                    if ($row['setting_key'] == 'site_name' && !empty($row['setting_value'])) {
+                                        $siteName = $row['setting_value'];
+                                    } else if ($row['setting_key'] == 'site_logo' && !empty($row['setting_value'])) {
+                                        $siteLogoPath = $row['setting_value'];
+                                    }
+                                }
+                            }
+                        }
+                    } catch (Exception $e) {
+                        // Silently fail - use defaults
+                    }
+                    ?>
+                    <img src="<?php echo htmlspecialchars($siteLogoPath); ?>" alt="<?php echo htmlspecialchars($siteName); ?> Logo" height="40" class="d-inline-block align-text-top me-2">
+                    <span class="fw-bold text-primary"><?php echo htmlspecialchars($siteName); ?></span>
                 </a>
                 
                 <!-- Mobile Toggle -->

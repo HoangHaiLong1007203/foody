@@ -1286,41 +1286,92 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
     <!-- Banner chính cải tiến -->
     <section class="hero-section">
         <div class="container-fluid p-0">
+            <?php
+            // Get banner settings from database
+            $bannerSettings = [];
+            $bannerCount = 2; // Default count
+
+            try {
+                if (isset($pdo)) {
+                    // First get banner count
+                    $countQuery = $pdo->query("SELECT setting_value FROM Site_Settings WHERE setting_key = 'hero_banner_count'");
+                    if ($countQuery && $row = $countQuery->fetch(PDO::FETCH_ASSOC)) {
+                        $bannerCount = (int)$row['setting_value'];
+                        if ($bannerCount < 1) $bannerCount = 1;
+                        if ($bannerCount > 5) $bannerCount = 5;
+                    }
+                    
+                    // Now get all banner settings
+                    $settingsQuery = $pdo->query("SELECT setting_key, setting_value FROM Site_Settings WHERE setting_group = 'banners'");
+                    if ($settingsQuery) {
+                        while ($row = $settingsQuery->fetch(PDO::FETCH_ASSOC)) {
+                            $bannerSettings[$row['setting_key']] = $row['setting_value'];
+                        }
+                    }
+                }
+            } catch (Exception $e) {
+                // Silent fail - use defaults
+            }
+
+            // Default banner values if not found in database
+            $defaultBanners = [
+                'hero_banner_1_image' => '/assets/img/banners/hero-1.jpg',
+                'hero_banner_1_title' => 'Linh kiện máy tính <br>chất lượng cao',
+                'hero_banner_1_subtitle' => 'Khám phá các linh kiện máy tính cao cấp với hiệu suất vượt trội và độ bền cao',
+                'hero_banner_1_badge' => 'Wistron 2025',
+                'hero_banner_2_image' => '/assets/img/banners/hero-2.jpg',
+                'hero_banner_2_title' => 'Nâng cấp Gaming <br>tối ưu hiệu suất',
+                'hero_banner_2_subtitle' => 'Linh kiện cao cấp dành cho game thủ với hiệu năng xử lý mạnh mẽ và làm mát hiệu quả',
+                'hero_banner_2_badge' => 'Ưu đãi đặc biệt',
+                'hero_banner_3_image' => '/assets/img/banners/hero-3.jpg',
+                'hero_banner_3_title' => 'Linh kiện mới nhất <br>công nghệ hàng đầu',
+                'hero_banner_3_subtitle' => 'Trải nghiệm hiệu suất vượt trội với các linh kiện thế hệ mới nhất',
+                'hero_banner_3_badge' => 'Mới ra mắt',
+                'hero_banner_4_image' => '/assets/img/banners/hero-default.jpg',
+                'hero_banner_4_title' => 'Phụ kiện gaming <br>chuyên nghiệp',
+                'hero_banner_4_subtitle' => 'Nâng cao trải nghiệm game với phụ kiện được thiết kế cho game thủ',
+                'hero_banner_4_badge' => 'Gaming Gear',
+                'hero_banner_5_image' => '/assets/img/banners/hero-default.jpg',
+                'hero_banner_5_title' => 'Khuyến mãi <br>Giá sốc',
+                'hero_banner_5_subtitle' => 'Chương trình giảm giá đặc biệt cho các sản phẩm công nghệ hàng đầu',
+                'hero_banner_5_badge' => 'Sale Off 50%'
+            ];
+
+            // Merge defaults with actual settings
+            foreach ($defaultBanners as $key => $value) {
+                if (!isset($bannerSettings[$key])) {
+                    $bannerSettings[$key] = $value;
+                }
+            }
+            ?>
             <div class="swiper hero-slider">
                 <div class="swiper-wrapper">
+                    <?php for ($i = 1; $i <= $bannerCount; $i++): ?>
                     <div class="swiper-slide">
-                        <div class="hero-slide" style="background-image: url('/assets/img/banners/hero-1.jpg');">
+                        <div class="hero-slide" style="background-image: url('<?php echo htmlspecialchars($bannerSettings["hero_banner_{$i}_image"]); ?>');">
                             <div class="container">
                                 <div class="hero-content" data-aos="fade-right">
-                                    <span class="hero-badge" data-aos="fade-up" data-aos-delay="200">Wistron 2025</span>
-                                    <h1 class="hero-title" data-aos="fade-up" data-aos-delay="300">Linh kiện máy tính <br>chất lượng cao</h1>
-                                    <p class="hero-subtitle" data-aos="fade-up" data-aos-delay="400">Khám phá các linh kiện máy tính cao cấp từ Wistron với hiệu suất vượt trội và độ bền cao</p>
+                                    <span class="hero-badge" data-aos="fade-up" data-aos-delay="200"><?php echo htmlspecialchars($bannerSettings["hero_banner_{$i}_badge"]); ?></span>
+                                    <h1 class="hero-title" data-aos="fade-up" data-aos-delay="300"><?php echo $bannerSettings["hero_banner_{$i}_title"]; ?></h1>
+                                    <p class="hero-subtitle" data-aos="fade-up" data-aos-delay="400"><?php echo htmlspecialchars($bannerSettings["hero_banner_{$i}_subtitle"]); ?></p>
                                     <div data-aos="fade-up" data-aos-delay="500">
+                                        <?php if ($i % 2 == 1): ?>
                                         <a href="/views/user/pages/products.php?filter=new" class="btn btn-primary btn-lg me-2">Mua ngay</a>
                                         <a href="/views/user/pages/products.php" class="btn btn-outline-light btn-lg btn-hover-white">Xem thêm</a>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="swiper-slide">
-                        <div class="hero-slide" style="background-image: url('/assets/img/banners/hero-2.jpg');">
-                            <div class="container">
-                                <div class="hero-content" data-aos="fade-right">
-                                    <span class="hero-badge" data-aos="fade-up" data-aos-delay="200">Ưu đãi đặc biệt</span>
-                                    <h1 class="hero-title" data-aos="fade-up" data-aos-delay="300">Nâng cấp Gaming <br>tối ưu hiệu suất</h1>
-                                    <p class="hero-subtitle" data-aos="fade-up" data-aos-delay="400">Linh kiện cao cấp dành cho game thủ với hiệu năng xử lý mạnh mẽ và làm mát hiệu quả</p>
-                                    <div data-aos="fade-up" data-aos-delay="500">
+                                        <?php else: ?>
                                         <a href="/views/user/pages/products.php?filter=sale" class="btn btn-danger btn-lg animate__animated animate__fadeInUp animate__delay-2s">Xem ngay</a>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
+                    <?php endfor; ?>
                 </div>
+                <!-- Add pagination and navigation -->
                 <div class="swiper-pagination"></div>
-                <div class="swiper-button-next"></div>
                 <div class="swiper-button-prev"></div>
+                <div class="swiper-button-next"></div>
             </div>
         </div>
     </section>

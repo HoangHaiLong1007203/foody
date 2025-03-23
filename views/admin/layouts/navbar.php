@@ -7,6 +7,14 @@
   </div>
 
   <div class="navbar-nav-right d-flex align-items-center" id="navbar-collapse">
+    <!-- Logo -->
+    <div class="navbar-nav align-items-center d-none d-md-flex me-3">
+      <div class="nav-item d-flex align-items-center">
+        <img src="<?php echo $siteLogoPath; ?>" alt="<?php echo $siteName; ?>" height="24" class="me-2">
+        <span class="fw-bold d-none d-lg-inline"><?php echo $siteName; ?></span>
+      </div>
+    </div>
+    
     <!-- Search -->
     <div class="navbar-nav align-items-center">
       <div class="nav-item d-flex align-items-center">
@@ -26,7 +34,33 @@
       <li class="nav-item navbar-dropdown dropdown-user dropdown">
         <a class="nav-link dropdown-toggle hide-arrow" href="javascript:void(0);" data-bs-toggle="dropdown">
           <div class="avatar avatar-online">
-            <img src="/assets/admin/img/avatars/1.png" alt class="w-px-40 h-auto rounded-circle" />
+            <?php
+            $avatarPath = "/assets/admin/img/avatars/1.png"; // Default avatar
+            
+            // Get user avatar from database if available
+            if (isset($_SESSION['admin_user_id'])) {
+                try {
+                    // Make sure $pdo exists in this context
+                    if (!isset($pdo) && isset($conn)) {
+                        $pdo = $conn; // Use $conn if $pdo is not available
+                    }
+                    
+                    if (isset($pdo)) {
+                        $userId = $_SESSION['admin_user_id'];
+                        $avatarQuery = $pdo->prepare("SELECT avatar FROM Users WHERE user_id = ?");
+                        $avatarQuery->execute([$userId]);
+                        $user = $avatarQuery->fetch(PDO::FETCH_ASSOC);
+                        
+                        if ($user && !empty($user['avatar'])) {
+                            $avatarPath = $user['avatar'];
+                        }
+                    }
+                } catch (Exception $e) {
+                    // Silently fail - use default
+                }
+            }
+            ?>
+            <img src="<?php echo $avatarPath; ?>" alt class="w-px-40 h-auto rounded-circle" />
           </div>
         </a>
         <ul class="dropdown-menu dropdown-menu-end">
@@ -35,12 +69,12 @@
               <div class="d-flex">
                 <div class="flex-shrink-0 me-3">
                   <div class="avatar avatar-online">
-                    <img src="/assets/admin/img/avatars/1.png" alt class="w-px-40 h-auto rounded-circle" />
+                    <img src="<?php echo $avatarPath; ?>" alt class="w-px-40 h-auto rounded-circle" />
                   </div>
                 </div>
                 <div class="flex-grow-1">
-                  <span class="fw-semibold d-block"><?php echo $_SESSION['user_name'] ?? 'John Doe'; ?></span>
-                  <small class="text-muted"><?php echo $_SESSION['user_role'] ?? 'Admin'; ?></small>
+                  <span class="fw-semibold d-block"><?php echo $_SESSION['admin_user_name'] ?? 'Admin User'; ?></span>
+                  <small class="text-muted"><?php echo $_SESSION['admin_user_role'] ?? 'Admin'; ?></small>
                 </div>
               </div>
             </a>
@@ -49,13 +83,13 @@
             <div class="dropdown-divider"></div>
           </li>
           <li>
-            <a class="dropdown-item" href="profile.php">
+            <a class="dropdown-item" href="/views/admin/pages/profile.php">
               <i class="bx bx-user me-2"></i>
               <span class="align-middle">My Profile</span>
             </a>
           </li>
           <li>
-            <a class="dropdown-item" href="settings.php">
+            <a class="dropdown-item" href="/views/admin/settings.php">
               <i class="bx bx-cog me-2"></i>
               <span class="align-middle">Settings</span>
             </a>
@@ -64,7 +98,7 @@
             <div class="dropdown-divider"></div>
           </li>
           <li>
-            <a class="dropdown-item" href="logout.php">
+            <a class="dropdown-item" href="/views/admin/auth/logout.php">
               <i class="bx bx-power-off me-2"></i>
               <span class="align-middle">Log Out</span>
             </a>
