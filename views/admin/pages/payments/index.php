@@ -181,6 +181,13 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                             </button>
                         </li>
                         <li class="nav-item">
+                            <button class="nav-link" id="vnpay-tab" data-bs-toggle="tab" 
+                                data-bs-target="#vnpay" type="button" role="tab" 
+                                aria-controls="vnpay" aria-selected="false">
+                                <i class="bx bx-credit-card-front me-1"></i> VNPay
+                            </button>
+                        </li>
+                        <li class="nav-item">
                             <button class="nav-link" id="bank-accounts-tab" data-bs-toggle="tab" 
                                 data-bs-target="#bank-accounts" type="button" role="tab" 
                                 aria-controls="bank-accounts" aria-selected="false">
@@ -321,6 +328,85 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                                 <div class="col-sm-12 col-md-7">
                                     <div class="dataTables_paginate paging_simple_numbers">
                                         <ul class="pagination justify-content-end" id="transfers-pagination"></ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab VNPay -->
+                        <div class="tab-pane fade" id="vnpay" role="tabpanel">
+                            <div class="card">
+                                <div class="card-body">
+                                    <div class="row mb-3">
+                                        <div class="col-md-8">
+                                            <div class="input-group">
+                                                <span class="input-group-text"><i class="bx bx-search"></i></span>
+                                                <input type="text" class="form-control" id="vnpaySearchInput" placeholder="Tìm kiếm theo mã đơn hàng, mã giao dịch...">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="d-flex">
+                                                <select class="form-select me-2" id="vnpayStatusFilter">
+                                                    <option value="">Tất cả trạng thái</option>
+                                                    <option value="success">Thành công</option>
+                                                    <option value="failed">Thất bại</option>
+                                                    <option value="pending">Đang xử lý</option>
+                                                </select>
+                                                <button class="btn btn-primary" onclick="syncVnPayTransactions()">
+                                                    <i class="bx bx-sync me-1"></i> Đồng bộ
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="row mb-3">
+                                        <div class="col-md-4">
+                                            <div class="input-group">
+                                                <span class="input-group-text">Từ ngày</span>
+                                                <input type="date" class="form-control" id="vnpayDateFrom">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="input-group">
+                                                <span class="input-group-text">Đến ngày</span>
+                                                <input type="date" class="form-control" id="vnpayDateTo">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <button class="btn btn-primary w-100" onclick="loadVnPayTransactions(1)">
+                                                <i class="bx bx-filter-alt me-1"></i> Lọc giao dịch
+                                            </button>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="table-responsive">
+                                        <table class="table table-hover">
+                                            <thead>
+                                                <tr>
+                                                    <th>Mã giao dịch</th>
+                                                    <th>Mã đơn hàng</th>
+                                                    <th>Khách hàng</th>
+                                                    <th>Số tiền</th>
+                                                    <th>Ngân hàng</th>
+                                                    <th>Thời gian</th>
+                                                    <th>Trạng thái</th>
+                                                    <th>Thao tác</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="vnpayTransactionsTable">
+                                                <!-- Dữ liệu sẽ được load bằng JavaScript -->
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    
+                                    <!-- Pagination -->
+                                    <div class="d-flex justify-content-between align-items-center mt-3">
+                                        <div id="vnpayPaginationInfo">Hiển thị 0-0 trên tổng số 0</div>
+                                        <div>
+                                            <ul class="pagination" id="vnpayPagination">
+                                                <!-- Phân trang sẽ được tạo bằng JavaScript -->
+                                            </ul>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -500,6 +586,9 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
 // Biến toàn cục
 let currentTransferId = 0;
 let qrImageBase64 = '';
+
+// Biến để lưu thông tin giao dịch VNPay đang xem
+let currentVnpayTransaction = null;
 
 // Hàm debounce
 function debounce(func, wait) {
@@ -1740,4 +1829,479 @@ async function updateOrderStatus(orderId, status) {
         // Ghi log lỗi nhưng không hiện thông báo để tránh nhầm lẫn với thông báo chính
     }
 }
+
+// Load danh sách giao dịch VNPay
+async function loadVnPayTransactions(page = 1) {
+    try {
+        showLoading();
+        
+        const search = document.getElementById('vnpaySearchInput').value;
+        const status = document.getElementById('vnpayStatusFilter').value;
+        const dateFrom = document.getElementById('vnpayDateFrom').value;
+        const dateTo = document.getElementById('vnpayDateTo').value;
+        const limit = 10;
+        
+        // Gọi API để lấy danh sách giao dịch VNPay
+        const response = await fetch(`/api/payments.php?action=list-transactions&page=${page}&limit=${limit}&search=${encodeURIComponent(search)}&status=${status}&provider=vnpay&date_from=${dateFrom}&date_to=${dateTo}`);
+        const data = await response.json();
+        
+        if (data.status !== 'success') {
+            throw new Error(data.message || 'Không thể tải danh sách giao dịch VNPay');
+        }
+        
+        // Render bảng
+        const tbody = document.getElementById('vnpayTransactionsTable');
+        
+        if (!data.data || data.data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" class="text-center">Không có giao dịch VNPay nào</td></tr>`;
+        } else {
+            tbody.innerHTML = data.data.map(transaction => {
+                const statusBadge = {
+                    'success': 'bg-success',
+                    'failed': 'bg-danger',
+                    'pending': 'bg-warning',
+                    'refunded': 'bg-info',
+                    'partial_refund': 'bg-info'
+                };
+                
+                const statusText = {
+                    'success': 'Thành công',
+                    'failed': 'Thất bại',
+                    'pending': 'Đang xử lý',
+                    'refunded': 'Đã hoàn tiền',
+                    'partial_refund': 'Hoàn tiền một phần'
+                };
+                
+                return `
+                    <tr>
+                        <td>${transaction.provider_transaction_id || 'N/A'}</td>
+                        <td><a href="/views/admin/pages/orders/detail.php?id=${transaction.order_id}" target="_blank">${transaction.order_code || 'N/A'}</a></td>
+                        <td>
+                            <div class="d-flex flex-column">
+                                <span>${transaction.first_name && transaction.last_name ? `${transaction.first_name} ${transaction.last_name}` : transaction.username || 'N/A'}</span>
+                                <small class="text-muted">${transaction.email || 'N/A'}</small>
+                            </div>
+                        </td>
+                        <td>${formatPrice(transaction.amount)}</td>
+                        <td>${transaction.bank_code || 'N/A'}</td>
+                        <td>${formatDate(transaction.transaction_date)}</td>
+                        <td><span class="badge ${statusBadge[transaction.status] || 'bg-secondary'}">${statusText[transaction.status] || transaction.status}</span></td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-info" onclick="showVnPayDetail(${transaction.transaction_id})">
+                                <i class="bx bx-info-circle"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+        
+        // Cập nhật phân trang
+        updateVnPayPagination(data.pagination);
+        
+    } catch (error) {
+        showAlert('error', error.message || 'Không thể tải danh sách giao dịch VNPay');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Hiển thị chi tiết giao dịch VNPay
+async function showVnPayDetail(transactionId) {
+    try {
+        showLoading();
+        
+        // Gọi API để lấy chi tiết giao dịch
+        const response = await fetch(`/api/payments.php?action=get-transaction&id=${transactionId}`);
+        const data = await response.json();
+        
+        if (data.status !== 'success') {
+            throw new Error(data.message || 'Không thể tải chi tiết giao dịch VNPay');
+        }
+        
+        const transaction = data.data;
+        currentVnpayTransaction = transaction;
+        
+        // Parse rawResponse để hiển thị chi tiết giao dịch
+        let rawData = {};
+        if (transaction.raw_response) {
+            try {
+                rawData = JSON.parse(transaction.raw_response);
+            } catch (e) {
+                console.error('Lỗi parse raw_response:', e);
+                rawData = {};
+            }
+        }
+        
+        // Render nội dung modal
+        const modalContent = document.getElementById('vnpayDetailContent');
+        
+        modalContent.innerHTML = `
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card border mb-3">
+                        <div class="card-header bg-light">
+                            <h6 class="mb-0"><i class="bx bx-receipt text-primary me-1"></i> Thông tin giao dịch</h6>
+                        </div>
+                        <div class="card-body">
+                            <table class="table table-bordered mb-0">
+                                <tr>
+                                    <th width="40%">Mã giao dịch VNPay</th>
+                                    <td>${transaction.provider_transaction_id || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Mã đơn hàng</th>
+                                    <td>
+                                        <a href="/views/admin/pages/orders/detail.php?id=${transaction.order_id}" target="_blank" class="text-primary fw-bold">
+                                            ${transaction.order_code || 'N/A'}
+                                        </a>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Trạng thái đơn hàng</th>
+                                    <td>
+                                        <span class="badge bg-${getOrderStatusBadge(transaction.order_status)}">
+                                            ${getOrderStatusText(transaction.order_status)}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Trạng thái thanh toán</th>
+                                    <td>
+                                        <span class="badge bg-${getPaymentStatusBadge(transaction.payment_status)}">
+                                            ${getPaymentStatusText(transaction.payment_status)}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Số tiền</th>
+                                    <td>${formatPrice(transaction.amount)}</td>
+                                </tr>
+                                <tr>
+                                    <th>Ngân hàng</th>
+                                    <td>${transaction.bank_code || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Thời gian giao dịch</th>
+                                    <td>${formatDate(transaction.transaction_date)}</td>
+                                </tr>
+                                <tr>
+                                    <th>Trạng thái giao dịch</th>
+                                    <td>
+                                        <span class="badge ${transaction.status === 'success' ? 'bg-success' : (transaction.status === 'failed' ? 'bg-danger' : 'bg-warning')}">
+                                            ${transaction.status === 'success' ? 'Thành công' : (transaction.status === 'failed' ? 'Thất bại' : 'Đang xử lý')}
+                                        </span>
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card border mb-3">
+                        <div class="card-header bg-light">
+                            <h6 class="mb-0"><i class="bx bx-user text-primary me-1"></i> Thông tin khách hàng</h6>
+                        </div>
+                        <div class="card-body">
+                            <table class="table table-bordered mb-0">
+                                <tr>
+                                    <th width="40%">Tên khách hàng</th>
+                                    <td>${transaction.first_name && transaction.last_name ? `${transaction.first_name} ${transaction.last_name}` : transaction.username || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Email</th>
+                                    <td>${transaction.email || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Tài khoản</th>
+                                    <td>${transaction.username || 'N/A'}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-12">
+                    <div class="card border mb-3">
+                        <div class="card-header bg-light">
+                            <h6 class="mb-0"><i class="bx bx-code-alt text-primary me-1"></i> Dữ liệu giao dịch</h6>
+                        </div>
+                        <div class="card-body">
+                            <pre class="bg-light p-3 rounded">${formatJsonPretty(rawData)}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            ${transaction.response_message ? `
+            <div class="row">
+                <div class="col-12">
+                    <div class="alert alert-info">
+                        <h6 class="mb-1"><i class="bx bx-info-circle me-1"></i> Ghi chú giao dịch</h6>
+                        <p class="mb-0">${transaction.response_message}</p>
+                    </div>
+                </div>
+            </div>
+            ` : ''}
+        `;
+        
+        // Đặt giá trị mặc định cho các select box
+        document.getElementById('vnpayOrderStatusSelect').value = '';
+        document.getElementById('vnpayPaymentStatusSelect').value = '';
+        document.getElementById('vnpayAdminNote').value = '';
+        
+        // Lưu trữ thông tin đơn hàng vào data attribute của modal
+        const modal = document.getElementById('vnpayDetailModal');
+        modal.setAttribute('data-order-id', transaction.order_id);
+        modal.setAttribute('data-order-code', transaction.order_code);
+        modal.setAttribute('data-transaction-id', transaction.transaction_id);
+        
+        // Hiển thị modal
+        const vnpayModal = new bootstrap.Modal(document.getElementById('vnpayDetailModal'));
+        vnpayModal.show();
+        
+    } catch (error) {
+        showAlert('error', error.message || 'Không thể tải chi tiết giao dịch VNPay');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Cập nhật thông tin giao dịch VNPay
+async function updateVnPayTransaction() {
+    try {
+        showLoading();
+        
+        const modal = document.getElementById('vnpayDetailModal');
+        const orderId = modal.getAttribute('data-order-id');
+        const orderCode = modal.getAttribute('data-order-code');
+        const transactionId = modal.getAttribute('data-transaction-id');
+        const orderStatus = document.getElementById('vnpayOrderStatusSelect').value;
+        const paymentStatus = document.getElementById('vnpayPaymentStatusSelect').value;
+        const adminNote = document.getElementById('vnpayAdminNote').value;
+        
+        if (!currentVnpayTransaction || !currentVnpayTransaction.raw_response) {
+            throw new Error('Không có dữ liệu giao dịch để cập nhật');
+        }
+        
+        // Parse dữ liệu giao dịch
+        let transactionData;
+        try {
+            if (typeof currentVnpayTransaction.raw_response === 'string') {
+                transactionData = JSON.parse(currentVnpayTransaction.raw_response);
+            } else {
+                transactionData = currentVnpayTransaction.raw_response;
+            }
+        } catch (e) {
+            console.error('Lỗi parse dữ liệu giao dịch:', e);
+            transactionData = {};
+        }
+        
+        // Cập nhật giao dịch VNPay
+        const response = await fetch('/api/payments.php?action=sync-vnpay-transaction', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                order_code: orderCode,
+                transaction_data: transactionData,
+                admin_note: adminNote,
+                update_order_status: !!orderStatus,
+                order_status: orderStatus
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.status !== 'success') {
+            throw new Error(result.message || 'Không thể cập nhật giao dịch VNPay');
+        }
+        
+        // Nếu có cập nhật trạng thái thanh toán
+        if (paymentStatus) {
+            try {
+                await updatePaymentStatus(orderId, paymentStatus);
+            } catch (error) {
+                console.error('Lỗi khi cập nhật trạng thái thanh toán:', error);
+                // Tiếp tục nhưng ghi nhật ký lỗi
+            }
+        }
+        
+        // Đóng modal
+        const vnpayModal = bootstrap.Modal.getInstance(document.getElementById('vnpayDetailModal'));
+        vnpayModal.hide();
+        
+        // Hiển thị thông báo thành công
+        showAlert('success', 'Đã cập nhật thông tin giao dịch VNPay thành công');
+        
+        // Tải lại danh sách
+        loadVnPayTransactions(1);
+        
+    } catch (error) {
+        showAlert('error', error.message || 'Không thể cập nhật giao dịch VNPay');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Đồng bộ lại tất cả giao dịch VNPay
+function syncVnPayTransactions() {
+    // Hiển thị modal xác nhận
+    Swal.fire({
+        title: 'Đồng bộ giao dịch VNPay',
+        text: 'Bạn có chắc chắn muốn đồng bộ lại toàn bộ giao dịch VNPay?',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Đồng bộ',
+        cancelButtonText: 'Hủy',
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33'
+    }).then(async (result) => {
+        if (result.isConfirmed) {
+            try {
+                showLoading();
+                
+                // Gọi API để đồng bộ giao dịch
+                const response = await fetch('/api/payments.php?action=sync-all-vnpay-transactions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        limit: 100, // Giới hạn số lượng giao dịch cần đồng bộ
+                        days: 30 // Giới hạn thời gian giao dịch (30 ngày gần nhất)
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.status !== 'success') {
+                    throw new Error(result.message || 'Không thể đồng bộ giao dịch VNPay');
+                }
+                
+                // Hiển thị thông báo thành công
+                showAlert('success', `Đã đồng bộ ${result.synced_count || 0} giao dịch VNPay thành công`);
+                
+                // Tải lại danh sách
+                loadVnPayTransactions(1);
+                
+            } catch (error) {
+                showAlert('error', error.message || 'Không thể đồng bộ giao dịch VNPay');
+            } finally {
+                hideLoading();
+            }
+        }
+    });
+}
+
+// Cập nhật phân trang VNPay
+function updateVnPayPagination(pagination) {
+    // Cập nhật thông tin phân trang
+    const info = document.getElementById('vnpayPaginationInfo');
+    const start = ((pagination.page - 1) * pagination.limit) + 1;
+    const end = Math.min(start + pagination.limit - 1, pagination.total);
+    info.textContent = `Hiển thị ${start} đến ${end} trên tổng số ${pagination.total} giao dịch`;
+    
+    // Cập nhật phân trang
+    const paginationEl = document.getElementById('vnpayPagination');
+    let html = '';
+    
+    // Nút Previous
+    html += `
+        <li class="page-item ${pagination.page === 1 ? 'disabled' : ''}">
+            <a class="page-link" href="javascript:void(0);" onclick="loadVnPayTransactions(${pagination.page - 1})">
+                <i class="bx bx-chevron-left"></i>
+            </a>
+        </li>
+    `;
+    
+    // Các trang
+    let startPage = Math.max(1, pagination.page - 2);
+    let endPage = Math.min(pagination.total_pages, pagination.page + 2);
+    
+    // Luôn hiển thị trang đầu
+    if (startPage > 1) {
+        html += `
+            <li class="page-item">
+                <a class="page-link" href="javascript:void(0);" onclick="loadVnPayTransactions(1)">1</a>
+            </li>
+        `;
+        
+        if (startPage > 2) {
+            html += `<li class="page-item disabled"><a class="page-link">...</a></li>`;
+        }
+    }
+    
+    // Các trang giữa
+    for (let i = startPage; i <= endPage; i++) {
+        html += `
+            <li class="page-item ${i === pagination.page ? 'active' : ''}">
+                <a class="page-link" href="javascript:void(0);" onclick="loadVnPayTransactions(${i})">${i}</a>
+            </li>
+        `;
+    }
+    
+    // Luôn hiển thị trang cuối
+    if (endPage < pagination.total_pages) {
+        if (endPage < pagination.total_pages - 1) {
+            html += `<li class="page-item disabled"><a class="page-link">...</a></li>`;
+        }
+        
+        html += `
+            <li class="page-item">
+                <a class="page-link" href="javascript:void(0);" onclick="loadVnPayTransactions(${pagination.total_pages})">${pagination.total_pages}</a>
+            </li>
+        `;
+    }
+    
+    // Nút Next
+    html += `
+        <li class="page-item ${pagination.page === pagination.total_pages ? 'disabled' : ''}">
+            <a class="page-link" href="javascript:void(0);" onclick="loadVnPayTransactions(${pagination.page + 1})">
+                <i class="bx bx-chevron-right"></i>
+            </a>
+        </li>
+    `;
+    
+    paginationEl.innerHTML = html;
+}
+
+// Format JSON cho dễ đọc
+function formatJsonPretty(json) {
+    try {
+        if (typeof json === 'string') {
+            json = JSON.parse(json);
+        }
+        return JSON.stringify(json, null, 2);
+    } catch (e) {
+        console.error('Lỗi format JSON:', e);
+        return JSON.stringify(json);
+    }
+}
+
+// Khởi tạo các sự kiện khi trang được tải
+document.addEventListener('DOMContentLoaded', function() {
+    // Thêm event listeners cho tab VNPay
+    document.querySelector('button[data-bs-target="#vnpay-tab"]').addEventListener('click', function() {
+        // Tải dữ liệu VNPay khi tab được chọn
+        loadVnPayTransactions(1);
+    });
+    
+    // Thêm event listener cho input tìm kiếm VNPay
+    document.getElementById('vnpaySearchInput').addEventListener('input', debounce(() => loadVnPayTransactions(1), 500));
+    
+    // Thêm event listener cho dropdown trạng thái VNPay
+    document.getElementById('vnpayStatusFilter').addEventListener('change', () => loadVnPayTransactions(1));
+    
+    // Thiết lập ngày mặc định cho bộ lọc VNPay
+    const today = new Date();
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(today.getDate() - 30);
+    
+    document.getElementById('vnpayDateFrom').valueAsDate = thirtyDaysAgo;
+    document.getElementById('vnpayDateTo').valueAsDate = today;
+});
 </script>

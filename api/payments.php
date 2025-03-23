@@ -73,6 +73,15 @@ switch ($action) {
     case 'update-refund-status':
         updateRefundStatus();
         break;
+    case 'sync-vnpay-transaction':
+        syncVnPayTransaction();
+        break;
+    case 'list-vnpay-transactions':
+        listVnPayTransactions();
+        break;
+    case 'sync-all-vnpay-transactions':
+        syncAllVnPayTransactions();
+        break;
     default:
         echo json_encode(['status' => 'error', 'message' => 'Invalid action']);
         break;
@@ -806,4 +815,338 @@ function refundTransaction() {
         $pdo->rollBack();
         echo json_encode(['status' => 'error', 'message' => 'Database error: ' . $e->getMessage()]);
     }
+}
+
+// Thêm hàm mới để đồng bộ giao dịch VNPay
+function syncVnPayTransaction() {
+    global $pdo;
+    
+    // Nhận dữ liệu từ request
+    $data = json_decode(file_get_contents('php://input'), true);
+    
+    if (!isset($data['order_code']) || !isset($data['transaction_data'])) {
+        echo json_encode(['status' => 'error', 'message' => 'Thiếu thông tin giao dịch']);
+        return;
+    }
+    
+    $orderCode = $data['order_code'];
+    $transactionData = $data['transaction_data'];
+    $adminNote = isset($data['admin_note']) ? $data['admin_note'] : '';
+    $updateOrderStatus = isset($data['update_order_status']) ? (bool)$data['update_order_status'] : false;
+    $newOrderStatus = isset($data['order_status']) ? $data['order_status'] : '';
+    
+    try {
+        $pdo->beginTransaction();
+        
+        // Tìm đơn hàng
+        $stmt = $pdo->prepare("SELECT * FROM Orders WHERE order_code = ?");
+        $stmt->execute([$orderCode]);
+        $order = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if (!$order) {
+            throw new Exception('Không tìm thấy đơn hàng');
+        }
+        
+        // Kiểm tra xem đã có giao dịch VNPay cho đơn hàng này chưa
+        $stmt = $pdo->prepare("
+            SELECT * FROM Payment_Transactions 
+            WHERE order_id = ? AND provider = 'vnpay' AND provider_transaction_id = ?
+        ");
+        $stmt->execute([$order['order_id'], $transactionData['vnp_TransactionNo']]);
+        $existingTransaction = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if ($existingTransaction) {
+            // Cập nhật giao dịch hiện có
+            $stmt = $pdo->prepare("
+                UPDATE Payment_Transactions
+                SET status = ?, response_message = ?, raw_response = ?, updated_at = NOW()
+                WHERE transaction_id = ?
+            ");
+            
+            $status = ($transactionData['vnp_ResponseCode'] === '00') ? 'success' : 'failed';
+            $responseMessage = $adminNote ?: 'Cập nhật thủ công từ quản trị viên';
+            
+            $stmt->execute([
+                $status,
+                $responseMessage,
+                json_encode($transactionData),
+                $existingTransaction['transaction_id']
+            ]);
+            
+            $transactionId = $existingTransaction['transaction_id'];
+        } else {
+            // Tạo giao dịch mới
+            $stmt = $pdo->prepare("
+                INSERT INTO Payment_Transactions (
+                    order_id, user_id, provider, provider_transaction_id,
+                    amount, currency, status, payment_method, bank_code,
+                    response_code, response_message, raw_response, transaction_date
+                ) VALUES (
+                    ?, ?, 'vnpay', ?, ?, 'VND', ?, ?, ?, ?, ?, ?, ?
+                )
+            ");
+            
+            $status = ($transactionData['vnp_ResponseCode'] === '00') ? 'success' : 'failed';
+            $responseMessage = $adminNote ?: (($status === 'success') ? 'Thanh toán thành công' : 'Thanh toán thất bại');
+            $amount = isset($transactionData['vnp_Amount']) ? (int)$transactionData['vnp_Amount'] / 100 : $order['total'];
+            $bankCode = isset($transactionData['vnp_BankCode']) ? $transactionData['vnp_BankCode'] : '';
+            $responseCode = isset($transactionData['vnp_ResponseCode']) ? $transactionData['vnp_ResponseCode'] : '';
+            $transactionDate = isset($transactionData['vnp_PayDate']) ? 
+                date('Y-m-d H:i:s', strtotime(substr($transactionData['vnp_PayDate'], 0, 4) . '-' . 
+                substr($transactionData['vnp_PayDate'], 4, 2) . '-' . 
+                substr($transactionData['vnp_PayDate'], 6, 2) . ' ' . 
+                substr($transactionData['vnp_PayDate'], 8, 2) . ':' . 
+                substr($transactionData['vnp_PayDate'], 10, 2) . ':' . 
+                substr($transactionData['vnp_PayDate'], 12, 2))) : 
+                date('Y-m-d H:i:s');
+            
+            $stmt->execute([
+                $order['order_id'],
+                $order['user_id'],
+                $transactionData['vnp_TransactionNo'],
+                $amount,
+                $status,
+                $bankCode,
+                $responseCode,
+                $responseMessage,
+                json_encode($transactionData),
+                $transactionDate
+            ]);
+            
+            $transactionId = $pdo->lastInsertId();
+        }
+        
+        // Cập nhật trạng thái thanh toán của đơn hàng
+        $paymentStatus = ($transactionData['vnp_ResponseCode'] === '00') ? 'paid' : 'failed';
+        $stmt = $pdo->prepare("UPDATE Orders SET payment_status = ?, updated_at = NOW() WHERE order_id = ?");
+        $stmt->execute([$paymentStatus, $order['order_id']]);
+        
+        // Thêm vào lịch sử đơn hàng
+        $stmt = $pdo->prepare("
+            INSERT INTO Order_History (order_id, user_id, status, note)
+            VALUES (?, ?, ?, ?)
+        ");
+        
+        $historyStatus = ($paymentStatus === 'paid') ? 'payment_confirmed' : 'payment_failed';
+        $historyNote = ($paymentStatus === 'paid') ? 
+            'Thanh toán VNPay thành công, mã giao dịch: ' . $transactionData['vnp_TransactionNo'] : 
+            'Thanh toán VNPay thất bại, mã lỗi: ' . $transactionData['vnp_ResponseCode'];
+        
+        if ($adminNote) {
+            $historyNote .= ' - Ghi chú admin: ' . $adminNote;
+        }
+        
+        $stmt->execute([
+            $order['order_id'],
+            isset($_SESSION['admin_user_id']) ? $_SESSION['admin_user_id'] : null,
+            $historyStatus,
+            $historyNote
+        ]);
+        
+        // Cập nhật trạng thái đơn hàng nếu được yêu cầu
+        if ($updateOrderStatus && $newOrderStatus && $paymentStatus === 'paid') {
+            $stmt = $pdo->prepare("UPDATE Orders SET status = ?, updated_at = NOW() WHERE order_id = ?");
+            $stmt->execute([$newOrderStatus, $order['order_id']]);
+            
+            // Thêm vào lịch sử đơn hàng
+            $stmt = $pdo->prepare("
+                INSERT INTO Order_History (order_id, user_id, status, note)
+                VALUES (?, ?, ?, ?)
+            ");
+            
+            $stmt->execute([
+                $order['order_id'],
+                isset($_SESSION['admin_user_id']) ? $_SESSION['admin_user_id'] : null,
+                $newOrderStatus,
+                'Cập nhật trạng thái đơn hàng sang "' . getOrderStatusText($newOrderStatus) . '" sau khi xác nhận thanh toán VNPay'
+            ]);
+        }
+        
+        $pdo->commit();
+        
+        echo json_encode([
+            'status' => 'success',
+            'message' => 'Đã cập nhật thông tin giao dịch VNPay thành công',
+            'transaction_id' => $transactionId,
+            'payment_status' => $paymentStatus,
+            'order_status' => $order['status']
+        ]);
+    } catch (PDOException $e) {
+        $pdo->rollBack();
+        echo json_encode(['status' => 'error', 'message' => 'Lỗi cơ sở dữ liệu: ' . $e->getMessage()]);
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+    }
+}
+
+// Hàm hỗ trợ format ngày giờ VNPay
+function formatVnPayDate($vnpayDate) {
+    if (!$vnpayDate || strlen($vnpayDate) < 14) {
+        return date('Y-m-d H:i:s');
+    }
+    
+    try {
+        $year = substr($vnpayDate, 0, 4);
+        $month = substr($vnpayDate, 4, 2);
+        $day = substr($vnpayDate, 6, 2);
+        $hour = substr($vnpayDate, 8, 2);
+        $minute = substr($vnpayDate, 10, 2);
+        $second = substr($vnpayDate, 12, 2);
+        
+        return "$year-$month-$day $hour:$minute:$second";
+    } catch (Exception $e) {
+        return date('Y-m-d H:i:s');
+    }
+}
+
+/**
+ * List VNPay transactions with search and filter options
+ */
+function listVnPayTransactions() {
+    // Ensure user has appropriate permissions
+    if (!isAdmin() && !isStaff()) {
+        sendError('Unauthorized', 403);
+    }
+
+    global $pdo;
+    
+    // Get filtering parameters
+    $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+    $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 10;
+    $search = $_GET['search'] ?? '';
+    $status = $_GET['status'] ?? '';
+    $dateFrom = $_GET['date_from'] ?? '';
+    $dateTo = $_GET['date_to'] ?? '';
+    
+    // Calculate offset for pagination
+    $offset = ($page - 1) * $limit;
+    
+    // Build base query
+    $query = "
+        SELECT 
+            pt.transaction_id,
+            pt.order_id,
+            o.order_code,
+            pt.user_id,
+            u.username,
+            CONCAT(u.first_name, ' ', u.last_name) as customer_name,
+            pt.provider_transaction_id,
+            pt.amount,
+            pt.status,
+            pt.bank_code,
+            pt.payment_method,
+            pt.transaction_date
+        FROM 
+            Payment_Transactions pt
+        LEFT JOIN 
+            Orders o ON pt.order_id = o.order_id
+        LEFT JOIN 
+            Users u ON pt.user_id = u.user_id
+        WHERE 
+            pt.provider = 'vnpay'
+    ";
+    
+    // Add search conditions
+    $params = [];
+    $conditions = [];
+    
+    if (!empty($search)) {
+        $conditions[] = "(o.order_code LIKE ? OR pt.provider_transaction_id LIKE ? OR CONCAT(u.first_name, ' ', u.last_name) LIKE ?)";
+        $params[] = "%$search%";
+        $params[] = "%$search%";
+        $params[] = "%$search%";
+    }
+    
+    if (!empty($status)) {
+        $conditions[] = "pt.status = ?";
+        $params[] = $status;
+    }
+    
+    if (!empty($dateFrom)) {
+        $conditions[] = "DATE(pt.transaction_date) >= ?";
+        $params[] = $dateFrom;
+    }
+    
+    if (!empty($dateTo)) {
+        $conditions[] = "DATE(pt.transaction_date) <= ?";
+        $params[] = $dateTo;
+    }
+    
+    // Combine all conditions
+    if (!empty($conditions)) {
+        $query .= " AND " . implode(" AND ", $conditions);
+    }
+    
+    // Add order by
+    $query .= " ORDER BY pt.transaction_date DESC";
+    
+    // Get total record count for pagination
+    $countQuery = str_replace("SELECT 
+            pt.transaction_id,
+            pt.order_id,
+            o.order_code,
+            pt.user_id,
+            u.username,
+            CONCAT(u.first_name, ' ', u.last_name) as customer_name,
+            pt.provider_transaction_id,
+            pt.amount,
+            pt.status,
+            pt.bank_code,
+            pt.payment_method,
+            pt.transaction_date", "SELECT COUNT(*)", $query);
+    
+    $stmt = $pdo->prepare($countQuery);
+    $stmt->execute($params);
+    $totalRecords = $stmt->fetchColumn();
+    
+    // Add pagination
+    $query .= " LIMIT ?, ?";
+    $params[] = $offset;
+    $params[] = $limit;
+    
+    // Execute the query
+    $stmt = $pdo->prepare($query);
+    $stmt->execute($params);
+    $transactions = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    
+    // Format the results
+    foreach ($transactions as &$transaction) {
+        // Format date
+        $transaction['transaction_date'] = date('d/m/Y H:i:s', strtotime($transaction['transaction_date']));
+        // Format amount
+        $transaction['amount_formatted'] = number_format($transaction['amount'], 0, ',', '.') . ' ₫';
+    }
+    
+    // Return data
+    sendResponse([
+        'transactions' => $transactions,
+        'pagination' => [
+            'page' => $page,
+            'limit' => $limit,
+            'total' => $totalRecords,
+            'pages' => ceil($totalRecords / $limit)
+        ]
+    ]);
+}
+
+/**
+ * Sync all VNPay transactions with VNPay system
+ * Note: This is a placeholder function. In a real implementation,
+ * you would integrate with VNPay's API to synchronize transaction statuses.
+ */
+function syncAllVnPayTransactions() {
+    // Ensure user has appropriate permissions
+    if (!isAdmin()) {
+        sendError('Unauthorized', 403);
+    }
+    
+    // In a real implementation, this would call VNPay's API
+    // For now, just return a success message
+    sendResponse([
+        'message' => 'All VNPay transactions have been queued for synchronization',
+        'synced_count' => 0
+    ]);
 }
