@@ -233,6 +233,10 @@ try {
                     ");
                     $stmt->execute([$orderId, $_SESSION['user_id']]);
                     
+                    // Gửi email xác nhận đơn hàng
+                    require_once __DIR__ . '/../../../utils/mail_helper.php';
+                    $emailSent = sendOrderConfirmationEmail($user['email'], $orderId, $orderCode, $cartItems, $cartSubtotal, $shippingFee, $couponDiscount, $cartTotal, $shippingAddress, $paymentMethod, $shippingMethodName);
+                    
                     // Commit transaction
                     $pdo->commit();
                     
@@ -385,6 +389,118 @@ function createVnPayUrl($orderCode, $amount) {
     }
     
     return $vnp_Url;
+}
+
+// Thêm hàm gửi email xác nhận đơn hàng
+function sendOrderConfirmationEmail($email, $orderId, $orderCode, $cartItems, $subtotal, $shippingFee, $discount, $total, $address, $paymentMethod, $shippingMethodName) {
+    // Các phương thức thanh toán hiển thị người dùng thân thiện
+    $paymentMethodNames = [
+        'cod' => 'Thanh toán khi nhận hàng (COD)',
+        'bank_transfer' => 'Chuyển khoản ngân hàng',
+        'vnpay' => 'Thanh toán qua VNPay',
+        'momo' => 'Thanh toán qua MoMo'
+    ];
+    
+    $paymentMethodDisplay = isset($paymentMethodNames[$paymentMethod]) ? $paymentMethodNames[$paymentMethod] : $paymentMethod;
+    
+    // Tạo bảng sản phẩm
+    $productTable = '<table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+        <thead>
+            <tr style="background-color: #f8f9fa;">
+                <th style="padding: 10px; text-align: left; border-bottom: 1px solid #dee2e6;">Sản phẩm</th>
+                <th style="padding: 10px; text-align: center; border-bottom: 1px solid #dee2e6;">Số lượng</th>
+                <th style="padding: 10px; text-align: right; border-bottom: 1px solid #dee2e6;">Giá</th>
+                <th style="padding: 10px; text-align: right; border-bottom: 1px solid #dee2e6;">Tổng</th>
+            </tr>
+        </thead>
+        <tbody>';
+    
+    foreach ($cartItems as $item) {
+        $itemName = $item['product_name'];
+        if (!empty($item['variant_name'])) {
+            $itemName .= ' - ' . $item['variant_name'];
+        }
+        
+        $itemTotal = $item['unit_price'] * $item['quantity'];
+        
+        $productTable .= '<tr>
+            <td style="padding: 10px; border-bottom: 1px solid #eee;">' . htmlspecialchars($itemName) . '</td>
+            <td style="padding: 10px; text-align: center; border-bottom: 1px solid #eee;">' . $item['quantity'] . '</td>
+            <td style="padding: 10px; text-align: right; border-bottom: 1px solid #eee;">' . number_format($item['unit_price'], 0, ',', '.') . '₫</td>
+            <td style="padding: 10px; text-align: right; border-bottom: 1px solid #eee;">' . number_format($itemTotal, 0, ',', '.') . '₫</td>
+        </tr>';
+    }
+    
+    $productTable .= '</tbody></table>';
+    
+    // Tạo bảng tóm tắt đơn hàng
+    $orderSummary = '<table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+        <tr>
+            <td style="padding: 10px; text-align: left;">Tạm tính</td>
+            <td style="padding: 10px; text-align: right;">' . number_format($subtotal, 0, ',', '.') . '₫</td>
+        </tr>';
+    
+    if ($discount > 0) {
+        $orderSummary .= '<tr>
+            <td style="padding: 10px; text-align: left;">Giảm giá</td>
+            <td style="padding: 10px; text-align: right; color: #dc3545;">-' . number_format($discount, 0, ',', '.') . '₫</td>
+        </tr>';
+    }
+    
+    $orderSummary .= '<tr>
+            <td style="padding: 10px; text-align: left;">Phí vận chuyển</td>
+            <td style="padding: 10px; text-align: right;">' . number_format($shippingFee, 0, ',', '.') . '₫</td>
+        </tr>
+        <tr style="font-weight: bold; background-color: #f8f9fa;">
+            <td style="padding: 10px; text-align: left; border-top: 2px solid #dee2e6;">Tổng cộng</td>
+            <td style="padding: 10px; text-align: right; border-top: 2px solid #dee2e6; color: #dc3545;">' . number_format($total, 0, ',', '.') . '₫</td>
+        </tr>
+    </table>';
+    
+    // Địa chỉ giao hàng
+    $shippingAddressHtml = '<p><strong>Người nhận:</strong> ' . htmlspecialchars($address['receiver_name']) . '</p>
+    <p><strong>Số điện thoại:</strong> ' . htmlspecialchars($address['receiver_phone']) . '</p>
+    <p><strong>Địa chỉ:</strong> ' . htmlspecialchars($address['address_detail']) . ', ' . 
+        htmlspecialchars($address['ward']) . ', ' . 
+        htmlspecialchars($address['district']) . ', ' . 
+        htmlspecialchars($address['province']) . '</p>';
+    
+    // Tạo nội dung email
+    $subject = 'Xác nhận đơn hàng #' . $orderCode . ' - WebSaler';
+    
+    $message = '<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 5px;">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <h2 style="color: #3f51b5; margin: 0;">Cảm ơn bạn đã đặt hàng!</h2>
+            <p>Đơn hàng của bạn đã được xác nhận.</p>
+        </div>
+        
+        <div style="margin-bottom: 20px; background-color: #f8f9fa; padding: 15px; border-radius: 5px;">
+            <p style="margin: 5px 0;"><strong>Mã đơn hàng:</strong> #' . $orderCode . '</p>
+            <p style="margin: 5px 0;"><strong>Ngày đặt:</strong> ' . date('d/m/Y H:i') . '</p>
+            <p style="margin: 5px 0;"><strong>Phương thức thanh toán:</strong> ' . $paymentMethodDisplay . '</p>
+            <p style="margin: 5px 0;"><strong>Phương thức vận chuyển:</strong> ' . $shippingMethodName . '</p>
+        </div>
+        
+        <h3 style="margin-top: 30px; margin-bottom: 15px; color: #333;">Chi tiết đơn hàng</h3>
+        ' . $productTable . '
+        
+        <h3 style="margin-top: 30px; margin-bottom: 15px; color: #333;">Tóm tắt thanh toán</h3>
+        ' . $orderSummary . '
+        
+        <h3 style="margin-top: 30px; margin-bottom: 15px; color: #333;">Địa chỉ giao hàng</h3>
+        <div style="background-color: #f8f9fa; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+            ' . $shippingAddressHtml . '
+        </div>
+        
+        <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; text-align: center; color: #666; font-size: 14px;">
+            <p>Nếu bạn có bất kỳ câu hỏi nào về đơn hàng, vui lòng liên hệ với chúng tôi qua email support@websaler.com hoặc gọi số (123) 456-7890.</p>
+            <p>Trân trọng,<br>Đội ngũ WebSaler</p>
+        </div>
+    </div>';
+    
+    // Gửi email
+    require_once __DIR__ . '/../../../utils/mail_helper.php';
+    return sendEmail($email, $subject, $message);
 }
 
 // Thiết lập tiêu đề trang

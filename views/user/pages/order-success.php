@@ -236,6 +236,21 @@ try {
         }
     }
     
+    // Sau khi lấy thông tin đơn hàng thành công
+
+    // Gửi email cảm ơn nếu đơn hàng đã hoàn tất
+    if ($order['status'] === 'completed' && !isset($_SESSION['thank_you_email_sent_' . $orderId])) {
+        require_once __DIR__ . '/../../../utils/email_templates.php';
+        require_once __DIR__ . '/../../../utils/mail_helper.php';
+        
+        $emailTemplate = getThankYouEmailTemplate($order['shipping_email'], $order['shipping_name'], $order['order_code']);
+        $emailSent = sendEmail($order['shipping_email'], $emailTemplate['subject'], $emailTemplate['message']);
+        
+        if ($emailSent) {
+            $_SESSION['thank_you_email_sent_' . $orderId] = true;
+        }
+    }
+
 } catch (PDOException $e) {
     die("Lỗi kết nối cơ sở dữ liệu: " . $e->getMessage());
 }
@@ -284,6 +299,15 @@ function getPaymentStatusInfo($status) {
 }
 
 $paymentStatus = getPaymentStatusInfo($order['payment_status']);
+
+// Hàm gửi email thông báo trạng thái đơn hàng
+function sendOrderStatusEmail($email, $orderId, $orderCode, $status, $note = '') {
+    require_once __DIR__ . '/../../../utils/email_templates.php';
+    require_once __DIR__ . '/../../../utils/mail_helper.php';
+    
+    $emailTemplate = getOrderStatusEmailTemplate($email, $orderId, $orderCode, $status, $note);
+    return sendEmail($email, $emailTemplate['subject'], $emailTemplate['message']);
+}
 ?>
 
 <!-- Giữ nguyên phần style đã có -->

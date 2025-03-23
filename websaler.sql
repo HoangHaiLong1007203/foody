@@ -734,3 +734,24 @@ INSERT INTO Admin_Notifications (title, content, type, icon, reference_type, url
 ('Đánh giá sản phẩm mới', 'Sản phẩm iPhone 14 Pro Max có đánh giá mới cần kiểm duyệt', 'review', 'bx bx-star', 'review', '/views/admin/reviews/pending.php', 'admin'),
 ('Người dùng mới đăng ký', 'Có 5 người dùng mới đăng ký trong 24h qua', 'user', 'bx bx-user-plus', 'user', '/views/admin/users/index.php', 'admin'),
 ('Cảnh báo hệ thống', 'Hệ thống phát hiện nhiều lượt đăng nhập bất thường', 'system', 'bx bx-error-circle', 'system', '/views/admin/security/login-logs.php', 'admin');
+
+CREATE TABLE IF NOT EXISTS Email_Queue (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    email_to VARCHAR(255) NOT NULL,
+    email_subject VARCHAR(255) NOT NULL,
+    email_body LONGTEXT,
+    email_type VARCHAR(50) NOT NULL,
+    related_id INT,
+    scheduled_at DATETIME NOT NULL,
+    sent_at DATETIME,
+    status ENUM('pending', 'sent', 'failed') DEFAULT 'pending',
+    error_message TEXT,
+    retry_count INT DEFAULT 0,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Tạo index để tìm kiếm hiệu quả
+CREATE INDEX idx_email_queue_status ON Email_Queue(status);
+CREATE INDEX idx_email_queue_scheduled_at ON Email_Queue(scheduled_at);
+CREATE INDEX idx_email_queue_email_type ON Email_Queue(email_type);
