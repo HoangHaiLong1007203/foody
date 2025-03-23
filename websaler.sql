@@ -145,6 +145,40 @@ CREATE TABLE IF NOT EXISTS Product_Variants (
     FOREIGN KEY (product_id) REFERENCES Products(product_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Coupons
+CREATE TABLE IF NOT EXISTS Coupons (
+    coupon_id INT PRIMARY KEY AUTO_INCREMENT,
+    code VARCHAR(50) NOT NULL UNIQUE,
+    type ENUM('fixed', 'percentage') NOT NULL,
+    value DECIMAL(15,2) NOT NULL,
+    min_order_amount DECIMAL(15,2),
+    max_discount_amount DECIMAL(15,2),
+    start_date TIMESTAMP NOT NULL,
+    end_date TIMESTAMP NOT NULL,
+    usage_limit INT,
+    used_count INT DEFAULT 0,
+    status ENUM('active', 'inactive', 'expired') DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Thêm bảng Shipping_Methods để quản lý các phương thức vận chuyển
+CREATE TABLE IF NOT EXISTS Shipping_Methods (
+    shipping_method_id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL,
+    code VARCHAR(50) NOT NULL UNIQUE,
+    description TEXT,
+    base_fee DECIMAL(15,2) NOT NULL DEFAULT 0,
+    delivery_time VARCHAR(100),
+    icon VARCHAR(50),
+    status ENUM('active', 'inactive') DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    has_regional_rates BOOLEAN DEFAULT FALSE,
+    estimated_delivery_days VARCHAR(50),
+    delivery_time_details TEXT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Orders và các bảng liên quan
 CREATE TABLE IF NOT EXISTS Orders (
     order_id INT PRIMARY KEY AUTO_INCREMENT,
@@ -156,9 +190,11 @@ CREATE TABLE IF NOT EXISTS Orders (
     discount_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
     total DECIMAL(15,2) NOT NULL,
     coupon_code VARCHAR(50),
+    coupon_id INT NULL,
     payment_method ENUM('cod', 'bank_transfer', 'momo', 'vnpay', 'zalopay') NOT NULL,
     payment_status ENUM('pending', 'paid', 'failed', 'refunded') DEFAULT 'pending',
     shipping_method VARCHAR(100) NOT NULL,
+    shipping_method_id INT NULL,
     shipping_address TEXT NOT NULL,
     shipping_name VARCHAR(100) NOT NULL,
     shipping_phone VARCHAR(20) NOT NULL,
@@ -166,9 +202,15 @@ CREATE TABLE IF NOT EXISTS Orders (
     shipping_note TEXT,
     status ENUM('pending', 'processing', 'shipping', 'completed', 'cancelled') DEFAULT 'pending',
     note TEXT,
+    cancel_reason TEXT NULL COMMENT 'Lý do hủy đơn',
+    cancelled_by INT NULL COMMENT 'ID người dùng hủy đơn',
+    cancelled_at DATETIME NULL COMMENT 'Thời gian hủy đơn',
+    is_refunded TINYINT(1) DEFAULT 0 COMMENT 'Đánh dấu đã hoàn tiền (1) hoặc chưa (0)',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE SET NULL
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE SET NULL,
+    FOREIGN KEY (coupon_id) REFERENCES Coupons(coupon_id) ON DELETE SET NULL,
+    FOREIGN KEY (shipping_method_id) REFERENCES Shipping_Methods(shipping_method_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS Order_Items (
@@ -198,23 +240,6 @@ CREATE TABLE IF NOT EXISTS Order_History (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (order_id) REFERENCES Orders(order_id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Coupons
-CREATE TABLE IF NOT EXISTS Coupons (
-    coupon_id INT PRIMARY KEY AUTO_INCREMENT,
-    code VARCHAR(50) NOT NULL UNIQUE,
-    type ENUM('fixed', 'percentage') NOT NULL,
-    value DECIMAL(15,2) NOT NULL,
-    min_order_amount DECIMAL(15,2),
-    max_discount_amount DECIMAL(15,2),
-    start_date TIMESTAMP NOT NULL,
-    end_date TIMESTAMP NOT NULL,
-    usage_limit INT,
-    used_count INT DEFAULT 0,
-    status ENUM('active', 'inactive', 'expired') DEFAULT 'active',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Reviews
@@ -307,6 +332,31 @@ CREATE TABLE IF NOT EXISTS Login_Attempts (
     attempted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS Payment_Transactions (
+    transaction_id INT PRIMARY KEY AUTO_INCREMENT,
+    order_id INT,
+    user_id INT,
+    provider VARCHAR(50) NOT NULL COMMENT 'VNPay, MoMo, etc.',
+    provider_transaction_id VARCHAR(100) COMMENT 'Transaction ID from payment provider',
+    amount DECIMAL(15,2) NOT NULL,
+    currency VARCHAR(10) DEFAULT 'VND',
+    status VARCHAR(50) NOT NULL COMMENT 'success, failed, pending, refunded, partial_refund',
+    payment_method VARCHAR(50) COMMENT 'ATM, QRCODE, CREDIT, etc.',
+    bank_code VARCHAR(50),
+    card_type VARCHAR(50),
+    response_code VARCHAR(10),
+    response_message TEXT,
+    raw_response TEXT COMMENT 'Full response data from provider',
+    transaction_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES Orders(order_id) ON DELETE SET NULL,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE INDEX idx_payment_transactions_provider_id ON Payment_Transactions(provider_transaction_id);
+CREATE INDEX idx_payment_transactions_status ON Payment_Transactions(status);
+CREATE INDEX idx_payment_transactions_order_id ON Payment_Transactions(order_id);
+
 -- Thêm các indexes
 CREATE INDEX idx_users_username ON Users(username);
 CREATE INDEX idx_users_email ON Users(email);
@@ -356,3 +406,186 @@ INSERT INTO Product_Variants (
 (1, 'IP14PM-128', 'iPhone 14 Pro Max 128GB', 
 '{"color": "Deep Purple", "storage": "128GB"}', 
 27990000, 5);
+
+-- Thêm dữ liệu mẫu cho phương thức vận chuyển
+INSERT INTO Shipping_Methods (name, code, description, base_fee, delivery_time, status) VALUES
+('Vận chuyển tiêu chuẩn', 'standard', 'Giao hàng tiêu chuẩn trong 2-3 ngày làm việc', 30000, '2-3 ngày', 'active'),
+('Vận chuyển nhanh', 'express', 'Giao hàng nhanh trong 1-2 ngày làm việc', 60000, '1-2 ngày', 'active'),
+('Miễn phí vận chuyển', 'free', 'Miễn phí vận chuyển cho đơn hàng, thời gian giao hàng 3-5 ngày', 0, '3-5 ngày', 'active');
+
+-- Thêm một số mã giảm giá mẫu
+INSERT INTO Coupons (code, type, value, min_order_amount, max_discount_amount, start_date, end_date, usage_limit, status) VALUES
+('WELCOME10', 'percentage', 10, 100000, 100000, NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY), 100, 'active'),
+('FREESHIP', 'fixed', 30000, 200000, 30000, NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY), 50, 'active'),
+('SALE20', 'percentage', 20, 500000, 200000, NOW(), DATE_ADD(NOW(), INTERVAL 15 DAY), 30, 'active');
+
+-- Create Shipping_Rates table for flexible shipping pricing
+CREATE TABLE IF NOT EXISTS Shipping_Rates (
+    rate_id INT PRIMARY KEY AUTO_INCREMENT,
+    shipping_method_id INT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    region VARCHAR(100) NULL COMMENT 'Region or area this rate applies to',
+    rate DECIMAL(15,2) NOT NULL DEFAULT 0 COMMENT 'Shipping cost',
+    min_order_amount DECIMAL(15,2) NULL COMMENT 'Minimum order amount for this rate to apply',
+    max_weight DECIMAL(10,2) NULL COMMENT 'Maximum weight in grams for this rate',
+    conditions TEXT NULL COMMENT 'Additional conditions or notes',
+    status ENUM('active', 'inactive') DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (shipping_method_id) REFERENCES Shipping_Methods(shipping_method_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Create default shipping rates for existing shipping methods
+INSERT INTO Shipping_Rates (shipping_method_id, name, region, rate, conditions, status)
+SELECT 
+    shipping_method_id,
+    CONCAT(name, ' - Toàn quốc'),
+    'Toàn quốc',
+    base_fee,
+    CONCAT('Thời gian giao hàng: ', delivery_time),
+    status
+FROM Shipping_Methods;
+
+-- Add example regional rates for standard shipping (ID 1)
+INSERT INTO Shipping_Rates (shipping_method_id, name, region, rate, conditions, status)
+VALUES 
+(1, 'Giao hàng tiêu chuẩn - Hà Nội', 'Hà Nội', 25000, 'Giao hàng trong 1-2 ngày', 'active'),
+(1, 'Giao hàng tiêu chuẩn - TP.HCM', 'TP.HCM', 25000, 'Giao hàng trong 1-2 ngày', 'active'),
+(1, 'Giao hàng tiêu chuẩn - Miền Bắc', 'Miền Bắc', 30000, 'Giao hàng trong 2-3 ngày', 'active'),
+(1, 'Giao hàng tiêu chuẩn - Miền Trung', 'Miền Trung', 35000, 'Giao hàng trong 3-4 ngày', 'active'),
+(1, 'Giao hàng tiêu chuẩn - Miền Nam', 'Miền Nam', 35000, 'Giao hàng trong 3-4 ngày', 'active');
+
+-- Add example regional rates for express shipping (ID 2)
+INSERT INTO Shipping_Rates (shipping_method_id, name, region, rate, conditions, status)
+VALUES 
+(2, 'Giao hàng nhanh - Nội thành Hà Nội', 'Nội thành Hà Nội', 45000, 'Giao hàng trong 24h', 'active'),
+(2, 'Giao hàng nhanh - Nội thành TP.HCM', 'Nội thành TP.HCM', 45000, 'Giao hàng trong 24h', 'active'),
+(2, 'Giao hàng nhanh - Tỉnh thành khác', 'Tỉnh thành khác', 65000, 'Giao hàng trong 48h', 'active');
+
+-- Add example rates for free shipping (ID 3) based on order amount
+INSERT INTO Shipping_Rates (shipping_method_id, name, region, rate, min_order_amount, conditions, status)
+VALUES 
+(3, 'Miễn phí vận chuyển - Đơn từ 500K', 'Toàn quốc', 0, 500000, 'Áp dụng cho đơn hàng từ 500,000đ', 'active'),
+(3, 'Miễn phí vận chuyển - Đơn từ 300K (Nội thành)', 'Nội thành Hà Nội, TP.HCM', 0, 300000, 'Chỉ áp dụng nội thành', 'active');
+
+-- Update the shipping methods to use regional rates
+UPDATE Shipping_Methods SET has_regional_rates = TRUE;
+
+-- Create indices for better performance
+CREATE INDEX idx_shipping_rates_method ON Shipping_Rates(shipping_method_id);
+CREATE INDEX idx_shipping_rates_status ON Shipping_Rates(status);
+CREATE INDEX idx_shipping_rates_region ON Shipping_Rates(region);
+CREATE INDEX idx_shipping_rates_min_order ON Shipping_Rates(min_order_amount);
+CREATE INDEX idx_shipping_rates_max_weight ON Shipping_Rates(max_weight);
+
+-- Tạo bảng Shop_Bank_Accounts (Tài khoản ngân hàng của cửa hàng)
+CREATE TABLE IF NOT EXISTS Shop_Bank_Accounts (
+    account_id INT AUTO_INCREMENT PRIMARY KEY,
+    bank_name VARCHAR(100) NOT NULL COMMENT 'Tên ngân hàng',
+    account_number VARCHAR(50) NOT NULL COMMENT 'Số tài khoản',
+    account_holder VARCHAR(100) NOT NULL COMMENT 'Tên chủ tài khoản',
+    branch VARCHAR(100) COMMENT 'Chi nhánh ngân hàng',
+    qr_image VARCHAR(255) COMMENT 'Hình ảnh mã QR thanh toán',
+    is_default TINYINT(1) DEFAULT 0 COMMENT 'Tài khoản mặc định',
+    status ENUM('active', 'inactive') DEFAULT 'active' COMMENT 'Trạng thái hoạt động',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tạo bảng Bank_Transfer_Confirmations (Xác nhận chuyển khoản)
+CREATE TABLE IF NOT EXISTS Bank_Transfer_Confirmations (
+    confirmation_id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL COMMENT 'ID đơn hàng',
+    user_id INT NOT NULL COMMENT 'ID người dùng',
+    transfer_amount DECIMAL(15,2) NOT NULL COMMENT 'Số tiền chuyển',
+    bank_account VARCHAR(255) NOT NULL COMMENT 'Thông tin tài khoản chuyển',
+    transfer_date DATETIME NOT NULL COMMENT 'Ngày giờ chuyển khoản',
+    receipt_image VARCHAR(255) COMMENT 'Hình ảnh biên lai chuyển khoản',
+    note TEXT COMMENT 'Ghi chú của người dùng',
+    status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending' COMMENT 'Trạng thái xác nhận',
+    admin_note TEXT COMMENT 'Ghi chú của quản trị viên',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES Orders(order_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tạo các chỉ mục cho hiệu suất tìm kiếm
+CREATE INDEX idx_bank_accounts_default ON Shop_Bank_Accounts(is_default);
+CREATE INDEX idx_bank_accounts_status ON Shop_Bank_Accounts(status);
+
+CREATE INDEX idx_transfer_confirmations_order ON Bank_Transfer_Confirmations(order_id);
+CREATE INDEX idx_transfer_confirmations_user ON Bank_Transfer_Confirmations(user_id);
+CREATE INDEX idx_transfer_confirmations_status ON Bank_Transfer_Confirmations(status);
+CREATE INDEX idx_transfer_confirmations_date ON Bank_Transfer_Confirmations(transfer_date);
+
+-- Thêm dữ liệu mẫu cho tài khoản ngân hàng
+INSERT INTO Shop_Bank_Accounts (bank_name, account_number, account_holder, branch, is_default, status)
+VALUES
+('Vietcombank', '1234567890', 'CÔNG TY CP WEBSALER', 'Chi nhánh Hà Nội', 1, 'active'),
+('BIDV', '0987654321', 'CÔNG TY CP WEBSALER', 'Chi nhánh TP.HCM', 0, 'active');
+
+-- Tạo bảng Order_Refunds để quản lý hoàn tiền
+CREATE TABLE IF NOT EXISTS Order_Refunds (
+    refund_id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL COMMENT 'ID đơn hàng bị hủy',
+    transaction_id INT NULL COMMENT 'ID giao dịch thanh toán gốc',
+    user_id INT NOT NULL COMMENT 'ID khách hàng',
+    refund_amount DECIMAL(15,2) NOT NULL COMMENT 'Số tiền hoàn trả',
+    refund_reason TEXT NOT NULL COMMENT 'Lý do hoàn tiền',
+    refund_method ENUM('bank_transfer', 'wallet', 'payment_reversal') NOT NULL COMMENT 'Phương thức hoàn tiền',
+    bank_account_info TEXT NULL COMMENT 'Thông tin tài khoản ngân hàng nếu hoàn qua chuyển khoản',
+    admin_note TEXT NULL COMMENT 'Ghi chú của admin',
+    status ENUM('pending', 'processing', 'completed', 'rejected') DEFAULT 'pending' COMMENT 'Trạng thái hoàn tiền',
+    processed_by INT NULL COMMENT 'Admin xử lý yêu cầu',
+    processing_date DATETIME NULL COMMENT 'Ngày xử lý yêu cầu',
+    completed_date DATETIME NULL COMMENT 'Ngày hoàn thành hoàn tiền',
+    evidence_image VARCHAR(255) NULL COMMENT 'Ảnh chứng minh đã hoàn tiền',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES Orders(order_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (transaction_id) REFERENCES Payment_Transactions(transaction_id) ON DELETE SET NULL,
+    FOREIGN KEY (processed_by) REFERENCES Users(user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tạo bảng Refund_History để lưu trữ lịch sử thay đổi trạng thái hoàn tiền
+CREATE TABLE IF NOT EXISTS Refund_History (
+    history_id INT AUTO_INCREMENT PRIMARY KEY,
+    refund_id INT NOT NULL COMMENT 'ID yêu cầu hoàn tiền',
+    user_id INT NOT NULL COMMENT 'ID người thực hiện',
+    status VARCHAR(50) NOT NULL COMMENT 'Trạng thái mới',
+    note TEXT NULL COMMENT 'Ghi chú của người thực hiện',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (refund_id) REFERENCES Order_Refunds(refund_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tạo các chỉ mục (indexes) để tối ưu hiệu năng truy vấn
+CREATE INDEX idx_orders_cancelled_at ON Orders(cancelled_at);
+CREATE INDEX idx_orders_cancelled_by ON Orders(cancelled_by);
+CREATE INDEX idx_orders_is_refunded ON Orders(is_refunded);
+
+CREATE INDEX idx_refunds_order ON Order_Refunds(order_id);
+CREATE INDEX idx_refunds_user ON Order_Refunds(user_id);
+CREATE INDEX idx_refunds_status ON Order_Refunds(status);
+CREATE INDEX idx_refunds_transaction ON Order_Refunds(transaction_id);
+CREATE INDEX idx_refunds_processed_by ON Order_Refunds(processed_by);
+
+CREATE INDEX idx_refund_history_refund ON Refund_History(refund_id);
+CREATE INDEX idx_refund_history_user ON Refund_History(user_id);
+CREATE INDEX idx_refund_history_status ON Refund_History(status);
+
+-- Thêm trạng thái hoàn tiền vào bảng Payment_Transactions nếu chưa có
+ALTER TABLE Payment_Transactions
+MODIFY COLUMN status VARCHAR(50) NOT NULL 
+COMMENT 'success, failed, pending, refunded, partial_refund';
+
+-- Thêm một số dữ liệu mẫu cho việc kiểm thử
+INSERT INTO Orders (order_code, user_id, subtotal, shipping_fee, tax, discount_amount, total, 
+                   payment_method, payment_status, shipping_method, shipping_name, 
+                   shipping_phone, shipping_address, status, cancel_reason, cancelled_at, is_refunded)
+VALUES ('TEST-REFUND-01', 1, 500000, 30000, 0, 0, 530000, 
+       'bank_transfer', 'paid', 'standard', 'Khách Hàng Test', 
+       '0987654321', 'Địa chỉ test', 'cancelled', 'Khách hàng yêu cầu hủy đơn', 
+       NOW(), 0);

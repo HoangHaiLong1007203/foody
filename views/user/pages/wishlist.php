@@ -265,353 +265,225 @@ include_once __DIR__ . '/../layouts/navbar.php';
         box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
     }
     
-    /* Wishlist items */
+    /* Cải thiện layout cho trang wishlist - Phiên bản gọn gàng hơn */
     .wishlist-card {
+        display: flex;
+        flex-direction: row;
+        height: auto;
         transition: all 0.3s ease;
-        height: 100%;
-        border: 1px solid #f0f0f0;
-        border-radius: 10px;
+        border-radius: 12px;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+        margin-bottom: 16px;
         overflow: hidden;
-    }
-    
-    .wishlist-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+        border: 1px solid #f0f0f0;
     }
     
     .wishlist-img {
-        height: 200px;
-        overflow: hidden;
+        width: 150px;
+        min-width: 150px;
+        height: 150px;
+        background-color: #f8f9fa;
         position: relative;
     }
     
     .wishlist-img img {
         width: 100%;
         height: 100%;
-        object-fit: cover;
-        transition: transform 0.3s ease;
-    }
-    
-    .wishlist-card:hover .wishlist-img img {
-        transform: scale(1.05);
+        object-fit: contain;
+        padding: 8px;
     }
     
     .wishlist-badge {
         position: absolute;
-        top: 10px;
-        left: 10px;
-        z-index: 2;
-    }
-    
-    .wishlist-actions {
-        position: absolute;
-        top: 10px;
-        right: 10px;
+        top: 8px;
+        left: 8px;
         z-index: 2;
     }
     
     .wishlist-body {
-        padding: 20px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 15px;
+        position: relative;
     }
     
+    .wishlist-footer {
+        width: 180px;
+        min-width: 180px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        padding: 15px;
+        background-color: #f9f9f9;
+        border-left: 1px solid #f0f0f0;
+    }
+    
+    /* Responsive cho layout mới */
+    @media (max-width: 768px) {
+        .wishlist-card {
+            flex-direction: column;
+        }
+        
+        .wishlist-img {
+            width: 100%;
+            height: 200px;
+    }
+    
+    .wishlist-footer {
+            width: 100%;
+            border-left: none;
+        border-top: 1px solid #f0f0f0;
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        .wishlist-footer > * {
+            flex: 1;
+            min-width: 120px;
+        }
+    }
+    
+    /* Điều chỉnh tiêu đề và các phần tử khác */
     .wishlist-title {
+        font-size: 1.1rem;
         font-weight: 600;
-        font-size: 1rem;
-        height: 48px;
+        margin-bottom: 8px;
+        line-height: 1.3;
         overflow: hidden;
-        margin-bottom: 10px;
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
     }
     
+    .wishlist-title a {
+        color: #333;
+        text-decoration: none;
+    }
+    
+    .wishlist-title a:hover {
+        color: #0d6efd;
+    }
+    
+    .wishlist-meta {
+        display: flex;
+        gap: 15px;
+        font-size: 0.8rem;
+        color: #6c757d;
+        margin-bottom: 10px;
+    }
+    
     .wishlist-price {
-        margin-bottom: 15px;
+        margin-bottom: 10px;
+        font-weight: 500;
     }
     
     .wishlist-desc {
-        font-size: 0.85rem;
+        font-size: 0.875rem;
         color: #6c757d;
-        height: 60px;
+        margin-bottom: 10px;
         overflow: hidden;
-        margin-bottom: 15px;
         display: -webkit-box;
-        -webkit-line-clamp: 3;
+        -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
     }
     
-    .wishlist-footer {
-        padding: 15px 20px;
-        background-color: #f9f9f9;
-        border-top: 1px solid #f0f0f0;
+    .brand-info {
+        margin-top: auto;
+        padding-top: 10px;
     }
     
+    /* Cải thiện các nút hành động */
     .btn-wishlist-action {
-        border-radius: 8px;
-        font-size: 0.9rem;
+        width: 100%;
+        padding: 8px 12px;
+        margin-bottom: 8px;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: all 0.2s ease;
     }
     
-    .no-wishlist-items {
+    .btn-wishlist-action:last-child {
+        margin-bottom: 0;
+    }
+    
+    .stock-badge {
+        margin-bottom: 12px;
+        padding: 5px 10px;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+    
+    /* Cải thiện thanh điều khiển */
+    .wishlist-controls {
+        background-color: #fff;
+        border-radius: 10px;
+        padding: 12px 16px;
+        margin-bottom: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        border: 1px solid #f0f0f0;
+    }
+    
+    .wishlist-count {
+        font-weight: 500;
+        color: #333;
+    }
+    
+    .sort-select {
+        padding: 6px 12px;
+        border-radius: 6px;
+        border: 1px solid #dee2e6;
+        font-size: 0.875rem;
+        background-color: white;
+        cursor: pointer;
+    }
+    
+    /* Hiệu chỉnh cho empty state */
+    .empty-wishlist {
+        padding: 50px 20px;
         text-align: center;
-        padding: 60px 20px;
+        background-color: #fff;
+        border-radius: 12px;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
     }
     
-    .no-wishlist-items i {
+    .empty-wishlist i {
         font-size: 60px;
         color: #e0e0e0;
         margin-bottom: 20px;
     }
     
-    /* Animation */
-    @keyframes fadeInUp {
-        from {
-            opacity: 0;
-            transform: translateY(20px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-    
-    .wishlist-card {
-        animation: fadeInUp 0.5s ease-out;
-    }
-    
-    /* Responsive */
-    @media (max-width: 992px) {
-        .account-page .card-body {
-            padding: 20px;
-        }
-    }
-    
-    @media (max-width: 576px) {
-        .wishlist-img {
-            height: 160px;
-        }
-        
-        .wishlist-body {
-            padding: 15px;
-        }
-        
-        .wishlist-footer {
-            padding: 10px 15px;
-        }
-    }
-    
-    /* Cải thiện layout và sắp xếp sản phẩm */
-    .wishlist-container {
-        margin-bottom: 30px;
-    }
-    
-    .wishlist-controls {
-        background-color: #f8f9fa;
-        border-radius: 10px;
-        padding: 15px 20px;
-        margin-bottom: 25px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        box-shadow: 0 2px 10px rgba(0,0,0,0.03);
-    }
-    
-    .wishlist-count {
-        font-weight: 500;
-        color: #4361ee;
-    }
-    
-    .wishlist-actions-top {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-    }
-    
-    .view-options {
-        display: flex;
-        background: #fff;
-        border-radius: 8px;
-        overflow: hidden;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-    }
-    
-    .view-option {
-        border: none;
-        background: transparent;
-        padding: 8px 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        transition: all 0.3s ease;
-    }
-    
-    .view-option.active {
-        background-color: #4361ee;
-        color: white;
-    }
-    
-    .view-option:hover:not(.active) {
-        background-color: #f0f0f0;
-    }
-    
-    .sort-select {
-        padding: 8px 15px;
-        border-radius: 8px;
-        border: 1px solid #e0e0e0;
-        font-size: 0.9rem;
-        background-color: white;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-        cursor: pointer;
-        transition: all 0.3s ease;
-    }
-    
-    .sort-select:focus {
-        border-color: #4361ee;
-        box-shadow: 0 2px 12px rgba(67, 97, 238, 0.1);
-        outline: none;
-    }
-    
-    /* Thay đổi CSS cho layout sản phẩm */
-    
-    /* Chuyển từ grid sang flexbox */
-    .wishlist-grid {
-        display: flex;
-        flex-wrap: wrap;
-        margin: -12px; /* Tạo khoảng cách âm để bù lại padding của items */
-    }
-    
-    .wishlist-item {
-        padding: 12px;
-        transition: all 0.3s ease;
-    }
-    
-    /* Các kích thước khác nhau cho chế độ xem */
-    .grid-3 .wishlist-item {
-        width: 33.333%;
-    }
-    
-    .grid-4 .wishlist-item {
-        width: 25%;
-    }
-    
-    .grid-2 .wishlist-item {
-        width: 50%;
-    }
-    
-    /* Chế độ xem list */
-    .wishlist-list {
-        display: flex;
-        flex-direction: column;
-        margin: 0;
-    }
-    
-    .wishlist-list .wishlist-item {
-        width: 100%;
-        padding: 0;
-        margin-bottom: 20px;
-    }
-    
-    /* Responsive adjustments */
-    @media (max-width: 1200px) {
-        .grid-4 .wishlist-item {
-            width: 33.333%;
-        }
-    }
-    
-    @media (max-width: 992px) {
-        .grid-3 .wishlist-item,
-        .grid-4 .wishlist-item {
-            width: 50%;
-        }
-    }
-    
-    @media (max-width: 576px) {
-        .grid-2 .wishlist-item,
-        .grid-3 .wishlist-item,
-        .grid-4 .wishlist-item {
-            width: 100%;
-        }
-    }
-    
-    /* Hiệu ứng hover cải tiến */
-    .wishlist-item {
-        transform: translateY(0); /* Reset transform ở item thay vì card */
-    }
-    
-    .wishlist-item:hover {
-        transform: translateY(-8px);
-        z-index: 2; /* Đảm bảo card hiển thị đè lên các card khác khi hover */
-    }
-    
-    .wishlist-card {
-        height: 100%;
-        margin: 0;
-        transform: none; /* Bỏ transform ở card */
-    }
-    
-    .wishlist-card:hover {
-        transform: none; /* Không cần transform ở card nữa */
-        box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
-    }
-    
-    /* Cải thiện hiệu ứng hover cho image */
-    .wishlist-img {
-        overflow: hidden;
-        background-color: #f8f9fa;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    
-    /* Hiệu ứng ripple khi click */
-    .btn-wishlist-action {
-        position: relative;
-        overflow: hidden;
-    }
-    
-    .btn-wishlist-action::after {
-        content: '';
-        position: absolute;
-        width: 100px;
-        height: 100px;
-        background: rgba(255, 255, 255, 0.3);
-        border-radius: 50%;
-        transform: scale(0);
-        transform-origin: center;
-        opacity: 0;
-        pointer-events: none;
-    }
-    
-    .btn-wishlist-action:active::after {
-        animation: ripple 0.5s ease-out;
-    }
-    
-    @keyframes ripple {
-        0% {
-            transform: scale(0);
-            opacity: 0.5;
-        }
-        100% {
-            transform: scale(2);
-            opacity: 0;
-        }
-    }
-    
-    /* Cải thiện empty state */
-    .empty-wishlist {
-        width: 100%;
-        max-width: 600px;
-        margin: 0 auto;
-    }
-    
-    /* Hiển thị nội dung theo chiều ngang */
-    .wishlist-meta {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
+    .empty-wishlist h4 {
         margin-bottom: 10px;
-        font-size: 0.8rem;
-        color: #6c757d;
+        color: #333;
+    }
+    
+    /* Hiệu ứng hover */
+    .wishlist-card:hover {
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        transform: translateY(-2px);
+    }
+    
+    /* Thiết lập form */
+    .remove-wishlist-form, .add-to-cart-form {
+        width: 100%;
+        margin-bottom: 8px;
+    }
+    
+    .remove-wishlist-form:last-child, .add-to-cart-form:last-child {
+        margin-bottom: 0;
     }
 </style>
 
@@ -695,37 +567,13 @@ include_once __DIR__ . '/../layouts/navbar.php';
                             </div>
                         <?php endif; ?>
                         
-                        <?php if (empty($wishlistItems)): ?>
-                            <div class="empty-wishlist">
-                                <i class="bx bx-heart"></i>
-                                <h4>Danh sách yêu thích trống</h4>
-                                <p class="text-muted mb-4">Bạn chưa có sản phẩm nào trong danh sách yêu thích</p>
-                                <a href="/views/user/pages/products.php" class="btn btn-primary px-4 py-2">
-                                    <i class="bx bx-shopping-bag me-1"></i> Khám phá sản phẩm
-                                </a>
-                            </div>
-                        <?php else: ?>
-                            <!-- Thêm thanh công cụ cho danh sách yêu thích -->
                             <div class="wishlist-container">
+                            <?php if (!empty($wishlistItems)): ?>
                                 <div class="wishlist-controls">
                                     <div class="wishlist-count">
-                                        <span><?php echo count($wishlistItems); ?> sản phẩm yêu thích</span>
+                                        <span><i class="bx bx-heart-circle me-1"></i> <?php echo count($wishlistItems); ?> sản phẩm yêu thích</span>
                                     </div>
                                     <div class="wishlist-actions-top">
-                                        <!-- Tùy chọn chế độ xem -->
-                                        <div class="view-options">
-                                            <button type="button" class="view-option active" data-view="grid" data-columns="3">
-                                                <i class="bx bxs-grid"></i>
-                                            </button>
-                                            <button type="button" class="view-option" data-view="grid" data-columns="4">
-                                                <i class="bx bxs-grid-alt"></i>
-                                            </button>
-                                            <button type="button" class="view-option" data-view="list">
-                                                <i class="bx bx-list-ul"></i>
-                                            </button>
-                                        </div>
-                                        
-                                        <!-- Tùy chọn sắp xếp -->
                                         <select class="sort-select" id="wishlistSort">
                                             <option value="date-desc">Mới nhất</option>
                                             <option value="date-asc">Cũ nhất</option>
@@ -737,8 +585,8 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                     </div>
                                 </div>
                                 
-                                <!-- Danh sách sản phẩm đã cải tiến -->
-                                <div class="wishlist-grid grid-3" id="wishlistItems">
+                                <!-- Danh sách sản phẩm với layout cải tiến -->
+                                <div class="wishlist-items" id="wishlistItems">
                                     <?php foreach ($wishlistItems as $index => $item): ?>
                                         <div class="wishlist-item" data-id="<?php echo $item['wishlist_id']; ?>"
                                              data-date="<?php echo strtotime($item['created_at']); ?>"
@@ -752,12 +600,6 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                                         </div>
                                                     <?php endif; ?>
                                                     
-                                                    <div class="wishlist-actions">
-                                                        <button type="button" class="remove-from-wishlist" data-id="<?php echo $item['wishlist_id']; ?>" title="Xóa khỏi yêu thích">
-                                                            <i class="bx bx-x"></i>
-                                                        </button>
-                                                    </div>
-                                                    
                                                     <a href="/views/user/pages/product.php?slug=<?php echo $item['product_slug']; ?>">
                                                         <img src="<?php echo !empty($item['image_url']) ? htmlspecialchars($item['image_url']) : '/assets/img/product-placeholder.jpg'; ?>" 
                                                              alt="<?php echo htmlspecialchars($item['product_name']); ?>" loading="lazy">
@@ -765,6 +607,12 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                                 </div>
                                                 
                                                 <div class="wishlist-body">
+                                                    <h5 class="wishlist-title">
+                                                        <a href="/views/user/pages/product.php?slug=<?php echo $item['product_slug']; ?>">
+                                                            <?php echo htmlspecialchars($item['product_name']); ?>
+                                                        </a>
+                                                    </h5>
+                                                    
                                                     <div class="wishlist-meta">
                                                         <?php if (!empty($item['category_name'])): ?>
                                                             <div class="wishlist-category">
@@ -772,16 +620,16 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                                             </div>
                                                         <?php endif; ?>
                                                         
+                                                        <?php if (!empty($item['brand_name'])): ?>
+                                                            <div class="wishlist-brand">
+                                                                <i class="bx bx-store"></i> <?php echo htmlspecialchars($item['brand_name']); ?>
+                                                            </div>
+                                                        <?php endif; ?>
+                                                        
                                                         <div class="wishlist-date">
                                                             <i class="bx bx-calendar"></i> <?php echo date('d/m/Y', strtotime($item['created_at'])); ?>
                                                         </div>
                                                     </div>
-                                                    
-                                                    <h5 class="wishlist-title">
-                                                        <a href="/views/user/pages/product.php?slug=<?php echo $item['product_slug']; ?>">
-                                                            <?php echo htmlspecialchars($item['product_name']); ?>
-                                                        </a>
-                                                    </h5>
                                                     
                                                     <div class="wishlist-price">
                                                         <?php if ($item['sale_active']): ?>
@@ -797,54 +645,64 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                                             <?php echo htmlspecialchars(strip_tags($item['short_description'])); ?>
                                                         </div>
                                                     <?php endif; ?>
+                                                </div>
+                                                
+                                                <div class="wishlist-footer">
+                                                    <?php if ($item['product_stock'] > 0): ?>
+                                                        <span class="stock-badge bg-success">
+                                                            <i class="bx bx-check"></i> Còn hàng
+                                                        </span>
+                                                    <?php else: ?>
+                                                        <span class="stock-badge bg-danger">
+                                                            <i class="bx bx-x"></i> Hết hàng
+                                                        </span>
+                                                    <?php endif; ?>
                                                     
-                                                    <div class="d-flex gap-2 mt-3">
-                                                        <a href="/views/user/pages/product.php?slug=<?php echo $item['product_slug']; ?>" class="btn btn-outline-primary btn-sm flex-grow-1 btn-wishlist-action">
+                                                        <a href="/views/user/pages/product.php?slug=<?php echo $item['product_slug']; ?>" class="btn btn-outline-primary btn-sm btn-wishlist-action">
                                                             <i class="bx bx-show-alt"></i> Xem chi tiết
                                                         </a>
                                                         
                                                         <?php if ($item['product_stock'] > 0): ?>
-                                                            <button type="button" class="btn btn-primary btn-sm flex-grow-1 btn-wishlist-action add-to-cart-btn" 
-                                                                    data-product-id="<?php echo $item['product_id']; ?>">
+                                                            <form method="post" class="add-to-cart-form">
+                                                                <input type="hidden" name="action" value="add_to_cart">
+                                                                <input type="hidden" name="product_id" value="<?php echo $item['product_id']; ?>">
+                                                                <button type="submit" class="btn btn-primary btn-sm btn-wishlist-action">
                                                                 <i class="bx bx-cart-add"></i> Thêm vào giỏ
                                                             </button>
+                                                            </form>
                                                         <?php else: ?>
-                                                            <button class="btn btn-secondary btn-sm flex-grow-1 btn-wishlist-action" disabled>
+                                                            <button class="btn btn-secondary btn-sm btn-wishlist-action" disabled>
                                                                 <i class="bx bx-x-circle"></i> Hết hàng
                                                             </button>
                                                         <?php endif; ?>
-                                                    </div>
-                                                </div>
-                                                
-                                                <div class="wishlist-footer">
-                                                    <div class="d-flex align-items-center">
-                                                        <?php if (!empty($item['brand_name'])): ?>
-                                                            <span class="text-muted small me-3">
-                                                                <i class="bx bx-store me-1"></i> <?php echo htmlspecialchars($item['brand_name']); ?>
-                                                            </span>
-                                                        <?php endif; ?>
-                                                    </div>
-                                                    
-                                                    <?php if ($item['product_stock'] > 0): ?>
-                                                        <span class="badge bg-success">
-                                                            <i class="bx bx-check me-1"></i> Còn hàng
-                                                        </span>
-                                                    <?php else: ?>
-                                                        <span class="badge bg-danger">
-                                                            <i class="bx bx-x me-1"></i> Hết hàng
-                                                        </span>
-                                                    <?php endif; ?>
+                                                        
+                                                        <form method="post" class="remove-wishlist-form">
+                                                            <input type="hidden" name="action" value="remove_wishlist">
+                                                            <input type="hidden" name="wishlist_id" value="<?php echo $item['wishlist_id']; ?>">
+                                                            <button type="submit" class="btn btn-outline-danger btn-sm btn-wishlist-action">
+                                                                <i class="bx bx-trash"></i> Xóa
+                                                            </button>
+                                                        </form>
                                                 </div>
                                             </div>
                                         </div>
                                     <?php endforeach; ?>
                                 </div>
+                            <?php else: ?>
+                                <div class="empty-wishlist">
+                                    <i class="bx bx-heart"></i>
+                                    <h4>Danh sách yêu thích trống</h4>
+                                    <p class="text-muted mb-4">Bạn chưa có sản phẩm nào trong danh sách yêu thích</p>
+                                    <a href="/views/user/pages/products.php" class="btn btn-primary px-4 py-2">
+                                        <i class="bx bx-shopping-bag me-1"></i> Khám phá sản phẩm
+                                    </a>
                             </div>
                         <?php endif; ?>
+                        </div>
                     </div>
                     
                     <?php if (!empty($wishlistItems)): ?>
-                        <div class="card-footer bg-white border-top-0">
+                        <div class="card-footer bg-white border-top-0 py-3">
                             <a href="/views/user/pages/products.php" class="btn btn-outline-primary">
                                 <i class="bx bx-shopping-bag me-1"></i> Tiếp tục mua sắm
                             </a>
@@ -860,54 +718,9 @@ include_once __DIR__ . '/../layouts/navbar.php';
 document.addEventListener('DOMContentLoaded', function() {
     // Khởi tạo các biến
     const wishlistItems = document.getElementById('wishlistItems');
-    const viewOptions = document.querySelectorAll('.view-option');
     const sortSelect = document.getElementById('wishlistSort');
     
     if (!wishlistItems) return; // Nếu không có wishlist thì thoát
-    
-    // Chuyển đổi chế độ xem (grid/list)
-    viewOptions.forEach(option => {
-        option.addEventListener('click', function() {
-            // Gỡ bỏ active từ tất cả options
-            viewOptions.forEach(opt => opt.classList.remove('active'));
-            
-            // Thêm active cho option được chọn
-            this.classList.add('active');
-            
-            const viewType = this.getAttribute('data-view');
-            const columns = this.getAttribute('data-columns');
-            
-            // Thay đổi class của container - cập nhật logic này
-            if (viewType === 'list') {
-                wishlistItems.className = 'wishlist-list';
-            } else {
-                wishlistItems.className = `wishlist-grid grid-${columns}`;
-            }
-                
-            // Lưu vào localStorage
-            localStorage.setItem('wishlist_view', viewType);
-            localStorage.setItem('wishlist_columns', columns);
-            
-            // Thêm một chút delay để hiệu ứng smooth hơn
-            setTimeout(() => {
-                window.dispatchEvent(new Event('resize'));
-            }, 300);
-        });
-    });
-    
-    // Khôi phục chế độ xem đã lưu
-    const savedView = localStorage.getItem('wishlist_view');
-    const savedColumns = localStorage.getItem('wishlist_columns');
-    
-    if (savedView) {
-        const option = document.querySelector(`.view-option[data-view="${savedView}"]${
-            savedView === 'grid' && savedColumns ? `[data-columns="${savedColumns}"]` : ''
-        }`);
-        
-        if (option) {
-            option.click();
-        }
-    }
     
     // Sắp xếp sản phẩm
     if (sortSelect) {
@@ -964,78 +777,25 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
-    // Xử lý nút xóa sản phẩm khỏi wishlist
-    document.querySelectorAll('.remove-from-wishlist').forEach(button => {
-        button.addEventListener('click', function() {
-            const wishlistId = this.getAttribute('data-id');
-            const wishlistItem = document.querySelector(`.wishlist-item[data-id="${wishlistId}"]`);
+    // Hiệu ứng mượt mà khi các items đang sắp xếp
+    function smoothTransition() {
+        const items = document.querySelectorAll('.wishlist-item');
+        items.forEach((item, index) => {
+            item.style.transitionDelay = `${index * 0.05}s`;
+            item.classList.add('fade-in');
             
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    title: 'Xóa sản phẩm?',
-                    text: 'Bạn có chắc chắn muốn xóa sản phẩm này khỏi danh sách yêu thích?',
-                    icon: 'question',
-                    showCancelButton: true,
-                    confirmButtonColor: '#dc3545',
-                    cancelButtonColor: '#6c757d',
-                    confirmButtonText: 'Xóa',
-                    cancelButtonText: 'Hủy'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        removeWishlistItem(wishlistId, wishlistItem, this);
-                    }
-                });
-            } else {
-                if (confirm('Bạn có chắc chắn muốn xóa sản phẩm này khỏi danh sách yêu thích?')) {
-                    removeWishlistItem(wishlistId, wishlistItem, this);
-                }
-            }
+            setTimeout(() => {
+                item.style.transitionDelay = '0s';
+            }, 500);
         });
-    });
+    }
     
-    // Xử lý nút thêm vào giỏ hàng
-    document.querySelectorAll('.add-to-cart-btn').forEach(button => {
-        button.addEventListener('click', function() {
-            const productId = this.getAttribute('data-product-id');
-            
-            // Kiểm tra đăng nhập
-            if (!<?php if (!isset($_SESSION['user_id'])): ?>
-                window.location.href = '/views/user/pages/login.php?redirect=' + encodeURIComponent(window.location.href);
-                return;
-            <?php endif; ?>
-            
-            // Hiển thị loading
-            const originalText = this.innerHTML;
-            this.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Đang thêm...';
-            this.disabled = true;
-            
-            fetch('/api/user/cart.php', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: `action=add&product_id=${productId}&quantity=1`
-            })
-            .then(response => response.json())
-            .then(result => {
-                // Xử lý kết quả
-                if (result.success) {
-                    this.innerHTML = '<i class="bx bx-check me-1"></i> Đã thêm';
-                    showToast('success', 'Đã thêm sản phẩm vào giỏ hàng');
-                } else {
-                    this.innerHTML = originalText;
-                    this.disabled = false;
-                    showToast('error', result.message || 'Không thể thêm vào giỏ hàng. Vui lòng thử lại.');
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                this.innerHTML = originalText;
-                this.disabled = false;
-                showToast('error', 'Không thể thêm vào giỏ hàng. Vui lòng thử lại.');
-            });
-        });
-    });
+    // Thêm hiệu ứng smooth transition sau khi sắp xếp
+    const originalSortFunction = sortWishlistItems;
+    sortWishlistItems = function(property, direction) {
+        originalSortFunction(property, direction);
+        smoothTransition();
+    };
     
     // Thêm hiệu ứng ripple cho các nút
     document.querySelectorAll('.btn-wishlist-action').forEach(button => {
@@ -1056,26 +816,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }, 600);
         });
     });
-    
-    // Hiệu ứng mượt mà khi các items đang sắp xếp
-    function smoothTransition() {
-        const items = document.querySelectorAll('.wishlist-item');
-        items.forEach((item, index) => {
-            item.style.transitionDelay = `${index * 0.05}s`;
-            item.classList.add('fade-in');
-            
-            setTimeout(() => {
-                item.style.transitionDelay = '0s';
-            }, 500);
-        });
-    }
-    
-    // Thêm hiệu ứng smooth transition sau khi sắp xếp
-    const originalSortFunction = sortWishlistItems;
-    sortWishlistItems = function(property, direction) {
-        originalSortFunction(property, direction);
-        smoothTransition();
-    };
 });
 </script>
 

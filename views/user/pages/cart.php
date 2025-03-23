@@ -21,6 +21,151 @@ try {
         exit;
     }
     
+    // Khởi tạo biến tổng giỏ hàng
+    $cartSubtotal = 0;
+    $shippingFee = isset($_SESSION['shipping_fee']) ? $_SESSION['shipping_fee'] : 0;
+    $couponDiscount = isset($_SESSION['coupon_discount']) ? $_SESSION['coupon_discount'] : 0;
+    $cartTotal = 0;
+    $totalWeight = 0;
+    
+    // Lấy địa chỉ mặc định của người dùng để tính phí vận chuyển
+    $stmt = $pdo->prepare("
+        SELECT province, ward, district
+        FROM User_Addresses
+        WHERE user_id = ? AND is_default = 1
+        LIMIT 1
+    ");
+    $stmt->execute([$_SESSION['user_id']]);
+    $userAddress = $stmt->fetch(PDO::FETCH_ASSOC);
+    $userProvince = $userAddress ? $userAddress['province'] : '';
+    
+    // Lấy thông tin giỏ hàng với trọng lượng sản phẩm
+    $stmt = $pdo->prepare("
+        SELECT 
+            c.cart_id,
+            c.product_id,
+            c.variant_id,
+            c.quantity,
+            c.created_at,
+            c.updated_at,
+            p.name as product_name,
+            p.slug as product_slug,
+            p.price as product_price,
+            p.sale_price as product_sale_price,
+            p.sale_start_date as product_sale_start,
+            p.sale_end_date as product_sale_end,
+            p.stock as product_stock,
+            p.weight as product_weight,
+            b.name as brand_name,
+            (SELECT pi.image_url FROM Product_Images pi 
+             WHERE pi.product_id = p.product_id AND pi.is_primary = 1 
+             LIMIT 1) as image_url,
+            pv.name as variant_name,
+            pv.price as variant_price,
+            pv.sale_price as variant_sale_price,
+            pv.stock as variant_stock,
+            pv.weight as variant_weight,
+            pv.attributes as variant_attributes
+        FROM Cart c
+        JOIN Products p ON c.product_id = p.product_id
+        LEFT JOIN Brands b ON p.brand_id = b.brand_id
+        LEFT JOIN Product_Variants pv ON c.variant_id = pv.variant_id
+        WHERE c.user_id = ? 
+        ORDER BY c.created_at DESC
+    ");
+    $stmt->execute([$_SESSION['user_id']]);
+    $cartItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    
+    // Tính tổng giá trị giỏ hàng
+    $now = time();
+    $cartSubtotal = 0;
+    $cartTotalItems = 0;
+
+    foreach ($cartItems as &$item) {
+        // Xử lý giá cho biến thể nếu có
+        if (!empty($item['variant_id'])) {
+            $basePrice = $item['variant_price'];
+            $salePrice = $item['variant_sale_price'];
+            $stock = $item['variant_stock'];
+            $weight = $item['variant_weight'] ?: $item['product_weight'];
+        } else {
+            $basePrice = $item['product_price'];
+            $salePrice = $item['product_sale_price'];
+            $stock = $item['product_stock'];
+            $weight = $item['product_weight'];
+        }
+        
+        // Đảm bảo available_stock và weight được xác định
+        $item['available_stock'] = $stock;
+        $item['weight'] = $weight;
+        
+        // Kiểm tra khuyến mãi
+        $saleActive = false;
+        if (!empty($salePrice) && $salePrice > 0 && $salePrice < $basePrice) {
+            if (!empty($item['product_sale_start']) && !empty($item['product_sale_end'])) {
+                $saleStartDate = strtotime($item['product_sale_start']);
+                $saleEndDate = strtotime($item['product_sale_end']);
+                
+                if ($now >= $saleStartDate && $now <= $saleEndDate) {
+                    $saleActive = true;
+                }
+            } else {
+                $saleActive = true;
+            }
+        }
+        
+        $item['sale_active'] = $saleActive;
+        $item['current_price'] = $saleActive ? $salePrice : $basePrice;
+        $item['item_total'] = $item['current_price'] * $item['quantity'];
+        
+        // Cập nhật tổng giỏ hàng
+        $cartSubtotal += $item['item_total'];
+        $cartTotalItems += $item['quantity'];
+        
+        // Tính tổng trọng lượng
+        $totalWeight += ($weight * $item['quantity']);
+    }
+
+    // Lấy phương thức vận chuyển có sẵn dựa trên địa chỉ và trọng lượng
+    $stmt = $pdo->prepare("
+        SELECT sm.shipping_method_id, sm.name, sm.code, sm.description, sm.delivery_time,
+               COALESCE(sr.rate_id, 0) as rate_id, 
+               COALESCE(sr.name, '') as rate_name,
+               CASE
+                   WHEN sr.rate IS NOT NULL THEN sr.rate
+                   ELSE sm.base_fee
+               END as final_fee
+        FROM Shipping_Methods sm
+        LEFT JOIN Shipping_Rates sr ON sm.shipping_method_id = sr.shipping_method_id 
+            AND (sr.region = ? OR sr.region = 'Toàn quốc')
+            AND (sr.min_order_amount IS NULL OR sr.min_order_amount <= ?)
+            AND (sr.max_weight IS NULL OR sr.max_weight >= ?)
+        WHERE sm.status = 'active'
+        ORDER BY final_fee ASC
+    ");
+    $stmt->execute([$userProvince ?: 'Toàn quốc', $cartSubtotal, $totalWeight]);
+    $shippingMethods = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    
+    // Tạo mảng với key là ID để dễ truy cập
+    $shippingMethodsArray = [];
+    foreach ($shippingMethods as $method) {
+        $shippingMethodsArray[$method['shipping_method_id']] = $method;
+    }
+    $shippingMethods = $shippingMethodsArray;
+    
+    // Lấy phương thức vận chuyển đã chọn
+    $selectedShippingMethodId = isset($_SESSION['shipping_method_id']) ? $_SESSION['shipping_method_id'] : 
+                           (!empty($shippingMethods) ? array_key_first($shippingMethods) : 0);
+    
+    // Cập nhật phí vận chuyển dựa trên phương thức đã chọn
+    if (isset($shippingMethods[$selectedShippingMethodId])) {
+        $shippingFee = $shippingMethods[$selectedShippingMethodId]['final_fee'];
+        $_SESSION['shipping_fee'] = $shippingFee;
+    }
+
+    // Tính tổng giỏ hàng với shipping và coupon
+    $cartTotal = $cartSubtotal + $shippingFee - $couponDiscount;
+    
     // Xử lý các hành động
     $successMessage = '';
     $errorMessage = '';
@@ -90,140 +235,140 @@ try {
             $successMessage = 'Đã xóa tất cả sản phẩm khỏi giỏ hàng';
         }
         
-        // Thêm sản phẩm vào giỏ hàng từ yêu thích
-        if (isset($_POST['action']) && $_POST['action'] === 'add_to_cart_from_wishlist') {
+        // Thêm sản phẩm vào yêu thích
+        if (isset($_POST['action']) && $_POST['action'] === 'add_to_wishlist') {
             $productId = isset($_POST['product_id']) ? intval($_POST['product_id']) : 0;
             
             if ($productId <= 0) {
                 $errorMessage = 'ID sản phẩm không hợp lệ';
             } else {
-                // Kiểm tra tồn kho
-                $stmt = $pdo->prepare("SELECT stock FROM Products WHERE product_id = ?");
-                $stmt->execute([$productId]);
-                $stock = $stmt->fetchColumn();
-                
-                if ($stock <= 0) {
-                    $errorMessage = 'Sản phẩm đã hết hàng';
-                } else {
-                    // Kiểm tra xem sản phẩm đã có trong giỏ hàng chưa
+                // Kiểm tra xem sản phẩm đã có trong danh sách yêu thích chưa
                     $stmt = $pdo->prepare("
-                        SELECT cart_id, quantity FROM Cart 
-                        WHERE user_id = ? AND product_id = ? AND variant_id IS NULL
+                    SELECT wishlist_id FROM Wishlist 
+                    WHERE user_id = ? AND product_id = ?
                     ");
                     $stmt->execute([$_SESSION['user_id'], $productId]);
-                    $existingItem = $stmt->fetch(PDO::FETCH_ASSOC);
-                    
-                    if ($existingItem) {
-                        // Cập nhật số lượng
-                        $newQuantity = $existingItem['quantity'] + 1;
-                        
-                        if ($newQuantity > $stock) {
-                            $errorMessage = 'Tổng số lượng vượt quá tồn kho';
+                $existingWishlist = $stmt->fetch(PDO::FETCH_ASSOC);
+                
+                if ($existingWishlist) {
+                    $successMessage = 'Sản phẩm đã có trong danh sách yêu thích';
                         } else {
+                    // Thêm vào danh sách yêu thích
                             $stmt = $pdo->prepare("
-                                UPDATE Cart SET quantity = ?, updated_at = NOW() 
-                                WHERE cart_id = ?
-                            ");
-                            $stmt->execute([$newQuantity, $existingItem['cart_id']]);
-                            $successMessage = 'Đã cập nhật số lượng sản phẩm trong giỏ hàng';
-                        }
-                    } else {
-                        // Thêm mới vào giỏ hàng
-                        $stmt = $pdo->prepare("
-                            INSERT INTO Cart (user_id, product_id, variant_id, quantity, created_at) 
-                            VALUES (?, ?, NULL, 1, NOW())
+                        INSERT INTO Wishlist (user_id, product_id, created_at) 
+                        VALUES (?, ?, NOW())
                         ");
                         $stmt->execute([$_SESSION['user_id'], $productId]);
-                        $successMessage = 'Đã thêm sản phẩm vào giỏ hàng';
-                    }
+                    $successMessage = 'Đã thêm sản phẩm vào danh sách yêu thích';
                 }
             }
         }
-    }
-    
-    // Lấy dữ liệu giỏ hàng
-    $stmt = $pdo->prepare("
-        SELECT 
-            c.cart_id, 
-            c.product_id, 
-            c.variant_id, 
-            c.quantity,
-            p.name as product_name, 
-            p.slug as product_slug,
-            p.price as product_price, 
-            p.sale_price as product_sale_price,
-            p.sale_start_date as product_sale_start,
-            p.sale_end_date as product_sale_end,
-            p.stock as product_stock,
-            v.name as variant_name,
-            v.price as variant_price,
-            v.sale_price as variant_sale_price,
-            v.stock as variant_stock,
-            v.attributes as variant_attributes,
-            (SELECT pi.image_url FROM Product_Images pi 
-             WHERE pi.product_id = p.product_id AND 
-                   (c.variant_id IS NULL OR pi.variant_id = c.variant_id) AND 
-                   pi.is_primary = 1 
-             LIMIT 1) as image_url
-        FROM Cart c
-        JOIN Products p ON c.product_id = p.product_id
-        LEFT JOIN Product_Variants v ON c.variant_id = v.variant_id
-        WHERE c.user_id = ?
-        ORDER BY c.created_at DESC
-    ");
-    $stmt->execute([$_SESSION['user_id']]);
-    $cartItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
-    // Tính tổng giá trị giỏ hàng
-    $cartTotal = 0;
-    $cartTotalItems = 0;
-    $now = time();
-    
-    foreach ($cartItems as &$item) {
-        // Lấy giá sản phẩm
-        if ($item['variant_id']) {
-            $price = $item['variant_price'];
-            $salePrice = $item['variant_sale_price'];
-            $stock = $item['variant_stock'];
-        } else {
-            $price = $item['product_price'];
-            $salePrice = $item['product_sale_price'];
-            $stock = $item['product_stock'];
+
+        // Xử lý áp dụng mã giảm giá
+        if (isset($_POST['action']) && $_POST['action'] === 'apply_coupon') {
+            $couponCode = trim($_POST['coupon_code']);
             
-            // Kiểm tra khuyến mãi
-            $saleActive = false;
-            if (!empty($salePrice) && $salePrice > 0 && $salePrice < $price) {
-                if (!empty($item['product_sale_start']) && !empty($item['product_sale_end'])) {
-                    $saleStartDate = strtotime($item['product_sale_start']);
-                    $saleEndDate = strtotime($item['product_sale_end']);
-                    
-                    if ($now >= $saleStartDate && $now <= $saleEndDate) {
-                        $saleActive = true;
-                    }
+            if (empty($couponCode)) {
+                $errorMessage = 'Vui lòng nhập mã giảm giá';
+            } else {
+                // Kiểm tra mã giảm giá có tồn tại và còn hiệu lực không
+                $stmt = $pdo->prepare("
+                    SELECT * FROM Coupons 
+                    WHERE code = ? 
+                    AND status = 'active' 
+                    AND start_date <= NOW() 
+                    AND end_date >= NOW()
+                    AND (usage_limit IS NULL OR used_count < usage_limit)
+                ");
+                $stmt->execute([$couponCode]);
+                $coupon = $stmt->fetch(PDO::FETCH_ASSOC);
+                
+                if (!$coupon) {
+                    $errorMessage = 'Mã giảm giá không hợp lệ hoặc đã hết hạn';
                 } else {
-                    $saleActive = true;
+                    // Kiểm tra điều kiện áp dụng mã giảm giá
+                    if (!empty($coupon['min_order_amount']) && $cartSubtotal < $coupon['min_order_amount']) {
+                        $errorMessage = 'Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã giảm giá này. Tối thiểu: ' . number_format($coupon['min_order_amount'], 0, ',', '.') . '₫';
+                    } else {
+                        // Tính giảm giá
+                        $discountAmount = 0;
+                        if ($coupon['type'] === 'fixed') {
+                            $discountAmount = $coupon['value'];
+                        } else { // percentage
+                            $discountAmount = $cartSubtotal * ($coupon['value'] / 100);
+                        }
+                        
+                        // Kiểm tra giới hạn giảm giá tối đa
+                        if (!empty($coupon['max_discount_amount']) && $discountAmount > $coupon['max_discount_amount']) {
+                            $discountAmount = $coupon['max_discount_amount'];
+                        }
+                        
+                        // Lưu thông tin giảm giá vào session
+                        $_SESSION['coupon_code'] = $coupon['code'];
+                        $_SESSION['coupon_discount'] = $discountAmount;
+                        $_SESSION['coupon_id'] = $coupon['coupon_id'];
+                        $_SESSION['coupon_type'] = $coupon['type'];
+                        $_SESSION['coupon_value'] = $coupon['value'];
+                        
+                        $successMessage = 'Đã áp dụng mã giảm giá: ' . $coupon['code'];
+                        
+                        // Cập nhật lại biến để hiển thị trang
+                        $couponDiscount = $discountAmount;
+                        $cartTotal = $cartSubtotal + $shippingFee - $couponDiscount;
+                    }
                 }
             }
-            
-            if ($saleActive) {
-                $price = $salePrice;
-            }
         }
-        
-        // Tính tổng giá trị sản phẩm
-        $item['total_price'] = $price * $item['quantity'];
-        $item['current_price'] = $price;
-        $item['available_stock'] = $stock;
-        
-        // Cập nhật tổng giỏ hàng
-        $cartTotal += $item['total_price'];
-        $cartTotalItems += $item['quantity'];
-        
-        // Parse variant attributes
-        if (!empty($item['variant_attributes'])) {
-            $item['attributes'] = json_decode($item['variant_attributes'], true);
+
+        // Xử lý xóa mã giảm giá
+        if (isset($_POST['action']) && $_POST['action'] === 'remove_coupon') {
+            unset($_SESSION['coupon_code']);
+            unset($_SESSION['coupon_discount']);
+            unset($_SESSION['coupon_id']);
+            unset($_SESSION['coupon_type']);
+            unset($_SESSION['coupon_value']);
+            
+            $couponDiscount = 0;
+            $cartTotal = $cartSubtotal + $shippingFee;
+            
+            $successMessage = 'Đã xóa mã giảm giá';
+        }
+
+        // Xử lý phí vận chuyển
+        if (isset($_POST['action']) && $_POST['action'] === 'update_shipping') {
+            $shippingMethodId = isset($_POST['shipping_method_id']) ? intval($_POST['shipping_method_id']) : 0;
+            
+            if ($shippingMethodId <= 0 || !isset($shippingMethods[$shippingMethodId])) {
+                $errorMessage = 'Phương thức vận chuyển không hợp lệ';
+            } else {
+                $method = $shippingMethods[$shippingMethodId];
+                $shippingFee = $method['final_fee'];
+            
+            // Lưu phí vận chuyển vào session
+            $_SESSION['shipping_fee'] = $shippingFee;
+                $_SESSION['shipping_method_id'] = $shippingMethodId;
+                $_SESSION['shipping_method_name'] = $method['name'];
+                $_SESSION['shipping_rate_id'] = $method['rate_id'];
+            
+            // Cập nhật tổng giỏ hàng sau khi thay đổi phí vận chuyển
+            $cartTotal = $cartSubtotal + $shippingFee - $couponDiscount;
+                $selectedShippingMethodId = $shippingMethodId;
+            
+            $successMessage = 'Đã cập nhật phương thức vận chuyển';
+        }
         }
     }
+    
+    // Đảm bảo biến $cartTotalItems được định nghĩa
+    $cartTotalItems = 0;
+    if (!empty($cartItems)) {
+        $cartTotalItems = array_sum(array_column($cartItems, 'quantity'));
+    }
+    
+    // Cập nhật giỏ hàng trong session
+    $_SESSION['cart_count'] = $cartTotalItems;
+    $_SESSION['cart_subtotal'] = $cartSubtotal;
+    $_SESSION['cart_total'] = $cartTotal;
     
 } catch (PDOException $e) {
     die("Lỗi kết nối cơ sở dữ liệu: " . $e->getMessage());
@@ -238,6 +383,18 @@ include_once __DIR__ . '/../layouts/header.php';
 
 // Load navbar
 include_once __DIR__ . '/../layouts/navbar.php';
+
+// Hiển thị thông báo nếu có lỗi thanh toán trước đó
+if (isset($_SESSION['payment_failed']) && $_SESSION['payment_failed']) {
+    echo '<div class="alert alert-warning alert-dismissible fade show" role="alert">
+        <i class="bx bx-error-circle me-2"></i>
+        Thanh toán không thành công. Giỏ hàng của bạn vẫn được giữ nguyên.
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>';
+    
+    // Xóa flag này sau khi hiển thị
+    unset($_SESSION['payment_failed']);
+}
 ?>
 <!-- Thêm CSS để cải thiện giao diện -->
 <style>
@@ -433,6 +590,19 @@ include_once __DIR__ . '/../layouts/navbar.php';
         font-size: 0.9rem;
     }
     
+    .cart-product-weight {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        margin-top: 0.5rem;
+        display: flex;
+        align-items: center;
+    }
+    
+    .cart-product-weight i {
+        margin-right: 0.25rem;
+        font-size: 0.9rem;
+    }
+    
     /* Quantity control */
     .quantity-control {
         display: flex;
@@ -578,200 +748,68 @@ include_once __DIR__ . '/../layouts/navbar.php';
         transform: translateY(0);
     }
     
-    .checkout-button i {
-        font-size: 1.25rem;
-    }
-    
-    /* Coupon area */
-    .coupon-card {
-        background-color: #fff;
-        border-radius: var(--border-radius);
-        box-shadow: var(--shadow-sm);
-        margin-bottom: 1.5rem;
-        border: none;
-        overflow: hidden;
-    }
-    
-    .coupon-header {
-        background-color: #fff;
-        border-bottom: 1px solid var(--border-color);
-        padding: 1rem 1.5rem;
-    }
-    
-    .coupon-body {
-        padding: 1.5rem;
-    }
-    
-    .coupon-input {
-        height: 48px;
-        border-color: var(--border-color);
-        box-shadow: none;
-        transition: var(--transition);
-    }
-    
-    .coupon-input:focus {
-        border-color: var(--primary-color);
-        box-shadow: 0 0 0 0.2rem rgba(63, 81, 181, 0.15);
-    }
-    
-    .coupon-button {
-        height: 48px;
-        min-width: 100px;
-        font-weight: 600;
-        background-color: var(--primary-color);
-        border-color: var(--primary-color);
-    }
-    
-    .coupon-button:hover {
-        background-color: var(--primary-hover);
-        border-color: var(--primary-hover);
-    }
-    
-    /* Action buttons */
-    .btn-continue-shopping {
-        padding: 0.6rem 1.25rem;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-weight: 500;
-        transition: var(--transition);
-        border-color: #ddd;
-    }
-    
-    .btn-continue-shopping:hover {
-        background-color: var(--light-color);
-        border-color: #ccc;
-    }
-    
-    .btn-continue-shopping i {
-        font-size: 1.1rem;
-    }
-    
-    .btn-action {
-        width: 32px;
-        height: 32px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 50%;
-        cursor: pointer;
-        background-color: transparent;
-        border: none;
-        transition: var(--transition);
-        color: var(--text-muted);
-    }
-    
-    .btn-action:hover {
-        background-color: rgba(0, 0, 0, 0.05);
-        color: var(--text-color);
-    }
-    
-    .btn-action.btn-remove {
-        color: var(--text-muted);
-    }
-    
-    .btn-action.btn-remove:hover {
-        color: var(--secondary-color);
-        background-color: rgba(244, 67, 54, 0.1);
-    }
-    
-    .btn-action i {
-        font-size: 1.25rem;
-    }
-    
-    .btn-save-for-later {
-        color: var(--primary-color);
-        background-color: transparent;
-        border: none;
-        font-size: 0.875rem;
-        padding: 0;
-        margin-top: 0.5rem;
-        display: inline-flex;
-        align-items: center;
-        transition: var(--transition);
-    }
-    
-    .btn-save-for-later:hover {
-        color: var(--primary-hover);
-        text-decoration: underline;
-    }
-    
-    .btn-save-for-later i {
-        margin-right: 0.25rem;
-        font-size: 1rem;
-    }
-    
-    /* Card styles */
-    .promo-card {
-        display: block;
-        background-color: rgba(3, 169, 244, 0.05);
-        border: 1px dashed #03a9f4;
-        padding: 1rem;
+    /* Card UI */
+    .shipping-method-card {
+        border: 1px solid var(--border-color);
         border-radius: 8px;
-        margin-top: 1rem;
-        text-decoration: none;
-        color: #0288d1;
-        font-weight: 500;
-        font-size: 0.875rem;
+        overflow: hidden;
+        transition: var(--transition);
+    }
+    
+    .shipping-method-card:hover {
+        border-color: var(--primary-color);
+        box-shadow: var(--shadow-sm);
+    }
+    
+    .shipping-method-card.selected {
+        border-color: var(--primary-color);
+        background-color: rgba(63, 81, 181, 0.05);
+    }
+    
+    .shipping-method-label {
         display: flex;
+        cursor: pointer;
+        margin: 0;
+        width: 100%;
+        padding: 0.75rem;
+    }
+    
+    .shipping-method-input {
+        flex-shrink: 0;
+        margin-right: 0.75rem;
+    }
+    
+    .shipping-method-content {
+        display: flex;
+        justify-content: space-between;
         align-items: center;
-        gap: 0.5rem;
+        width: 100%;
     }
     
-    .promo-card i {
-        font-size: 1.25rem;
-    }
-    
-    .promo-card:hover {
-        background-color: rgba(3, 169, 244, 0.1);
-        color: #0277bd;
-    }
-    
-    /* Savings display */
-    .savings-badge {
-        display: inline-block;
-        background-color: rgba(76, 175, 80, 0.1);
-        color: var(--success-color);
-        font-size: 0.75rem;
+    .shipping-method-name {
         font-weight: 600;
-        padding: 0.15rem 0.5rem;
-        border-radius: 4px;
-        margin-left: 0.5rem;
+        font-size: 0.95rem;
+        margin-bottom: 0.25rem;
     }
     
-    .old-price {
-        text-decoration: line-through;
-        color: var(--text-muted);
-        font-size: 0.875rem;
-        margin-left: 0.5rem;
-        font-weight: normal;
+    .shipping-method-description {
+        font-size: 0.8rem;
     }
     
-    /* Free shipping highlight */
-    .free-shipping {
-        font-size: 0.75rem;
-        color: var(--success-color);
-        margin-top: 0.25rem;
-        display: flex;
-        align-items: center;
-        font-weight: 500;
+    .shipping-method-fee {
+        font-weight: 600;
+        white-space: nowrap;
     }
     
-    .free-shipping i {
-        margin-right: 0.25rem;
-        font-size: 0.875rem;
+    /* Badges and coupon */
+    .coupon-badge {
+        cursor: pointer;
+        transition: var(--transition);
     }
     
-    /* Animations */
-    @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-    
-    @keyframes pulse {
-        0% { transform: scale(1); }
-        50% { transform: scale(1.05); }
-        100% { transform: scale(1); }
+    .coupon-badge:hover {
+        background-color: rgba(63, 81, 181, 0.1) !important;
+        color: var(--primary-color) !important;
     }
     
     /* Responsive */
@@ -831,38 +869,6 @@ include_once __DIR__ . '/../layouts/navbar.php';
         .quantity-control {
             margin: 0 auto;
         }
-    }
-    
-    /* Added badge styles */
-    .cart-badge {
-        position: absolute;
-        top: -8px;
-        right: -8px;
-        background-color: var(--secondary-color);
-        color: white;
-        border-radius: 12px;
-        padding: 2px 6px;
-        font-size: 10px;
-        font-weight: 600;
-        z-index: 1;
-        min-width: 20px;
-        text-align: center;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-    }
-    
-    /* Delivery estimate styles */
-    .delivery-estimate {
-        font-size: 0.875rem;
-        color: var(--text-muted);
-        margin-top: 0.5rem;
-        display: flex;
-        align-items: center;
-    }
-    
-    .delivery-estimate i {
-        margin-right: 0.375rem;
-        font-size: 1rem;
-        color: var(--warning-color);
     }
 </style>
 
@@ -967,11 +973,21 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                                         </div>
                                                     <?php endif; ?>
                                                     
-                                                    <?php if (!empty($item['attributes'])): ?>
+                                                    <?php if (!empty($item['variant_attributes'])): ?>
                                                         <div class="cart-product-attribute">
-                                                            <?php foreach ($item['attributes'] as $key => $value): ?>
-                                                                <span class="me-2"><?php echo htmlspecialchars(ucfirst($key)); ?>: <strong><?php echo htmlspecialchars($value); ?></strong></span>
-                                                            <?php endforeach; ?>
+                                                            <?php 
+                                                            // Phân tích chuỗi JSON nếu là chuỗi
+                                                            $attributes = $item['variant_attributes'];
+                                                            if (is_string($attributes)) {
+                                                                $attributes = json_decode($attributes, true);
+                                                            }
+                                                            
+                                                            if (is_array($attributes)) {
+                                                                foreach ($attributes as $key => $value): ?>
+                                                                    <span class="me-2"><?php echo htmlspecialchars(ucfirst($key)); ?>: <strong><?php echo htmlspecialchars($value); ?></strong></span>
+                                                                <?php endforeach;
+                                                            }
+                                                            ?>
                                                         </div>
                                                     <?php endif; ?>
                                                     
@@ -979,19 +995,32 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                                         <div class="cart-product-stock">
                                                             <i class="bx bx-error-circle"></i> Chỉ còn <?php echo $item['available_stock']; ?> sản phẩm
                                                         </div>
-                                                    <?php else: ?>
-                                                        <div class="free-shipping">
-                                                            <i class="bx bx-check-circle"></i> Đủ điều kiện giao hàng miễn phí
+                                                    <?php endif; ?>
+                                                    
+                                                    <?php if ($item['weight']): ?>
+                                                        <div class="cart-product-weight">
+                                                            <i class="bx bx-package"></i> Trọng lượng: <?php echo $item['weight']; ?>g
                                                         </div>
                                                     <?php endif; ?>
                                                     
                                                     <div class="delivery-estimate">
-                                                        <i class="bx bx-time"></i> Dự kiến giao hàng: 1-3 ngày làm việc
+                                                        <i class="bx bx-time"></i> Dự kiến giao hàng: 
+                                                        <?php 
+                                                        if (isset($shippingMethods[$selectedShippingMethodId])) {
+                                                            echo $shippingMethods[$selectedShippingMethodId]['delivery_time'];
+                                                        } else {
+                                                            echo '1-3 ngày làm việc';
+                                                        }
+                                                        ?>
                                                     </div>
                                                     
-                                                    <button type="button" class="btn-save-for-later">
-                                                        <i class="bx bx-bookmark"></i> Để dành mua sau
+                                                    <form method="post" class="mt-2">
+                                                        <input type="hidden" name="action" value="add_to_wishlist">
+                                                        <input type="hidden" name="product_id" value="<?php echo $item['product_id']; ?>">
+                                                        <button type="submit" class="btn-save-for-later">
+                                                            <i class="bx bx-bookmark"></i> Lưu vào yêu thích
                                                     </button>
+                                                    </form>
                                                 </td>
                                                 
                                                 <!-- Đơn giá -->
@@ -1036,7 +1065,7 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                                 <!-- Thành tiền -->
                                                 <td class="text-center">
                                                     <div class="cart-item-total" data-title="Thành tiền">
-                                                        <?php echo number_format($item['total_price'], 0, ',', '.'); ?>₫
+                                                        <?php echo number_format($item['item_total'], 0, ',', '.'); ?>₫
                                                     </div>
                                                 </td>
                                                 
@@ -1077,83 +1106,185 @@ include_once __DIR__ . '/../layouts/navbar.php';
                             <h5><i class="bx bx-receipt me-2"></i> Tổng đơn hàng</h5>
                         </div>
                         <div class="cart-summary">
-                            <div class="cart-summary-row">
-                                <span class="cart-summary-label">Tạm tính</span>
-                                <span class="cart-summary-value"><?php echo number_format($cartTotal, 0, ',', '.'); ?>₫</span>
-                            </div>
+                            <h4 class="mb-3">Tóm tắt đơn hàng</h4>
                             
-                            <div class="cart-summary-row">
-                                <span class="cart-summary-label">Giảm giá</span>
-                                <span class="cart-summary-value">0₫</span>
-                            </div>
-                            
-                            <div class="cart-summary-row border-row">
-                                <span class="cart-summary-label">Phí vận chuyển</span>
-                                <span class="cart-summary-value">Miễn phí</span>
-                            </div>
-                            
-                            <div class="cart-total-row">
-                                <span class="cart-total-label">Tổng thanh toán</span>
-                                <span class="cart-total-value"><?php echo number_format($cartTotal, 0, ',', '.'); ?>₫</span>
-                            </div>
-                            
-                            <a href="/views/user/pages/checkout.php" class="btn btn-primary checkout-button">
-                                <i class="bx bx-check-circle"></i> Tiến hành thanh toán
-                            </a>
-                            
-                            <a href="#" class="promo-card mt-3">
-                                <i class="bx bx-credit-card"></i>
-                                <span>Thanh toán qua ví MoMo - Giảm thêm 5% tối đa 100.000₫</span>
-                            </a>
-                        </div>
-                    </div>
-                    
-                    <!-- Mã giảm giá -->
-                    <div class="card coupon-card">
-                        <div class="coupon-header">
-                            <h5 class="mb-0"><i class="bx bx-purchase-tag-alt me-2"></i> Mã giảm giá</h5>
-                        </div>
-                        <div class="coupon-body">
-                            <form action="" method="post" class="coupon-form">
-                                <div class="input-group">
-                                    <input type="text" class="form-control coupon-input" placeholder="Nhập mã giảm giá" name="coupon_code">
-                                    <button class="btn btn-primary coupon-button" type="submit">Áp dụng</button>
-                                </div>
-                            </form>
-                            
-                            <div class="mt-3">
-                                <p class="small text-muted mb-0">Nhập mã giảm giá để nhận ưu đãi khi thanh toán.</p>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Có thể bạn cũng thích -->
-                    <div class="card cart-card d-none d-lg-block">
-                        <div class="cart-header">
-                            <h5 class="mb-0"><i class="bx bx-bulb me-2"></i> Có thể bạn cũng thích</h5>
-                        </div>
-                        <div class="list-group list-group-flush">
-                            <!-- Placeholder cho sản phẩm đề xuất -->
-                            <div class="list-group-item d-flex align-items-center">
-                                <div class="flex-shrink-0" style="width: 50px; height: 50px;">
-                                    <div class="bg-light w-100 h-100 rounded"></div>
-                                </div>
-                                <div class="ms-3 flex-grow-1">
-                                    <div class="mb-1 bg-light rounded" style="width: 70%; height: 12px;"></div>
-                                    <div class="bg-light rounded" style="width: 40%; height: 12px;"></div>
+                            <div class="card mb-3">
+                                <div class="card-body p-3">
+                                    <!-- Thông tin tổng quan -->
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span>Tạm tính (<?php echo $cartTotalItems; ?> sản phẩm):</span>
+                                        <span class="fw-semibold"><?php echo number_format($cartSubtotal, 0, ',', '.'); ?>₫</span>
+                                    </div>
+                                    <?php if (isset($_SESSION['coupon_discount']) && $_SESSION['coupon_discount'] > 0): ?>
+                                    <div class="d-flex justify-content-between mb-2 text-danger">
+                                        <span>Giảm giá:</span>
+                                        <span>-<?php echo number_format($_SESSION['coupon_discount'], 0, ',', '.'); ?>₫</span>
+                                    </div>
+                                    <?php endif; ?>
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span>Phí vận chuyển:</span>
+                                        <span class="fw-semibold"><?php echo number_format($shippingFee, 0, ',', '.'); ?>₫</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between fw-bold pt-3 border-top mt-2">
+                                        <span>Tổng cộng:</span>
+                                        <span class="h5 text-danger mb-0"><?php echo number_format($cartTotal, 0, ',', '.'); ?>₫</span>
+                                    </div>
                                 </div>
                             </div>
-                            <div class="list-group-item d-flex align-items-center">
-                                <div class="flex-shrink-0" style="width: 50px; height: a50px;">
-                                    <div class="bg-light w-100 h-100 rounded"></div>
+                            
+                            <!-- Phương thức vận chuyển -->
+                            <div class="card mb-3">
+                                <div class="card-header bg-light">
+                                    <h5 class="mb-0"><i class="bx bx-package me-2"></i> Phương thức vận chuyển</h5>
                                 </div>
-                                <div class="ms-3 flex-grow-1">
-                                    <div class="mb-1 bg-light rounded" style="width: 70%; height: 12px;"></div>
-                                    <div class="bg-light rounded" style="width: 40%; height: 12px;"></div>
+                                <div class="card-body p-3">
+                                            <?php if (empty($shippingMethods)): ?>
+                                        <div class="alert alert-warning mb-0">
+                                                    Không có phương thức vận chuyển nào khả dụng. Vui lòng liên hệ quản trị viên.
+                                                </div>
+                                            <?php else: ?>
+                                        <form method="post">
+                                            <input type="hidden" name="action" value="update_shipping">
+                                            
+                                            <div class="shipping-methods">
+                                                <?php foreach ($shippingMethods as $method): ?>
+                                                    <div class="shipping-method-card mb-2 p-2 border rounded <?php echo $selectedShippingMethodId == $method['shipping_method_id'] ? 'border-primary bg-light' : ''; ?>">
+                                                        <div class="form-check">
+                                                            <input class="form-check-input" type="radio" name="shipping_method_id" 
+                                                                   id="shipping_method_<?php echo $method['shipping_method_id']; ?>" 
+                                                                   value="<?php echo $method['shipping_method_id']; ?>"
+                                                                   <?php echo $selectedShippingMethodId == $method['shipping_method_id'] ? 'checked' : ''; ?> 
+                                                                   onchange="this.form.submit()">
+                                                            <label class="form-check-label d-flex justify-content-between align-items-center" 
+                                                                   for="shipping_method_<?php echo $method['shipping_method_id']; ?>">
+                                                                <div>
+                                                                    <div class="fw-semibold"><?php echo htmlspecialchars($method['name']); ?></div>
+                                                                    <?php if (isset($method['rate_name']) && $method['rate_name'] != $method['name']): ?>
+                                                                        <small class="text-muted"><?php echo htmlspecialchars($method['rate_name']); ?></small><br>
+                                                                    <?php endif; ?>
+                                                                    <small class="text-muted"><?php echo htmlspecialchars($method['delivery_time']); ?></small>
+                                                                </div>
+                                                                <div class="ms-2 text-end">
+                                                                    <?php if ($method['final_fee'] > 0): ?>
+                                                                        <span class="fw-bold"><?php echo number_format($method['final_fee'], 0, ',', '.'); ?>₫</span>
+                                                                    <?php else: ?>
+                                                                        <span class="text-success fw-bold">Miễn phí</span>
+                                                                    <?php endif; ?>
+                                                            </div>
+                                                        </label>
+                                                        </div>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        </form>
+                                        
+                                        <?php if ($totalWeight > 0): ?>
+                                        <div class="mt-2 pt-2 border-top">
+                                            <small class="text-muted d-flex align-items-center mb-1">
+                                                <i class="bx bx-info-circle me-1"></i> Tổng trọng lượng: <?php echo $totalWeight; ?>g
+                                            </small>
+                                            <?php if (!empty($userProvince)): ?>
+                                            <small class="text-muted d-flex align-items-center">
+                                                <i class="bx bx-map me-1"></i> Giao đến: <?php echo htmlspecialchars($userProvince); ?>
+                                            </small>
+                                            <?php else: ?>
+                                            <small class="text-warning d-flex align-items-center">
+                                                <i class="bx bx-error-circle me-1"></i> Vui lòng cập nhật địa chỉ giao hàng để có phí vận chuyển chính xác
+                                            </small>
+                                            <?php endif; ?>
+                                        </div>
+                                        <?php endif; ?>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Mã giảm giá -->
+                            <div class="card mb-3">
+                                <div class="card-header bg-light">
+                                    <h5 class="mb-0"><i class="bx bx-purchase-tag-alt me-2"></i> Mã giảm giá</h5>
                                 </div>
-                            </div>
-                            <div class="p-3 text-center">
-                                <span class="text-muted small">Đang tải đề xuất...</span>
+                                <div class="card-body p-3">
+                                        <?php if (!isset($_SESSION['coupon_code'])): ?>
+                                            <form method="post" class="d-flex gap-2">
+                                                <input type="hidden" name="action" value="apply_coupon">
+                                                <input type="text" name="coupon_code" class="form-control" placeholder="Nhập mã giảm giá">
+                                                <button type="submit" class="btn btn-outline-primary">Áp dụng</button>
+                                            </form>
+                                        
+                                        <div class="mt-2">
+                                            <div class="coupon-recommendations">
+                                                <div class="d-flex align-items-center">
+                                                    <i class="bx bx-bulb text-warning me-2"></i>
+                                                    <small>Các mã giảm giá phổ biến:</small>
+                                                </div>
+                                                <div class="mt-2 d-flex flex-wrap gap-2">
+                                                    <span class="badge bg-light text-dark border px-2 py-1 coupon-badge">WELCOME10</span>
+                                                    <span class="badge bg-light text-dark border px-2 py-1 coupon-badge">FREESHIP</span>
+                                                    <span class="badge bg-light text-dark border px-2 py-1 coupon-badge">SALE20</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <?php else: ?>
+                                        <div class="d-flex justify-content-between align-items-center p-2 border rounded mb-2 bg-light">
+                                                <div>
+                                                <span class="badge bg-success me-2">
+                                                        <i class="bx bx-check me-1"></i> Đã áp dụng
+                                                    </span>
+                                                <strong><?php echo $_SESSION['coupon_code']; ?></strong>
+                                                
+                                                <div class="small text-muted mt-1">
+                                                    <?php
+                                                    if (isset($_SESSION['coupon_type']) && $_SESSION['coupon_type'] === 'percentage') {
+                                                        echo "Giảm " . $_SESSION['coupon_value'] . "% giá trị đơn hàng";
+                                                    } else {
+                                                        echo "Giảm " . number_format($_SESSION['coupon_value'], 0, ',', '.') . "₫";
+                                                    }
+                                                    ?>
+                                                </div>
+                                                </div>
+                                                <form method="post">
+                                                    <input type="hidden" name="action" value="remove_coupon">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                                                        <i class="bx bx-x"></i> Xóa
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        <div class="text-success fw-semibold d-flex align-items-center">
+                                            <i class="bx bx-check-circle me-1"></i> Bạn đã tiết kiệm: <?php echo number_format($_SESSION['coupon_discount'], 0, ',', '.'); ?>₫
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                        </div>
+                                        
+                            <!-- Thông tin thanh toán -->
+                            <!-- <div class="card mb-3">
+                                <div class="card-body p-3">
+                                    <h5 class="mb-3">Phương thức thanh toán</h5>
+                                    <div class="payment-methods">
+                                        <div class="payment-method-preview">
+                                            <div class="d-flex align-items-center mb-2">
+                                                <i class="bx bx-credit-card fs-5 me-2"></i>
+                                                <span>Có nhiều phương thức thanh toán</span>
+                                        </div>
+                                            <small class="text-muted">Bạn có thể chọn phương thức thanh toán ở bước tiếp theo.</small>
+                                        </div>
+                                        
+                                        <div class="payment-logos mt-3 d-flex align-items-center flex-wrap gap-3">
+                                            <img src="/assets/img/payment/visa.png" alt="Visa" height="25">
+                                            <img src="/assets/img/payment/mastercard.png" alt="Mastercard" height="25">
+                                            <img src="/assets/img/payment/momo.png" alt="MoMo" height="25">
+                                            <img src="/assets/img/payment/zalopay.png" alt="ZaloPay" height="25">
+                                            <small class="text-muted">và nhiều hình thức khác</small>
+                                        </div>
+                                    </div>
+                                        </div>
+                                    </div> -->
+                                    
+                            <!-- Nút thanh toán -->
+                                    <div class="d-grid gap-2 mt-4">
+                                <a href="/views/user/pages/checkout.php" class="btn btn-primary py-3 fs-5 checkout-button">
+                                    <i class="bx bx-credit-card me-2"></i> Tiến hành thanh toán
+                                </a>
                             </div>
                         </div>
                     </div>
@@ -1216,35 +1347,22 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
     
-    // Xử lý hiệu ứng khi cập nhật số lượng
-    document.querySelectorAll('.quantity-input').forEach(input => {
-        input.addEventListener('change', function() {
-            let value = parseInt(this.value);
-            const min = parseInt(this.getAttribute('min'));
-            const max = parseInt(this.getAttribute('max'));
-            const form = this.closest('form');
-            const cartId = form.querySelector('[name="cart_id"]').value;
-            
-            // Kiểm tra giá trị hợp lệ
-            if (isNaN(value) || value < min) {
-                value = min;
-                this.value = min;
-            } else if (value > max) {
-                value = max;
-                this.value = max;
-                showToast('Số lượng đã được điều chỉnh theo tồn kho', 'warning');
-            }
-            
-            // Gửi form nếu giá trị thay đổi
-            submitWithAnimation(form, cartId);
-        });
-    });
-    
-    // Ngăn người dùng nhập không phải số
-    document.querySelectorAll('.quantity-input').forEach(input => {
-        input.addEventListener('keypress', function(e) {
-            if (!/[0-9]/.test(e.key)) {
-                e.preventDefault();
+    // Xử lý click vào mã giảm giá gợi ý
+    document.querySelectorAll('.coupon-badge').forEach(badge => {
+        badge.addEventListener('click', function() {
+            const couponInput = document.querySelector('input[name="coupon_code"]');
+            if (couponInput) {
+                couponInput.value = this.textContent.trim();
+                
+                // Animation để làm nổi bật input
+                couponInput.classList.add('border-primary');
+                setTimeout(() => couponInput.classList.remove('border-primary'), 1500);
+                
+                // Focus vào nút áp dụng
+                const applyBtn = couponInput.nextElementSibling;
+                if (applyBtn) {
+                    applyBtn.focus();
+                }
             }
         });
     });
@@ -1284,7 +1402,17 @@ document.addEventListener('DOMContentLoaded', function() {
         if (cartItem) {
             cartItem.classList.add('updating');
             if (itemTotalElement) {
+                const currentText = itemTotalElement.innerHTML;
                 itemTotalElement.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i>';
+                
+                // Cập nhật lại sau một thời gian nếu server không phản hồi
+                setTimeout(() => {
+                    if (cartItem.classList.contains('updating')) {
+                        itemTotalElement.innerHTML = currentText;
+                        cartItem.classList.remove('updating');
+                        showToast('Đang xử lý yêu cầu, vui lòng đợi...', 'info');
+                    }
+                }, 5000);
             }
         }
         
@@ -1295,18 +1423,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Hàm hiển thị thông báo
     function showToast(message, type = 'info') {
-        const toastContainer = document.getElementById('toast-container');
-        
-        // Tạo container nếu chưa có
-        if (!toastContainer) {
-            const container = document.createElement('div');
-            container.id = 'toast-container';
-            container.style.position = 'fixed';
-            container.style.bottom = '20px';
-            container.style.right = '20px';
-            container.style.zIndex = '9999';
-            document.body.appendChild(container);
-        }
+        const toastContainer = document.getElementById('toast-container') || createToastContainer();
         
         // Tạo toast
         const toast = document.createElement('div');
@@ -1332,7 +1449,7 @@ document.addEventListener('DOMContentLoaded', function() {
         toast.style.cursor = 'pointer';
         
         // Thêm toast vào container
-        document.getElementById('toast-container').appendChild(toast);
+        toastContainer.appendChild(toast);
         
         // Xóa toast sau 3 giây
         setTimeout(() => {
@@ -1345,6 +1462,18 @@ document.addEventListener('DOMContentLoaded', function() {
             toast.style.opacity = '0';
             setTimeout(() => toast.remove(), 300);
         });
+    }
+    
+    // Tạo container cho toast
+    function createToastContainer() {
+        const container = document.createElement('div');
+        container.id = 'toast-container';
+        container.style.position = 'fixed';
+        container.style.bottom = '20px';
+        container.style.right = '20px';
+        container.style.zIndex = '9999';
+        document.body.appendChild(container);
+        return container;
     }
     
     // Helper functions for toast
@@ -1407,7 +1536,8 @@ document.addEventListener('DOMContentLoaded', function() {
         
         .toast-notification {
             position: relative;
-            max-width: 300px;
+            max-width: 350px;
+            min-width: 250px;
         }
         
         .toast-icon {
@@ -1438,30 +1568,86 @@ document.addEventListener('DOMContentLoaded', function() {
             background-color: var(--primary-color);
             color: white;
         }
+        
+        .cart-badge {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background-color: var(--secondary-color);
+            color: white;
+            border-radius: 12px;
+            padding: 2px 6px;
+            font-size: 10px;
+            font-weight: 600;
+            z-index: 1;
+            min-width: 20px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        
+        .delivery-estimate {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+            display: flex;
+            align-items: center;
+        }
+        
+        .delivery-estimate i {
+            margin-right: 0.375rem;
+            font-size: 1rem;
+            color: var(--warning-color);
+        }
+        
+        .btn-save-for-later {
+            color: var(--primary-color);
+            background-color: transparent;
+            border: none;
+            font-size: 0.875rem;
+            padding: 0;
+            margin-top: 0.5rem;
+            display: inline-flex;
+            align-items: center;
+            transition: var(--transition);
+        }
+        
+        .btn-save-for-later:hover {
+            color: var(--primary-hover);
+            text-decoration: underline;
+        }
+        
+        .btn-save-for-later i {
+            margin-right: 0.25rem;
+            font-size: 1rem;
+        }
     `;
     document.head.appendChild(style);
     
     // Hiệu ứng cho nút Continue Shopping và Checkout
     document.querySelector('.btn-continue-shopping')?.addEventListener('mouseenter', function() {
-        this.querySelector('i').style.transform = 'translateX(-3px)';
+        const icon = this.querySelector('i');
+        if (icon) icon.style.transform = 'translateX(-3px)';
     });
     
     document.querySelector('.btn-continue-shopping')?.addEventListener('mouseleave', function() {
-        this.querySelector('i').style.transform = 'translateX(0)';
+        const icon = this.querySelector('i');
+        if (icon) icon.style.transform = 'translateX(0)';
     });
     
     document.querySelector('.checkout-button')?.addEventListener('mouseenter', function() {
-        this.querySelector('i').style.transform = 'scale(1.1)';
+        const icon = this.querySelector('i');
+        if (icon) icon.style.transform = 'scale(1.1)';
     });
     
     document.querySelector('.checkout-button')?.addEventListener('mouseleave', function() {
-        this.querySelector('i').style.transform = 'scale(1)';
+        const icon = this.querySelector('i');
+        if (icon) icon.style.transform = 'scale(1)';
     });
     
     // Cập nhật tổng tiền (client-side)
     function updateCartTotal() {
         const cartItems = document.querySelectorAll('.cart-item:not(.removing)');
-        let total = 0;
+        let subtotal = 0;
         let totalItems = 0;
         
         cartItems.forEach(item => {
@@ -1469,94 +1655,101 @@ document.addEventListener('DOMContentLoaded', function() {
             const price = parseInt(priceText.replace(/[^\d]/g, ''));
             const quantity = parseInt(item.querySelector('.quantity-input').value);
             
-            total += price;
+            subtotal += price;
             totalItems += quantity;
         });
         
-        // Cập nhật hiển thị tổng tiền
-        const totalValueElement = document.querySelector('.cart-total-value');
-        const subtotalValueElement = document.querySelector('.cart-summary-value');
-        
-        if (totalValueElement) {
-            totalValueElement.textContent = formatCurrency(total);
+        // Cập nhật số lượng sản phẩm
+        const cartItemsCountElement = document.querySelector('.cart-header h5');
+        if (cartItemsCountElement) {
+            cartItemsCountElement.innerHTML = `<i class="bx bx-cart me-2"></i> Sản phẩm (${totalItems})`;
         }
         
-        if (subtotalValueElement) {
-            subtotalValueElement.textContent = formatCurrency(total);
+        // Cập nhật tạm tính
+        const subtotalElement = document.querySelector('.card-body .d-flex:first-child .fw-semibold');
+        if (subtotalElement) {
+            subtotalElement.innerHTML = `${formatCurrency(subtotal)}₫`;
+            
+            // Cập nhật span trước đó để hiển thị số lượng sản phẩm
+            const subtotalLabelElement = subtotalElement.closest('.d-flex').querySelector('span:first-child');
+            if (subtotalLabelElement) {
+                subtotalLabelElement.textContent = `Tạm tính (${totalItems} sản phẩm):`;
+            }
         }
         
-        // Cập nhật số lượng sản phẩm trong header
-        const cartCountElement = document.querySelector('.cart-count');
-        if (cartCountElement && totalItems > 0) {
-            cartCountElement.textContent = totalItems;
-            cartCountElement.style.display = 'flex';
-        } else if (cartCountElement) {
-            cartCountElement.style.display = 'none';
+        // Tính toán tổng cộng
+        const shippingFeeText = document.querySelector('.d-flex:nth-child(2) .fw-semibold')?.textContent.trim() || '0₫';
+        const shippingFee = parseInt(shippingFeeText.replace(/[^\d]/g, '')) || 0;
+        
+        let discountAmount = 0;
+        const discountElement = document.querySelector('.d-flex.text-danger span:last-child');
+        if (discountElement) {
+            const discountText = discountElement.textContent.trim();
+            discountAmount = parseInt(discountText.replace(/[^\d]/g, '')) || 0;
         }
         
-        // Dispatch sự kiện để thông báo cho các thành phần khác
-        document.dispatchEvent(new CustomEvent('cart:updated'));
+        const total = subtotal + shippingFee - discountAmount;
+        
+        // Cập nhật tổng cộng
+        const totalElement = document.querySelector('.fw-bold.pt-3 .h5');
+        if (totalElement) {
+            totalElement.textContent = `${formatCurrency(total)}₫`;
+        }
+        
+        // Cập nhật số lượng trong navbar
+        updateCartBadge(totalItems);
+    }
+    
+    // Cập nhật badge số lượng sản phẩm trong giỏ hàng trên navbar
+    function updateCartBadge(count) {
+        const cartBadge = document.querySelector('.cart-count');
+        if (cartBadge) {
+            if (count > 0) {
+                cartBadge.textContent = count;
+                cartBadge.style.display = 'flex';
+            } else {
+                cartBadge.style.display = 'none';
+            }
+        }
     }
     
     function formatCurrency(amount) {
         return new Intl.NumberFormat('vi-VN', { 
-            style: 'currency', 
-            currency: 'VND',
+            style: 'decimal',
             maximumFractionDigits: 0,
             minimumFractionDigits: 0
-        }).format(amount).replace('₫', '') + '₫';
+        }).format(amount);
+    }
+    
+    // Lắng nghe các sự kiện xóa sản phẩm để cập nhật giỏ hàng khi trang không reload
+    document.addEventListener('submit', function(e) {
+        if (e.target.querySelector('[name="action"][value="remove_item"]')) {
+            // Đã được xử lý bởi hàm removeCartItem
+        } else if (e.target.querySelector('[name="action"][value="clear_cart"]')) {
+            // Đối với xóa tất cả, chỉ cần xác nhận
+            if (!confirm('Bạn có chắc chắn muốn xóa tất cả sản phẩm?')) {
+                e.preventDefault();
+            }
+        }
+    });
+    
+    // Kiểm tra nếu hết sản phẩm trong giỏ hàng
+    function checkEmptyCart() {
+        const cartItems = document.querySelectorAll('.cart-item:not(.removing)');
+        if (cartItems.length === 0) {
+            // Hiển thị giỏ hàng trống sau một chút delay để animation hoàn thành
+            setTimeout(() => {
+                window.location.reload();
+            }, 500);
+        }
     }
     
     // Khởi tạo các hiệu ứng ban đầu
-    document.querySelectorAll('.cart-item').forEach(item => {
+    document.querySelectorAll('.cart-item').forEach((item, index) => {
         item.style.animation = 'fadeIn 0.3s ease-out forwards';
-        item.style.animationDelay = `${Math.random() * 0.4}s`;
-    });
-    
-    // Xử lý nút "Để dành mua sau"
-    document.querySelectorAll('.btn-save-for-later').forEach(button => {
-        button.addEventListener('click', function() {
-            const cartItem = this.closest('.cart-item');
-            const productName = cartItem.querySelector('.cart-product-name').textContent.trim();
-            
-            showToast(`Đã lưu "${productName}" vào danh sách mua sau`, 'success');
-            
-            // Simulated API call - in real implementation, this would add to a "buy later" list
-            this.innerHTML = '<i class="bx bx-check"></i> Đã lưu';
-            this.style.color = 'var(--success-color)';
-            this.disabled = true;
-        });
+        item.style.animationDelay = `${index * 0.05}s`;
     });
 });
 </script>
-
-<style>
-.quantity-input {
-    width: 40px;
-    padding: 0.25rem;
-}
-
-.cart-item-img img {
-    object-fit: cover;
-    height: 80px;
-}
-
-.no-image {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background-color: #f8f9fa;
-    color: #adb5bd;
-    font-size: 24px;
-}
-
-.cart-item-name a {
-    color: #212529;
-}
-
-.cart-item-name a:hover {
-    color: #0d6efd;
-}
-</style>
 
 <?php include_once __DIR__ . '/../layouts/footer.php'; ?> 

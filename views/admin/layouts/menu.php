@@ -73,22 +73,27 @@
     <li class="menu-item">
       <a href="javascript:void(0)" class="menu-link menu-toggle">
         <i class="menu-icon tf-icons bx bx-dollar-circle"></i>
-        <div>Finance (Đang phát triển)</div>
+        <div>Quản lý tài chính</div>
       </a>
       <ul class="menu-sub">
         <li class="menu-item">
-          <a href="#" class="menu-link">
-            <div>Transactions</div>
+          <a href="/views/admin/pages/payments/index.php" class="menu-link">
+            <div><i class="menu-icon tf-icons bx bx-credit-card"></i> Quản lý thanh toán</div>
           </a>
         </li>
         <li class="menu-item">
-          <a href="#" class="menu-link">
-            <div>Refunds</div>
+          <a href="/views/admin/pages/payments/bank-transfers.php" class="menu-link">
+            <div><i class="menu-icon tf-icons bx bx-transfer"></i> Thanh toán chuyển khoản</div>
           </a>
         </li>
         <li class="menu-item">
-          <a href="#" class="menu-link">
-            <div>User Wallets</div>
+          <a href="/views/admin/pages/payments/bank-accounts.php" class="menu-link">
+            <div><i class="menu-icon tf-icons bx bx-bank"></i> Tài khoản ngân hàng</div>
+          </a>
+        </li>
+        <li class="menu-item">
+          <a href="/views/admin/pages/payments/refunds.php" class="menu-link">
+            <div><i class="menu-icon tf-icons bx bx-revision"></i> Hoàn tiền & Hủy đơn</div>
           </a>
         </li>
       </ul>
@@ -109,6 +114,13 @@
       </a>
     </li>
       </ul>
+    <!-- Shipping -->
+    <li class="menu-item">
+      <a href="/views/admin/pages/shipping/index.php" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-package"></i>
+        <div>Phí vận chuyển</div>
+      </a>
+    </li>
     </li>
 
     <!-- Users -->
@@ -131,7 +143,7 @@
 
     <!-- Blog -->
     <li class="menu-item">
-      <a href="/views/admin/pages/articles/index.php" class="menu-link">
+      <a href="/views/admin/pages/posts/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-news"></i>
         <div>Bài viết</div>
       </a>
@@ -149,7 +161,7 @@
         </li>
       </ul> -->
     </li>
-ss
+
     <!-- Reviews -->
     <li class="menu-item">
       <a href="/views/admin/pages/reviews/index.php" class="menu-link">

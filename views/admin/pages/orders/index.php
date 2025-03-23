@@ -1167,14 +1167,146 @@ function printInvoices() {
     });
 }
 
-// Export orders
+// Cải tiến hàm áp dụng bộ lọc nhanh
+function applyQuickFilter(filterType) {
+    const today = new Date();
+    const dateFrom = document.getElementById('dateFrom');
+    const dateTo = document.getElementById('dateTo');
+    
+    // Reset status filter
+    document.getElementById('statusFilter').value = '';
+    
+    switch(filterType) {
+        case 'today':
+            dateFrom.valueAsDate = today;
+            dateTo.valueAsDate = today;
+            break;
+        case 'yesterday':
+            const yesterday = new Date();
+            yesterday.setDate(today.getDate() - 1);
+            dateFrom.valueAsDate = yesterday;
+            dateTo.valueAsDate = yesterday;
+            break;
+        case 'week':
+            const startOfWeek = new Date(today);
+            startOfWeek.setDate(today.getDate() - today.getDay()); // Đầu tuần (Chủ nhật)
+            dateFrom.valueAsDate = startOfWeek;
+            dateTo.valueAsDate = today;
+            break;
+        case 'month':
+            const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+            dateFrom.valueAsDate = startOfMonth;
+            dateTo.valueAsDate = today;
+            break;
+    }
+    
+    // Highlight active filter button
+    document.querySelectorAll('.quick-filter-btn').forEach(btn => {
+        btn.classList.remove('btn-filter-active');
+    });
+    event.target.closest('.quick-filter-btn').classList.add('btn-filter-active');
+    
+    // Load orders with new filter
+    loadOrders(1);
+}
+
+// Cải tiến hàm áp dụng bộ lọc trạng thái
+function applyStatusFilter(status) {
+    document.getElementById('statusFilter').value = status;
+    
+    // Highlight active filter button
+    document.querySelectorAll('.quick-filter-btn').forEach(btn => {
+        btn.classList.remove('btn-filter-active');
+    });
+    event.target.closest('.quick-filter-btn').classList.add('btn-filter-active');
+    
+    // Show filter badge
+    const badge = document.getElementById('statusFilterBadge');
+    if (badge) {
+        badge.classList.remove('d-none');
+    }
+    
+    // Load orders with new filter
+    loadOrders(1);
+}
+
+// Cải tiến hàm reset bộ lọc
+function resetFilters() {
+    // Reset search
+    document.getElementById('searchInput').value = '';
+    
+    // Reset status filter
+    document.getElementById('statusFilter').value = '';
+    const badge = document.getElementById('statusFilterBadge');
+    if (badge) {
+        badge.classList.add('d-none');
+    }
+    
+    // Reset date filter - set to last 30 days
+    const today = new Date();
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(today.getDate() - 30);
+    
+    document.getElementById('dateFrom').valueAsDate = thirtyDaysAgo;
+    document.getElementById('dateTo').valueAsDate = today;
+    
+    // Reset active filter button highlighting
+    document.querySelectorAll('.quick-filter-btn').forEach(btn => {
+        btn.classList.remove('btn-filter-active');
+    });
+    
+    // Load orders with reset filters
+    loadOrders(1);
+    
+    // Show toast notification
+    Swal.fire({
+        icon: 'info',
+        title: 'Bộ lọc đã được đặt lại',
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 3000
+    });
+}
+
+// Sửa chức năng xuất Excel
 document.getElementById('exportOrders').addEventListener('click', function() {
+    // Hiển thị thông báo đang xử lý
+    Swal.fire({
+        title: 'Đang chuẩn bị xuất file',
+        html: 'Vui lòng đợi trong giây lát...',
+        timerProgressBar: true,
+        didOpen: () => {
+            Swal.showLoading();
+        },
+        allowOutsideClick: false
+    });
+    
     const search = document.getElementById('searchInput').value;
     const status = document.getElementById('statusFilter').value;
     const dateFrom = document.getElementById('dateFrom').value;
     const dateTo = document.getElementById('dateTo').value;
     
-    window.open(`/api/orders.php?action=export&search=${encodeURIComponent(search)}&status=${status}&date_from=${dateFrom}&date_to=${dateTo}`, '_blank');
+    // Tạo URL với các tham số lọc
+    const exportURL = `/api/orders.php?action=export&search=${encodeURIComponent(search)}&status=${status}&date_from=${dateFrom}&date_to=${dateTo}`;
+    
+    // Kiểm tra API trước khi mở URL
+    fetch(exportURL, { method: 'HEAD' })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Có lỗi xảy ra khi chuẩn bị xuất file');
+            }
+            
+            Swal.close();
+            window.open(exportURL, '_blank');
+        })
+        .catch(error => {
+            Swal.fire({
+                icon: 'error',
+                title: 'Lỗi xuất Excel',
+                text: error.message
+            });
+        });
 });
 
 // Helper functions

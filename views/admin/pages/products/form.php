@@ -263,15 +263,43 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                                 <div class="card">
                                     <div class="card-body">
                                         <div class="mb-3">
-                                            <button type="button" class="btn btn-primary" onclick="addVariant()">
-                                                <i class="bx bx-plus"></i> Thêm biến thể
-                                            </button>
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    <h6>Thuộc tính sản phẩm</h6>
+                                                    <p class="text-muted">Thêm các thuộc tính để tạo biến thể sản phẩm (như Màu sắc, Kích thước...)</p>
+                                                    
+                                                    <div id="attributeContainer">
+                                                        <!-- Attribute sets will be added here -->
+                                                    </div>
+                                                    
+                                                    <button type="button" class="btn btn-outline-primary mt-2" onclick="addAttributeSet()">
+                                                        <i class="bx bx-plus"></i> Thêm thuộc tính
+                                                    </button>
+                                                </div>
+                                                
+                                                <div class="col-md-6">
+                                                    <h6>Tạo biến thể</h6>
+                                                    <div class="mb-3">
+                                                        <button type="button" class="btn btn-primary mb-2" onclick="generateVariants()">
+                                                            <i class="bx bx-refresh"></i> Tạo biến thể từ thuộc tính
+                                                        </button>
+                                                        <button type="button" class="btn btn-outline-secondary mb-2 ms-2" onclick="addManualVariant()">
+                                                            <i class="bx bx-plus"></i> Thêm biến thể thủ công
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
+                                        
+                                        <hr>
+                                        
+                                        <h6>Danh sách biến thể</h6>
                                         <div class="table-responsive">
                                             <table class="table table-bordered">
                                                 <thead>
                                                     <tr>
-                                                        <th>Tên biến thể</th>
+                                                        <th width="30%">Tên biến thể</th>
+                                                        <th>Thuộc tính</th>
                                                         <th>SKU</th>
                                                         <th>Giá bán</th>
                                                         <th>Giá KM</th>
@@ -494,42 +522,385 @@ document.getElementById('productImages').addEventListener('change', function(e) 
     });
 });
 
-// Sửa lại hàm addVariant()
-function addVariant() {
+// Khởi tạo mảng để lưu trữ các thuộc tính
+let productAttributes = [];
+
+// Hàm thêm một bộ thuộc tính mới
+function addAttributeSet() {
+    const attributeId = Date.now();
+    const attributeSetHtml = `
+        <div class="card mb-2 attribute-set" data-attribute-id="${attributeId}">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="form-group mb-0 flex-grow-1 me-2">
+                        <input type="text" class="form-control attribute-name" 
+                               placeholder="Tên thuộc tính (VD: Màu sắc, Kích thước)" 
+                               required>
+                    </div>
+                    <button type="button" class="btn btn-danger btn-sm" 
+                            onclick="removeAttributeSet(${attributeId})">
+                        <i class="bx bx-trash"></i>
+                    </button>
+                </div>
+                
+                <div class="attribute-values-container">
+                    <div class="d-flex mb-2">
+                        <input type="text" class="form-control attribute-value me-2" 
+                               placeholder="Giá trị thuộc tính (VD: Đỏ, XL)" required>
+                        <button type="button" class="btn btn-outline-danger btn-sm" 
+                                onclick="this.closest('.d-flex').remove()">
+                            <i class="bx bx-x"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <button type="button" class="btn btn-outline-secondary btn-sm" 
+                        onclick="addAttributeValue(${attributeId})">
+                    <i class="bx bx-plus"></i> Thêm giá trị
+                </button>
+            </div>
+        </div>
+    `;
+    
+    document.getElementById('attributeContainer').insertAdjacentHTML('beforeend', attributeSetHtml);
+}
+
+// Hàm xóa một bộ thuộc tính
+function removeAttributeSet(attributeId) {
+    const element = document.querySelector(`.attribute-set[data-attribute-id="${attributeId}"]`);
+    if (element) {
+        element.remove();
+    }
+}
+
+// Hàm thêm giá trị thuộc tính
+function addAttributeValue(attributeId) {
+    const container = document.querySelector(`.attribute-set[data-attribute-id="${attributeId}"] .attribute-values-container`);
+    if (container) {
+        const valueHtml = `
+            <div class="d-flex mb-2">
+                <input type="text" class="form-control attribute-value me-2" 
+                       placeholder="Giá trị thuộc tính (VD: Đỏ, XL)" required>
+                <button type="button" class="btn btn-outline-danger btn-sm" 
+                        onclick="this.closest('.d-flex').remove()">
+                    <i class="bx bx-x"></i>
+                </button>
+            </div>
+        `;
+        container.insertAdjacentHTML('beforeend', valueHtml);
+    }
+}
+
+// Hàm thu thập thuộc tính từ UI
+function collectAttributes() {
+    const attributes = [];
+    document.querySelectorAll('.attribute-set').forEach(attributeSet => {
+        const nameInput = attributeSet.querySelector('.attribute-name');
+        if (!nameInput || !nameInput.value.trim()) return;
+        
+        const name = nameInput.value.trim();
+        const values = [];
+        
+        attributeSet.querySelectorAll('.attribute-value').forEach(valueInput => {
+            if (valueInput.value.trim()) {
+                values.push(valueInput.value.trim());
+            }
+        });
+        
+        if (values.length > 0) {
+            attributes.push({
+                name: name,
+                values: values
+            });
+        }
+    });
+    
+    return attributes;
+}
+
+// Hàm sinh ra các tổ hợp từ thuộc tính
+function generateCombinations(arrays) {
+    if (arrays.length === 0) return [[]];
+    
+    const result = [];
+    const restCombinations = generateCombinations(arrays.slice(1));
+    
+    for (const item of arrays[0]) {
+        for (const combination of restCombinations) {
+            result.push([item, ...combination]);
+        }
+    }
+    
+    return result;
+}
+
+// Hàm tạo biến thể từ các thuộc tính
+function generateVariants() {
+    // Thu thập tất cả thuộc tính
+    const attributes = collectAttributes();
+    
+    if (attributes.length === 0) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Thiếu thuộc tính',
+            text: 'Vui lòng thêm ít nhất một thuộc tính và giá trị để tạo biến thể.'
+        });
+        return;
+    }
+    
+    // Lưu lại thuộc tính đã thu thập
+    productAttributes = attributes;
+    
+    // Chuẩn bị dữ liệu để tạo tổ hợp
+    const attributeValues = attributes.map(attr => attr.values);
+    
+    // Tạo tổ hợp
+    const combinations = generateCombinations(attributeValues);
+    
+    // Xác nhận tạo biến thể
+    Swal.fire({
+        title: 'Tạo biến thể',
+        text: `Bạn sắp tạo ${combinations.length} biến thể cho sản phẩm. Tiếp tục?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Tạo',
+        cancelButtonText: 'Hủy'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Tạo các biến thể
+            const tbody = document.getElementById('variantTableBody');
+            
+            // Lấy các giá trị mặc định từ sản phẩm chính
+            const basePrice = document.querySelector('[name="price"]').value || 0;
+            const baseSalePrice = document.querySelector('[name="sale_price"]').value || '';
+            const baseStock = document.querySelector('[name="stock"]').value || 0;
+            const baseSku = document.querySelector('[name="sku"]').value || '';
+            
+            // Xóa các biến thể hiện tại nếu có
+            tbody.innerHTML = '';
+            
+            // Thêm từng biến thể
+            combinations.forEach(combination => {
+                // Tạo tên biến thể
+                const attributeNames = attributes.map((attr, index) => 
+                    `${attr.name}: ${combination[index]}`).join(', ');
+                
+                // Tạo SKU phụ
+                const skuSuffix = combination.join('-').replace(/\s+/g, '');
+                const variantSku = baseSku ? `${baseSku}-${skuSuffix}` : '';
+                
+                // Tạo biến thể
+                addVariantToTable({
+                    name: document.querySelector('[name="name"]').value,
+                    attributes: attributeNames,
+                    attributesData: combination.map((value, index) => ({
+                        name: attributes[index].name,
+                        value: value
+                    })),
+                    sku: variantSku,
+                    price: basePrice,
+                    sale_price: baseSalePrice,
+                    stock: baseStock
+                });
+            });
+            
+            Swal.fire({
+                icon: 'success',
+                title: 'Đã tạo biến thể',
+                text: `Đã tạo ${combinations.length} biến thể cho sản phẩm.`
+            });
+        }
+    });
+}
+
+// Hàm thêm biến thể thủ công
+function addManualVariant() {
+    addVariantToTable({
+        name: document.querySelector('[name="name"]').value,
+        attributes: '',
+        attributesData: [],
+        sku: '',
+        price: document.querySelector('[name="price"]').value || 0,
+        sale_price: document.querySelector('[name="sale_price"]').value || '',
+        stock: document.querySelector('[name="stock"]').value || 0
+    });
+}
+
+// Hàm thêm biến thể vào bảng
+function addVariantToTable(variant) {
     const tbody = document.getElementById('variantTableBody');
+    const variantId = Date.now();
+    
+    // Tạo JSON chuỗi từ attributesData
+    const attributesJson = JSON.stringify(variant.attributesData);
+    
     const row = document.createElement('tr');
+    row.setAttribute('data-variant-id', variantId);
     row.innerHTML = `
         <td>
-            <input type="text" class="form-control" name="variants[name][]" required>
-            <div class="mt-2">
-                <input type="text" class="form-control" 
-                       placeholder="Thuộc tính (VD: Màu: Đỏ, Size: XL)" 
-                       name="variants[attributes][]">
-            </div>
+            <input type="text" class="form-control" name="variants[name][]" 
+                   value="${variant.name || ''}" required>
+            <input type="hidden" name="variants[attributes_json][]" value='${attributesJson}'>
         </td>
         <td>
-            <input type="text" class="form-control" name="variants[sku][]">
+            <input type="text" class="form-control" name="variants[attributes][]" 
+                   value="${variant.attributes || ''}">
         </td>
         <td>
-            <input type="number" class="form-control" name="variants[price][]" required min="0">
+            <input type="text" class="form-control" name="variants[sku][]" 
+                   value="${variant.sku || ''}">
         </td>
         <td>
-            <input type="number" class="form-control" name="variants[sale_price][]" min="0">
-            <!-- Đã bỏ required vì giá khuyến mãi có thể không có -->
+            <input type="number" class="form-control" name="variants[price][]" 
+                   value="${variant.price || 0}" required min="0">
         </td>
         <td>
-            <input type="number" class="form-control" name="variants[stock][]" required min="0">
+            <input type="number" class="form-control" name="variants[sale_price][]" 
+                   value="${variant.sale_price || ''}" min="0">
         </td>
         <td>
-            <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()">
+            <input type="number" class="form-control" name="variants[stock][]" 
+                   value="${variant.stock || 0}" required min="0">
+        </td>
+        <td>
+            <button type="button" class="btn btn-danger btn-sm" 
+                    onclick="this.closest('tr').remove()">
                 <i class="bx bx-trash"></i>
             </button>
         </td>
     `;
+    
     tbody.appendChild(row);
 }
 
-// Cập nhật hàm loadProductData
+// Sửa lại hàm addVariant() cũ bằng hàm mới
+function addVariant() {
+    addManualVariant();
+}
+
+// Cập nhật xử lý form để lấy biến thể dạng JSON
+document.getElementById('productForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    try {
+        const formData = new FormData(this);
+        
+        // Lấy dữ liệu từ CKEditor
+        if (editors['description-editor']) {
+            formData.set('description', editors['description-editor'].getData());
+        }
+        if (editors['specifications-editor']) {
+            formData.set('specifications', editors['specifications-editor'].getData());
+        }
+        
+        // Lưu các biến thể dưới dạng JSON
+        const variants = [];
+        const variantRows = document.querySelectorAll('#variantTableBody tr');
+        
+        variantRows.forEach(row => {
+            const attributesJsonField = row.querySelector('[name="variants[attributes_json][]"]');
+            let attributesData = [];
+            
+            if (attributesJsonField && attributesJsonField.value) {
+                try {
+                    attributesData = JSON.parse(attributesJsonField.value);
+                } catch (e) {
+                    console.error('Invalid JSON in attributes_json:', e);
+                }
+            }
+            
+            variants.push({
+                name: row.querySelector('[name="variants[name][]"]').value,
+                sku: row.querySelector('[name="variants[sku][]"]').value,
+                price: row.querySelector('[name="variants[price][]"]').value,
+                sale_price: row.querySelector('[name="variants[sale_price][]"]').value || null,
+                stock: row.querySelector('[name="variants[stock][]"]').value,
+                attributes: row.querySelector('[name="variants[attributes][]"]').value,
+                attributes_data: attributesData
+            });
+        });
+        
+        // Thêm variants vào formData dưới dạng JSON string
+        formData.set('variants_json', JSON.stringify(variants));
+        
+        const response = await fetch('/api/products.php?action=save', {
+            method: 'POST',
+            body: formData
+        });
+
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+            Swal.fire({
+                icon: 'success',
+                title: 'Thành công',
+                text: result.message,
+                showConfirmButton: false,
+                timer: 1500
+            }).then(() => {
+                window.location.href = '/views/admin/pages/products/';
+            });
+        } else {
+            throw new Error(result.message);
+        }
+    } catch (error) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Lỗi',
+            text: error.message
+        });
+    }
+});
+
+// Cập nhật cách tải biến thể khi sửa sản phẩm
+async function loadProductVariants(variants) {
+    if (!Array.isArray(variants) || variants.length === 0) return;
+    
+    const variantTableBody = document.getElementById('variantTableBody');
+    variantTableBody.innerHTML = '';
+    
+    variants.forEach(variant => {
+        let attributesData = [];
+        
+        // Nếu variant có thuộc tính dạng JSON, parse nó
+        if (variant.attributes && typeof variant.attributes === 'string') {
+            try {
+                // Thử parse thuộc tính nếu là JSON string
+                const parsedAttrs = JSON.parse(variant.attributes);
+                if (typeof parsedAttrs === 'object') {
+                    // Convert từ object sang array cho format mới
+                    attributesData = Object.entries(parsedAttrs).map(([name, value]) => ({ 
+                        name, 
+                        value 
+                    }));
+                }
+            } catch (e) {
+                // Nếu không phải JSON, để nguyên giá trị string
+                console.log('Attribute is not in JSON format:', e);
+            }
+        }
+        
+        // Tạo string để hiển thị thuộc tính
+        let attributesDisplay = '';
+        if (attributesData.length > 0) {
+            attributesDisplay = attributesData.map(attr => `${attr.name}: ${attr.value}`).join(', ');
+        } else if (variant.attributes) {
+            attributesDisplay = variant.attributes;
+        }
+        
+        addVariantToTable({
+            name: variant.name || '',
+            attributes: attributesDisplay,
+            attributesData: attributesData,
+            sku: variant.sku || '',
+            price: variant.price || 0,
+            sale_price: variant.sale_price || '',
+            stock: variant.stock || 0
+        });
+    });
+}
+
+// Cập nhật hàm loadProductData để sử dụng hàm loadProductVariants mới
 async function loadProductData() {
     const urlParams = new URLSearchParams(window.location.search);
     const productId = urlParams.get('id');
@@ -578,21 +949,7 @@ async function loadProductData() {
 
             // Load variants if exists
             if (Array.isArray(product.variants)) {
-                const variantTableBody = document.getElementById('variantTableBody');
-                variantTableBody.innerHTML = '';
-                
-                product.variants.forEach(variant => {
-                    addVariant();
-                    const lastRow = variantTableBody.lastElementChild;
-                    if (lastRow) {
-                        Object.keys(variant).forEach(key => {
-                            const input = lastRow.querySelector(`[name="variants[${key}][]"]`);
-                            if (input && variant[key] !== null) {
-                                input.value = variant[key];
-                            }
-                        });
-                    }
-                });
+                loadProductVariants(product.variants);
             }
             
             // Load images if exists
@@ -624,50 +981,6 @@ async function loadProductData() {
         ProductForm.hideLoading();
     }
 }
-
-// Cập nhật xử lý form submit để lấy dữ liệu từ CKEditor
-document.getElementById('productForm').addEventListener('submit', async function(e) {
-    e.preventDefault();
-    
-    try {
-        const formData = new FormData(this);
-        
-        // Lấy dữ liệu từ CKEditor
-        if (editors['description-editor']) {
-            formData.set('description', editors['description-editor'].getData());
-        }
-        if (editors['specifications-editor']) {
-            formData.set('specifications', editors['specifications-editor'].getData());
-        }
-        
-        const response = await fetch('/api/products.php?action=save', {
-            method: 'POST',
-            body: formData
-        });
-        
-        const result = await response.json();
-        
-        if (result.status === 'success') {
-            Swal.fire({
-                icon: 'success',
-                title: 'Thành công',
-                text: result.message,
-                showConfirmButton: false,
-                timer: 1500
-            }).then(() => {
-                window.location.href = '/views/admin/pages/products/';
-            });
-        } else {
-            throw new Error(result.message);
-        }
-    } catch (error) {
-        Swal.fire({
-            icon: 'error',
-            title: 'Lỗi',
-            text: error.message
-        });
-    }
-});
 
 // Thêm các hàm utility
 const ProductForm = {
