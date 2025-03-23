@@ -455,6 +455,14 @@ document.addEventListener('DOMContentLoaded', function() {
         tab.addEventListener('shown.bs.tab', function(e) {
             const targetId = e.target.getAttribute('href');
             
+            // Khi vào tab biến thể, tự động trích xuất và hiển thị thuộc tính
+            if (targetId === '#variants') {
+                const attributes = extractAttributesFromVariants();
+                if (attributes.length > 0) {
+                    renderAttributesList(attributes);
+                }
+            }
+            
             // Khởi tạo editor khi vào tab mô tả
             if (targetId === '#description') {
                 // Khởi tạo editor cho mô tả chi tiết
@@ -726,13 +734,47 @@ function addManualVariant() {
     });
 }
 
-// Hàm thêm biến thể vào bảng
+// Sửa hàm addVariantToTable để xử lý thuộc tính chính xác
 function addVariantToTable(variant) {
     const tbody = document.getElementById('variantTableBody');
     const variantId = Date.now();
     
-    // Tạo JSON chuỗi từ attributesData
-    const attributesJson = JSON.stringify(variant.attributesData);
+    // Chuẩn bị dữ liệu thuộc tính
+    let attributesDisplay = '';
+    let attributesJson = '[]';
+    
+    if (variant.attributesData && Array.isArray(variant.attributesData) && variant.attributesData.length > 0) {
+        // Format dữ liệu thuộc tính để hiển thị
+        attributesDisplay = variant.attributesData
+            .filter(attr => attr.name && attr.value)
+            .map(attr => `${attr.name}: ${attr.value}`)
+            .join(', ');
+        
+        // Chuẩn bị JSON để lưu vào hidden field
+        attributesJson = JSON.stringify(variant.attributesData);
+    }
+    else if (variant.attributes && typeof variant.attributes === 'string' && variant.attributes.trim() !== '') {
+        attributesDisplay = variant.attributes;
+        
+        // Chuyển đổi chuỗi thuộc tính thành mảng đối tượng
+        const attrPairs = variant.attributes.split(',');
+        const attrArray = [];
+        
+        attrPairs.forEach(pair => {
+            const parts = pair.split(':');
+            if (parts.length === 2) {
+                const name = parts[0].trim();
+                const value = parts[1].trim();
+                if (name && value && value !== 'null') {
+                    attrArray.push({ name, value });
+                }
+            }
+        });
+        
+        if (attrArray.length > 0) {
+            attributesJson = JSON.stringify(attrArray);
+        }
+    }
     
     const row = document.createElement('tr');
     row.setAttribute('data-variant-id', variantId);
@@ -744,7 +786,7 @@ function addVariantToTable(variant) {
         </td>
         <td>
             <input type="text" class="form-control" name="variants[attributes][]" 
-                   value="${variant.attributes || ''}">
+                   value="${attributesDisplay}">
         </td>
         <td>
             <input type="text" class="form-control" name="variants[sku][]" 
@@ -773,19 +815,14 @@ function addVariantToTable(variant) {
     tbody.appendChild(row);
 }
 
-// Sửa lại hàm addVariant() cũ bằng hàm mới
-function addVariant() {
-    addManualVariant();
-}
-
-// Cập nhật xử lý form để lấy biến thể dạng JSON
+// Sửa hàm submit form để xử lý variants đúng cách
 document.getElementById('productForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     
     try {
         const formData = new FormData(this);
         
-        // Lấy dữ liệu từ CKEditor
+        // Lấy dữ liệu từ CKEditor nếu có
         if (editors['description-editor']) {
             formData.set('description', editors['description-editor'].getData());
         }
@@ -793,35 +830,42 @@ document.getElementById('productForm').addEventListener('submit', async function
             formData.set('specifications', editors['specifications-editor'].getData());
         }
         
-        // Lưu các biến thể dưới dạng JSON
+        // Xử lý variants
         const variants = [];
         const variantRows = document.querySelectorAll('#variantTableBody tr');
         
         variantRows.forEach(row => {
-            const attributesJsonField = row.querySelector('[name="variants[attributes_json][]"]');
-            let attributesData = [];
+            const variantData = {};
             
+            // Lấy tất cả các trường dữ liệu cơ bản
+            variantData.name = row.querySelector('[name="variants[name][]"]').value;
+            variantData.sku = row.querySelector('[name="variants[sku][]"]').value;
+            variantData.price = row.querySelector('[name="variants[price][]"]').value;
+            variantData.sale_price = row.querySelector('[name="variants[sale_price][]"]').value || null;
+            variantData.stock = row.querySelector('[name="variants[stock][]"]').value;
+            
+            // Lấy thông tin thuộc tính
+            const attributesText = row.querySelector('[name="variants[attributes][]"]').value;
+            const attributesJsonField = row.querySelector('[name="variants[attributes_json][]"]');
+            
+            variantData.attributes = attributesText;
+            
+            // Chuyển đổi thuộc tính từ JSON thành mảng đối tượng
             if (attributesJsonField && attributesJsonField.value) {
                 try {
-                    attributesData = JSON.parse(attributesJsonField.value);
+                    variantData.attributes_data = JSON.parse(attributesJsonField.value);
                 } catch (e) {
-                    console.error('Invalid JSON in attributes_json:', e);
+                    console.error('Error parsing attributes JSON', e);
                 }
             }
             
-            variants.push({
-                name: row.querySelector('[name="variants[name][]"]').value,
-                sku: row.querySelector('[name="variants[sku][]"]').value,
-                price: row.querySelector('[name="variants[price][]"]').value,
-                sale_price: row.querySelector('[name="variants[sale_price][]"]').value || null,
-                stock: row.querySelector('[name="variants[stock][]"]').value,
-                attributes: row.querySelector('[name="variants[attributes][]"]').value,
-                attributes_data: attributesData
-            });
+            variants.push(variantData);
         });
         
         // Thêm variants vào formData dưới dạng JSON string
-        formData.set('variants_json', JSON.stringify(variants));
+        formData.set('variants', JSON.stringify(variants));
+        
+        console.log('Sending variants data:', JSON.stringify(variants));
         
         const response = await fetch('/api/products.php?action=save', {
             method: 'POST',
@@ -852,42 +896,198 @@ document.getElementById('productForm').addEventListener('submit', async function
     }
 });
 
-// Cập nhật cách tải biến thể khi sửa sản phẩm
-async function loadProductVariants(variants) {
+// Hàm trích xuất và tổ chức lại các thuộc tính từ biến thể đã tồn tại
+function extractAttributesFromVariants() {
+    const variantRows = document.querySelectorAll('#variantTableBody tr');
+    if (!variantRows || variantRows.length === 0) return [];
+    
+    // Object để lưu trữ tất cả thuộc tính và giá trị duy nhất của chúng
+    const attributesMap = new Map();
+    
+    variantRows.forEach(row => {
+        // Lấy dữ liệu thuộc tính từ trường hidden JSON
+        const attributesJsonField = row.querySelector('[name="variants[attributes_json][]"]');
+        if (!attributesJsonField || !attributesJsonField.value) return;
+        
+        try {
+            // Parse dữ liệu thuộc tính
+            const attributesData = JSON.parse(attributesJsonField.value);
+            
+            // Thêm từng thuộc tính vào Map
+            attributesData.forEach(attr => {
+                if (!attr.name || !attr.value) return;
+                
+                // Nếu thuộc tính chưa tồn tại trong Map, thêm mới với một Set rỗng cho giá trị
+                if (!attributesMap.has(attr.name)) {
+                    attributesMap.set(attr.name, new Set());
+                }
+                
+                // Thêm giá trị vào Set của thuộc tính
+                attributesMap.get(attr.name).add(attr.value);
+            });
+        } catch (e) {
+            console.error('Error parsing attributes data:', e);
+        }
+    });
+    
+    // Chuyển đổi từ Map thành mảng các đối tượng thuộc tính
+    const attributesList = [];
+    attributesMap.forEach((values, name) => {
+        attributesList.push({
+            name: name,
+            values: Array.from(values)
+        });
+    });
+    
+    return attributesList;
+}
+
+// Hàm tạo giao diện từ danh sách thuộc tính
+function renderAttributesList(attributes) {
+    const container = document.getElementById('attributeContainer');
+    container.innerHTML = ''; // Xóa nội dung hiện tại
+    
+    if (!attributes || attributes.length === 0) {
+        return; // Không có thuộc tính để hiển thị
+    }
+    
+    // Tạo UI cho từng thuộc tính
+    attributes.forEach(attribute => {
+        const attributeId = Date.now() + Math.floor(Math.random() * 1000);
+        
+        const attributeSetHtml = `
+            <div class="card mb-2 attribute-set" data-attribute-id="${attributeId}">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="form-group mb-0 flex-grow-1 me-2">
+                            <input type="text" class="form-control attribute-name" 
+                                   value="${attribute.name}" 
+                                   placeholder="Tên thuộc tính (VD: Màu sắc, Kích thước)" 
+                                   required>
+                        </div>
+                        <button type="button" class="btn btn-danger btn-sm" 
+                                onclick="removeAttributeSet(${attributeId})">
+                            <i class="bx bx-trash"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="attribute-values-container">
+                        ${attribute.values.map(value => `
+                            <div class="d-flex mb-2">
+                                <input type="text" class="form-control attribute-value me-2" 
+                                       value="${value}"
+                                       placeholder="Giá trị thuộc tính (VD: Đỏ, XL)" required>
+                                <button type="button" class="btn btn-outline-danger btn-sm" 
+                                        onclick="this.closest('.d-flex').remove()">
+                                    <i class="bx bx-x"></i>
+                                </button>
+                            </div>
+                        `).join('')}
+                    </div>
+                    
+                    <button type="button" class="btn btn-outline-secondary btn-sm" 
+                            onclick="addAttributeValue(${attributeId})">
+                        <i class="bx bx-plus"></i> Thêm giá trị
+                    </button>
+                </div>
+            </div>
+        `;
+        
+        container.insertAdjacentHTML('beforeend', attributeSetHtml);
+    });
+    
+    // Cập nhật biến toàn cục
+    productAttributes = attributes;
+}
+
+// Thêm nút để tạo thuộc tính từ biến thể hiện có
+function addExtractAttributesButton() {
+    const container = document.querySelector('#variants .card-body');
+    if (!container) return;
+    
+    const buttonHTML = `
+        <button type="button" id="extractAttributesBtn" class="btn btn-info mb-3">
+            <i class="bx bx-refresh"></i> Tạo thuộc tính từ biến thể hiện có
+        </button>
+    `;
+    
+    // Kiểm tra nếu nút đã tồn tại
+    if (!document.getElementById('extractAttributesBtn')) {
+        // Thêm vào đầu phần thẻ card-body sau tiêu đề
+        const firstElement = container.querySelector('h6');
+        if (firstElement) {
+            firstElement.insertAdjacentHTML('afterend', buttonHTML);
+            
+            // Thêm sự kiện cho nút
+            document.getElementById('extractAttributesBtn').addEventListener('click', function() {
+                const attributes = extractAttributesFromVariants();
+                if (attributes.length > 0) {
+                    renderAttributesList(attributes);
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Đã tạo thuộc tính',
+                        text: `Đã tạo ${attributes.length} thuộc tính từ biến thể hiện có.`,
+                        toast: true,
+                        position: 'top-end',
+                        showConfirmButton: false,
+                        timer: 3000
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Không tìm thấy thuộc tính',
+                        text: 'Không tìm thấy thuộc tính nào trong biến thể hiện có.',
+                        toast: true,
+                        position: 'top-end',
+                        showConfirmButton: false,
+                        timer: 3000
+                    });
+                }
+            });
+        }
+    }
+}
+
+// Sửa đổi hàm loadProductVariants để tự động trích xuất thuộc tính
+function loadProductVariants(variants) {
     if (!Array.isArray(variants) || variants.length === 0) return;
     
-    const variantTableBody = document.getElementById('variantTableBody');
-    variantTableBody.innerHTML = '';
+    const tbody = document.getElementById('variantTableBody');
+    tbody.innerHTML = '';
     
     variants.forEach(variant => {
+        // Xử lý thuộc tính
         let attributesData = [];
+        let attributesDisplay = '';
         
-        // Nếu variant có thuộc tính dạng JSON, parse nó
-        if (variant.attributes && typeof variant.attributes === 'string') {
+        if (variant.attributes) {
             try {
-                // Thử parse thuộc tính nếu là JSON string
-                const parsedAttrs = JSON.parse(variant.attributes);
-                if (typeof parsedAttrs === 'object') {
-                    // Convert từ object sang array cho format mới
-                    attributesData = Object.entries(parsedAttrs).map(([name, value]) => ({ 
-                        name, 
-                        value 
+                // Parse thuộc tính nếu là string
+                let attributes = variant.attributes;
+                if (typeof attributes === 'string') {
+                    // Nếu đã là JSON thì parse
+                    if (attributes.startsWith('{') && attributes.endsWith('}')) {
+                        attributes = JSON.parse(attributes);
+                    }
+                }
+                
+                if (typeof attributes === 'object' && attributes !== null) {
+                    // Chuyển từ object sang mảng có format [{name: '...', value: '...'}]
+                    attributesData = Object.entries(attributes).map(([name, value]) => ({
+                        name, value
                     }));
+                    
+                    // Tạo chuỗi hiển thị
+                    attributesDisplay = Object.entries(attributes)
+                        .map(([name, value]) => `${name}: ${value}`)
+                        .join(', ');
                 }
             } catch (e) {
-                // Nếu không phải JSON, để nguyên giá trị string
-                console.log('Attribute is not in JSON format:', e);
+                console.error('Error parsing variant attributes:', e);
             }
         }
         
-        // Tạo string để hiển thị thuộc tính
-        let attributesDisplay = '';
-        if (attributesData.length > 0) {
-            attributesDisplay = attributesData.map(attr => `${attr.name}: ${attr.value}`).join(', ');
-        } else if (variant.attributes) {
-            attributesDisplay = variant.attributes;
-        }
-        
+        // Thêm vào bảng với dữ liệu đã được xử lý
         addVariantToTable({
             name: variant.name || '',
             attributes: attributesDisplay,
@@ -898,6 +1098,17 @@ async function loadProductVariants(variants) {
             stock: variant.stock || 0
         });
     });
+    
+    // Kiểm tra nếu đang ở tab biến thể thì tự động trích xuất thuộc tính
+    setTimeout(() => {
+        const variantsTab = document.querySelector('a[href="#variants"]');
+        if (variantsTab && variantsTab.classList.contains('active')) {
+            const attributes = extractAttributesFromVariants();
+            if (attributes.length > 0) {
+                renderAttributesList(attributes);
+            }
+        }
+    }, 100);
 }
 
 // Cập nhật hàm loadProductData để sử dụng hàm loadProductVariants mới

@@ -210,26 +210,7 @@ try {
                         $stmt->execute([$productId]);
                     }
 
-                    $stmt = $pdo->prepare("
-                        INSERT INTO Product_Variants (
-                            product_id, name, sku, price, stock,
-                            attributes, status
-                        ) VALUES (?, ?, ?, ?, ?, ?, 'active')
-                    ");
-
-                    foreach ($variants as $variant) {
-                        $stmt->execute([
-                            $productId,
-                            $variant['name'],
-                            $variant['sku'] ?? null,
-                            $variant['price'] ?? 0,
-                            $variant['stock'] ?? 0,
-                            json_encode([
-                                'color' => $variant['color'] ?? null,
-                                'size' => $variant['size'] ?? null
-                            ])
-                        ]);
-                    }
+                    handleProductVariants($pdo, $productId, $variants);
                 }
 
                 $pdo->commit();
@@ -840,23 +821,200 @@ function handleProductVariants($pdo, $productId, $variants) {
     $stmt = $pdo->prepare("DELETE FROM Product_Variants WHERE product_id = ?");
     $stmt->execute([$productId]);
 
-    // Thêm variants mới
+    // Debug log
+    error_log("Variants data type: " . gettype($variants));
+    error_log("Variants data received: " . (is_string($variants) ? $variants : json_encode($variants)));
+
+    // Check if variants is a JSON string and decode it if needed
+    if (is_string($variants)) {
+        try {
+            $variants = json_decode($variants, true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                error_log("JSON decode error: " . json_last_error_msg());
+                return; // Skip processing if JSON is invalid
+            }
+        } catch (Exception $e) {
+            error_log("Exception decoding variants: " . $e->getMessage());
+            return;
+        }
+    }
+
+    // Validate variants structure
+    if (!is_array($variants) || empty($variants)) {
+        error_log("Invalid or empty variants data");
+        return; // Skip processing variants if data is invalid
+    }
+
+    // Prepare the insert statement
     $stmt = $pdo->prepare("
         INSERT INTO Product_Variants (
-            product_id, name, sku, price, sale_price, stock, attributes
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            product_id, name, sku, price, sale_price, stock, attributes, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active')
     ");
 
-    foreach ($variants['name'] as $key => $name) {
-        $stmt->execute([
-            $productId,
-            $name,
-            $variants['sku'][$key] ?? null,
-            $variants['price'][$key] ?? 0,
-            $variants['sale_price'][$key] ?? null,
-            $variants['stock'][$key] ?? 0,
-            $variants['attributes'][$key] ?? null
-        ]);
+    try {
+        // Process variants based on format
+        if (isset($variants['name']) && is_array($variants['name'])) {
+            // Format from form.php: {name: [...], sku: [...], ...}
+            foreach ($variants['name'] as $key => $name) {
+                if (empty($name)) continue; // Skip empty variants
+                
+                // Tạo object thuộc tính
+                $attributesObj = [];
+                
+                // Kiểm tra nếu có dữ liệu attributes (chuỗi hiển thị) 
+                if (isset($variants['attributes']) && isset($variants['attributes'][$key]) && !empty($variants['attributes'][$key])) {
+                    $attributesText = $variants['attributes'][$key];
+                    
+                    // Parse thuộc tính từ text (format "color: Red, size: XL")
+                    $pairs = explode(',', $attributesText);
+                    foreach ($pairs as $pair) {
+                        $parts = explode(':', $pair, 2);
+                        if (count($parts) == 2) {
+                            $attrName = trim($parts[0]);
+                            $attrValue = trim($parts[1]);
+                            if (!empty($attrName) && !empty($attrValue)) {
+                                $attributesObj[$attrName] = $attrValue;
+                            }
+                        }
+                    }
+                } 
+                // Kiểm tra nếu có dữ liệu attributes_json (từ form.php)
+                elseif (isset($variants['attributes_json']) && isset($variants['attributes_json'][$key])) {
+                    $jsonData = $variants['attributes_json'][$key];
+                    if (!empty($jsonData)) {
+                        $attrData = null;
+                        
+                        if (is_string($jsonData)) {
+                            $attrData = json_decode($jsonData, true);
+                        } else if (is_array($jsonData)) {
+                            $attrData = $jsonData;
+                        }
+                        
+                        if (is_array($attrData)) {
+                            foreach ($attrData as $attr) {
+                                if (isset($attr['name']) && isset($attr['value']) && 
+                                    !empty($attr['name']) && !empty($attr['value'])) {
+                                    $attributesObj[$attr['name']] = $attr['value'];
+                                }
+                            }
+                        }
+                    }
+                } 
+                // Kiểm tra nếu có color và size riêng biệt
+                else {
+                    if (isset($variants['color']) && isset($variants['color'][$key]) && !empty($variants['color'][$key])) {
+                        $attributesObj['color'] = trim($variants['color'][$key]);
+                    }
+                    
+                    if (isset($variants['size']) && isset($variants['size'][$key]) && !empty($variants['size'][$key])) {
+                        $attributesObj['size'] = trim($variants['size'][$key]);
+                    }
+                }
+                
+                // Convert thành JSON chỉ khi có dữ liệu
+                $attributesJson = !empty($attributesObj) ? 
+                    json_encode($attributesObj, JSON_UNESCAPED_UNICODE) : null;
+                
+                error_log("Variant $key attributes: " . ($attributesJson ?: "empty"));
+                
+                $stmt->execute([
+                    $productId,
+                    $name,
+                    isset($variants['sku'][$key]) ? $variants['sku'][$key] : null,
+                    isset($variants['price'][$key]) ? floatval($variants['price'][$key]) : 0,
+                    isset($variants['sale_price'][$key]) && !empty($variants['sale_price'][$key]) ? 
+                        floatval($variants['sale_price'][$key]) : null,
+                    isset($variants['stock'][$key]) ? intval($variants['stock'][$key]) : 0,
+                    $attributesJson
+                ]);
+            }
+        } else {
+            // Format: [{name: '...', sku: '...', ...}, {...}]
+            foreach ($variants as $variant) {
+                if (!is_array($variant) || empty($variant['name'])) continue;
+                
+                // Tạo object thuộc tính
+                $attributesObj = [];
+                
+                // Kiểm tra các nguồn dữ liệu thuộc tính khác nhau
+                
+                // 1. Từ attributes_data (mảng đối tượng)
+                if (isset($variant['attributes_data']) && is_array($variant['attributes_data'])) {
+                    foreach ($variant['attributes_data'] as $attr) {
+                        if (isset($attr['name']) && isset($attr['value']) && 
+                            !empty($attr['name']) && !empty($attr['value'])) {
+                            $attributesObj[$attr['name']] = $attr['value'];
+                        }
+                    }
+                }
+                // 2. Từ thuộc tính (chuỗi đã được định dạng)
+                elseif (isset($variant['attributes']) && !empty($variant['attributes'])) {
+                    if (is_string($variant['attributes'])) {
+                        // Trường hợp đặc biệt: Đã là JSON, thử parse
+                        if (substr($variant['attributes'], 0, 1) === '{' && 
+                            substr($variant['attributes'], -1) === '}') {
+                            try {
+                                $parsed = json_decode($variant['attributes'], true);
+                                if (is_array($parsed)) {
+                                    $attributesObj = $parsed;
+                                }
+                            } catch (Exception $e) {
+                                // Nếu parse thất bại, xử lý như chuỗi thường
+                            }
+                        }
+                        
+                        // Nếu không phải JSON hoặc parse thất bại, xử lý như chuỗi "key: value"
+                        if (empty($attributesObj)) {
+                            $pairs = explode(',', $variant['attributes']);
+                            foreach ($pairs as $pair) {
+                                $parts = explode(':', $pair, 2);
+                                if (count($parts) == 2) {
+                                    $attrName = trim($parts[0]);
+                                    $attrValue = trim($parts[1]);
+                                    if (!empty($attrName) && !empty($attrValue) && $attrValue !== 'null') {
+                                        $attributesObj[$attrName] = $attrValue;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // 3. Từ color, size trực tiếp
+                else {
+                    if (isset($variant['color']) && !empty($variant['color'])) {
+                        $attributesObj['color'] = trim($variant['color']);
+                    }
+                    
+                    if (isset($variant['size']) && !empty($variant['size'])) {
+                        $attributesObj['size'] = trim($variant['size']);
+                    }
+                }
+                
+                // Convert thành JSON chỉ khi có dữ liệu
+                $attributesJson = !empty($attributesObj) ? 
+                    json_encode($attributesObj, JSON_UNESCAPED_UNICODE) : null;
+                
+                error_log("Variant attributes: " . ($attributesJson ?: "empty"));
+                
+                $stmt->execute([
+                    $productId,
+                    $variant['name'],
+                    $variant['sku'] ?? null,
+                    isset($variant['price']) ? floatval($variant['price']) : 0,
+                    isset($variant['sale_price']) && !empty($variant['sale_price']) ? 
+                        floatval($variant['sale_price']) : null,
+                    isset($variant['stock']) ? intval($variant['stock']) : 0,
+                    $attributesJson
+                ]);
+            }
+        }
+    } catch (Exception $e) {
+        error_log("Error inserting variants: " . $e->getMessage());
+        if ($e instanceof PDOException) {
+            error_log("SQL State: " . $e->errorInfo[0] . " - " . $e->errorInfo[2]);
+        }
+        throw $e; // Rethrow to handle in transaction
     }
 }
 

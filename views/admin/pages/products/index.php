@@ -267,7 +267,51 @@ async function loadProducts(page = 1) {
 // Render products table
 function renderProducts(products) {
     const tbody = document.getElementById('productsTable');
-    tbody.innerHTML = products.map(product => `
+    tbody.innerHTML = products.map(product => {
+        // Xử lý hiển thị biến thể
+        let variantInfo = '';
+        
+        if (product.variants && product.variants.length > 0) {
+            // Đếm số lượng biến thể
+            const variantCount = product.variants.length;
+            
+            // Lấy thông tin biến thể đầu tiên để hiển thị mẫu
+            const firstVariant = product.variants[0];
+            let attributeText = '';
+            
+            // Xử lý thuộc tính từ JSON
+            if (firstVariant.attributes) {
+                try {
+                    // Parse JSON nếu là string
+                    let attributes = firstVariant.attributes;
+                    if (typeof attributes === 'string') {
+                        attributes = JSON.parse(attributes);
+                    }
+                    
+                    // Kiểm tra nếu không phải null và là object
+                    if (attributes && typeof attributes === 'object') {
+                        // Tạo text hiển thị từ các thuộc tính
+                        attributeText = Object.entries(attributes)
+                            .filter(([_, value]) => value !== null && value !== undefined && value !== '')
+                            .map(([key, value]) => `${key}: ${value}`)
+                            .join(', ');
+                    }
+                } catch (e) {
+                    console.error('Error parsing variant attributes', e);
+                    // Nếu lỗi parse, hiển thị dạng string
+                    attributeText = typeof firstVariant.attributes === 'string' ? 
+                        firstVariant.attributes : 'Thuộc tính không hợp lệ';
+                }
+            }
+            
+            // Tạo HTML cho thông tin biến thể
+            variantInfo = `<span class="badge bg-info ms-1">${variantCount} biến thể</span>`;
+            if (attributeText) {
+                variantInfo += `<br><small class="text-muted">${attributeText}</small>`;
+            }
+        }
+        
+        return `
         <tr>
             <td>
                 <div class="form-check">
@@ -286,8 +330,7 @@ function renderProducts(products) {
                                 ${getStatusText(product.status)}
                             </span>
                             ${product.is_featured ? '<span class="badge bg-warning ms-1">Nổi bật</span>' : ''}
-                            ${product.variant_count > 0 ? 
-                                `<span class="badge bg-info ms-1">${product.variant_count} biến thể</span>` : ''}
+                            ${variantInfo}
                         </div>
                     </div>
                 </div>
@@ -323,7 +366,8 @@ function renderProducts(products) {
                 </button>
             </td>
         </tr>
-    `).join('') || '<tr><td colspan="6" class="text-center">Không có sản phẩm nào</td></tr>';
+        `;
+    }).join('') || '<tr><td colspan="6" class="text-center">Không có sản phẩm nào</td></tr>';
 
     updateBulkActions();
 }
