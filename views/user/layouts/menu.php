@@ -12,10 +12,10 @@
                         </a>
                     </li>
                     
-                    <!-- Tất cả sản phẩm -->
+                    <!-- Tất cả danh mục linh kiện -->
                     <li class="mega-item has-dropdown">
                         <a href="/views/user/pages/products.php" class="mega-link">
-                            <i class="bx bx-grid-alt"></i>
+                            <i class="bx bx-chip"></i>
                             <span>Danh mục</span>
                             <i class="bx bx-chevron-down dropdown-icon"></i>
                         </a>
@@ -23,214 +23,359 @@
                         <div class="mega-dropdown mega-dropdown-large">
                             <div class="mega-dropdown-inner">
                                 <div class="mega-featured">
-                                    <h4>Tất cả danh mục</h4>
-                                    <p>Khám phá toàn bộ sản phẩm từ các danh mục</p>
+                                    <h4>Linh kiện Wistron</h4>
+                                    <p>Khám phá toàn bộ linh kiện chất lượng cao</p>
                                     <a href="/views/user/pages/products.php" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>
                                 </div>
                                 
                                 <div class="mega-categories-grid">
-                    <?php
-                    // Use the existing $pdo connection from the parent file
-                    if (isset($pdo) && $pdo) {
-                        try {
-                                            // Lấy danh mục chính
-                            $stmt = $pdo->prepare("
-                                                SELECT c.category_id, c.name, c.slug, c.image_url, COUNT(p.product_id) as product_count 
-                                FROM Categories c
-                                LEFT JOIN Products p ON p.category_id = c.category_id AND p.status = 'active'
-                                WHERE c.status = 'active' AND c.parent_id IS NULL AND c.deleted_at IS NULL
-                                GROUP BY c.category_id
-                                ORDER BY c.position ASC, c.name ASC
-                                                LIMIT 8
-                            ");
-                            $stmt->execute();
-                            $mainCategories = $stmt->fetchAll(PDO::FETCH_ASSOC);
-                                            
-                                            // Tạo grid hiển thị danh mục
-                                            echo '<div class="row g-3">';
+                                    <div class="row g-3">
+                                        <!-- CPU -->
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="category-card">
+                                                <div class="category-img">
+                                                    <div class="category-icon"><i class="bx bx-microchip"></i></div>
+                                                </div>
+                                                <div class="category-info">
+                                                    <h5>CPU</h5>
+                                                    <ul class="category-subs">
+                                                        <li><a href="/views/user/pages/products.php?category=cpu-intel">Intel</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=cpu-amd">AMD</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=cpu-server">Server</a></li>
+                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=cpu">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
+                                                    </ul>
+                                                </div>
+                                                <a href="/views/user/pages/products.php?category=cpu" class="category-link"></a>
+                                            </div>
+                                        </div>
 
-                            foreach($mainCategories as $category) {
-                                                echo '<div class="col-md-3 col-sm-6">';
-                                                echo '<div class="category-card">';
-                                                
-                                                // Hiển thị hình ảnh nếu có
-                                                echo '<div class="category-img">';
-                                                if(!empty($category['image_url'])) {
-                                                    echo '<img src="' . htmlspecialchars($category['image_url']) . '" alt="' . htmlspecialchars($category['name']) . '">';
-                                                } else {
-                                                    echo '<div class="category-icon"><i class="bx bx-category-alt"></i></div>';
-                                                }
-                                                echo '</div>';
-                                                
-                                                echo '<div class="category-info">';
-                                                echo '<h5>' . htmlspecialchars($category['name']) . '</h5>';
-                                                
-                                                // Lấy 5 danh mục con
-                                                $stmtSub = $pdo->prepare("
-                                                    SELECT c.name, c.slug
-                                    FROM Categories c
-                                    WHERE c.parent_id = ? AND c.status = 'active' AND c.deleted_at IS NULL
-                                    ORDER BY c.position ASC, c.name ASC
-                                                    LIMIT 5
-                                                ");
-                                                $stmtSub->execute([$category['category_id']]);
-                                                $subCategories = $stmtSub->fetchAll(PDO::FETCH_ASSOC);
-                                                
-                                                if(count($subCategories) > 0) {
-                                                    echo '<ul class="category-subs">';
-                                                    foreach($subCategories as $sub) {
-                                                        echo '<li><a href="/views/user/pages/products.php?category=' . htmlspecialchars($sub['slug']) . '">'. htmlspecialchars($sub['name']) .'</a></li>';
-                                                    }
-                                                    
-                                                    // Hiển thị link "Xem thêm" nếu có nhiều danh mục con
-                                                    $stmtCount = $pdo->prepare("SELECT COUNT(*) FROM Categories WHERE parent_id = ? AND status = 'active' AND deleted_at IS NULL");
-                                                    $stmtCount->execute([$category['category_id']]);
-                                                    $totalSubs = $stmtCount->fetchColumn();
-                                                    
-                                                    if($totalSubs > 5) {
-                                                        echo '<li class="more-link"><a href="/views/user/pages/products.php?category=' . htmlspecialchars($category['slug']) . '">Xem thêm <i class="bx bx-chevron-right"></i></a></li>';
-                                                    }
-                                                    
-                                                    echo '</ul>';
-                                                } else {
-                                                    echo '<span class="category-count">' . $category['product_count'] . ' sản phẩm</span>';
-                                                }
-                                                
-                                                echo '</div>'; // End category-info
-                                                
-                                                echo '<a href="/views/user/pages/products.php?category=' . htmlspecialchars($category['slug']) . '" class="category-link"></a>';
-                                                echo '</div>'; // End category-card
-                                                echo '</div>'; // End col
-                                            }
-                                            
-                                            echo '</div>'; // End row
-                                            
-                                        } catch(Exception $e) {
-                                            echo '<div class="alert alert-danger">Không thể tải danh mục</div>';
-                                        }
-                                    }
-                                    ?>
+                                        <!-- Mainboard -->
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="category-card">
+                                                <div class="category-img">
+                                                    <div class="category-icon"><i class="bx bx-desktop"></i></div>
+                                                </div>
+                                                <div class="category-info">
+                                                    <h5>Mainboard</h5>
+                                                    <ul class="category-subs">
+                                                        <li><a href="/views/user/pages/products.php?category=mainboard-intel">Socket Intel</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=mainboard-amd">Socket AMD</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=mainboard-server">Server</a></li>
+                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=mainboard">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
+                                                    </ul>
+                                                </div>
+                                                <a href="/views/user/pages/products.php?category=mainboard" class="category-link"></a>
+                                            </div>
+                                        </div>
+
+                                        <!-- RAM -->
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="category-card">
+                                                <div class="category-img">
+                                                    <div class="category-icon"><i class="bx bx-memory-card"></i></div>
+                                                </div>
+                                                <div class="category-info">
+                                                    <h5>RAM</h5>
+                                                    <ul class="category-subs">
+                                                        <li><a href="/views/user/pages/products.php?category=ram-ddr4">DDR4</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=ram-ddr5">DDR5</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=ram-server">Server</a></li>
+                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=ram">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
+                                                    </ul>
+                                                </div>
+                                                <a href="/views/user/pages/products.php?category=ram" class="category-link"></a>
+                                            </div>
+                                        </div>
+
+                                        <!-- GPU -->
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="category-card">
+                                                <div class="category-img">
+                                                    <div class="category-icon"><i class="bx bx-card"></i></div>
+                                                </div>
+                                                <div class="category-info">
+                                                    <h5>GPU</h5>
+                                                    <ul class="category-subs">
+                                                        <li><a href="/views/user/pages/products.php?category=gpu-nvidia">NVIDIA</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=gpu-amd">AMD</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=gpu-workstation">Workstation</a></li>
+                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=gpu">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
+                                                    </ul>
+                                                </div>
+                                                <a href="/views/user/pages/products.php?category=gpu" class="category-link"></a>
+                                            </div>
+                                        </div>
+
+                                        <!-- Lưu trữ -->
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="category-card">
+                                                <div class="category-img">
+                                                    <div class="category-icon"><i class="bx bx-hdd"></i></div>
+                                                </div>
+                                                <div class="category-info">
+                                                    <h5>Lưu trữ</h5>
+                                                    <ul class="category-subs">
+                                                        <li><a href="/views/user/pages/products.php?category=ssd-nvme">SSD NVMe</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=ssd-sata">SSD SATA</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=hdd">HDD</a></li>
+                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=storage">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
+                                                    </ul>
+                                                </div>
+                                                <a href="/views/user/pages/products.php?category=storage" class="category-link"></a>
+                                            </div>
+                                        </div>
+
+                                        <!-- Server -->
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="category-card">
+                                                <div class="category-img">
+                                                    <div class="category-icon"><i class="bx bx-server"></i></div>
+                                                </div>
+                                                <div class="category-info">
+                                                    <h5>Server</h5>
+                                                    <ul class="category-subs">
+                                                        <li><a href="/views/user/pages/products.php?category=server-cpu">CPU Server</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=server-ram">RAM Server</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=server-storage">Lưu trữ Server</a></li>
+                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=server-parts">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
+                                                    </ul>
+                                                </div>
+                                                <a href="/views/user/pages/products.php?category=server-parts" class="category-link"></a>
+                                            </div>
+                                        </div>
+
+                                        <!-- Cooling -->
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="category-card">
+                                                <div class="category-img">
+                                                    <div class="category-icon"><i class="bx bx-wind"></i></div>
+                                                </div>
+                                                <div class="category-info">
+                                                    <h5>Tản nhiệt</h5>
+                                                    <ul class="category-subs">
+                                                        <li><a href="/views/user/pages/products.php?category=air-cooling">Tản khí</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=liquid-cooling">Tản nước</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=cooling-fans">Quạt tản nhiệt</a></li>
+                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=cooling">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
+                                                    </ul>
+                                                </div>
+                                                <a href="/views/user/pages/products.php?category=cooling" class="category-link"></a>
+                                            </div>
+                                        </div>
+
+                                        <!-- PSU -->
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="category-card">
+                                                <div class="category-img">
+                                                    <div class="category-icon"><i class="bx bx-power-off"></i></div>
+                                                </div>
+                                                <div class="category-info">
+                                                    <h5>Nguồn máy tính</h5>
+                                                    <ul class="category-subs">
+                                                        <li><a href="/views/user/pages/products.php?category=psu-modular">Full Modular</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=psu-semi">Semi Modular</a></li>
+                                                        <li><a href="/views/user/pages/products.php?category=psu-server">Server</a></li>
+                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=psu">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
+                                                    </ul>
+                                                </div>
+                                                <a href="/views/user/pages/products.php?category=psu" class="category-link"></a>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </li>
                     
-                    <?php
-                    // Display featured categories (limited to 5)
-                    if (isset($pdo) && $pdo) {
-                        try {
-                            $stmt = $pdo->prepare("
-                                SELECT c.category_id, c.name, c.slug 
-                                FROM Categories c
-                                WHERE c.status = 'active' AND c.parent_id IS NULL AND c.is_featured = 1 AND c.deleted_at IS NULL
-                                ORDER BY c.position ASC, c.name ASC
-                                LIMIT 5
-                            ");
-                            $stmt->execute();
-                            $featuredCategories = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-                            foreach($featuredCategories as $category) {
-                                // Check for subcategories
-                                $stmt = $pdo->prepare("
-                                    SELECT category_id 
-                                    FROM Categories 
-                                    WHERE parent_id = ? AND status = 'active' AND deleted_at IS NULL
-                                    LIMIT 1
-                                ");
-                                $stmt->execute([$category['category_id']]);
-                                $hasSubCategories = $stmt->fetchColumn() ? true : false;
+                    <!-- Linh kiện cho Intel -->
+                    <li class="mega-item has-dropdown">
+                        <a href="/views/user/pages/products.php?category=intel-components" class="mega-link">
+                            <span>Intel</span>
+                            <i class="bx bx-chevron-down dropdown-icon"></i>
+                        </a>
+                        
+                        <div class="mega-dropdown">
+                            <div class="mega-dropdown-inner">
+                                <div class="mega-featured">
+                                    <h4>Linh kiện Intel</h4>
+                                    <p>Các linh kiện tương thích với hệ sinh thái Intel</p>
+                                    <a href="/views/user/pages/products.php?category=intel-components" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>
+                                </div>
                                 
-                                echo '<li class="mega-item ' . ($hasSubCategories ? 'has-dropdown' : '') . '">';
-                                echo '<a href="/views/user/pages/products.php?category=' . htmlspecialchars($category['slug']) . '" class="mega-link">';
-                                echo '<span>' . htmlspecialchars($category['name']) . '</span>';
+                                <div class="mega-subcategories">
+                                    <div class="row g-3">
+                                        <div class="col-md-4">
+                                            <a href="/views/user/pages/products.php?category=cpu-intel" class="mega-subcat-item">
+                                                <div class="mega-subcat-icon">
+                                                    <i class="bx bx-microchip"></i>
+                                                </div>
+                                                <div class="mega-subcat-info">
+                                                    <h5>CPU Intel</h5>
+                                                    <span>Core i3/i5/i7/i9</span>
+                                                </div>
+                                            </a>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <a href="/views/user/pages/products.php?category=mainboard-intel" class="mega-subcat-item">
+                                                <div class="mega-subcat-icon">
+                                                    <i class="bx bx-desktop"></i>
+                                                </div>
+                                                <div class="mega-subcat-info">
+                                                    <h5>Mainboard Intel</h5>
+                                                    <span>LGA 1700/1200/1151</span>
+                                                </div>
+                                            </a>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <a href="/views/user/pages/products.php?category=intel-server" class="mega-subcat-item">
+                                                <div class="mega-subcat-icon">
+                                                    <i class="bx bx-server"></i>
+                                                </div>
+                                                <div class="mega-subcat-info">
+                                                    <h5>Server Intel</h5>
+                                                    <span>Xeon Processors</span>
+                                                </div>
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </li>
+                    
+                    <!-- Linh kiện cho AMD -->
+                    <li class="mega-item has-dropdown">
+                        <a href="/views/user/pages/products.php?category=amd-components" class="mega-link">
+                            <span>AMD</span>
+                            <i class="bx bx-chevron-down dropdown-icon"></i>
+                        </a>
+                        
+                        <div class="mega-dropdown">
+                            <div class="mega-dropdown-inner">
+                                <div class="mega-featured">
+                                    <h4>Linh kiện AMD</h4>
+                                    <p>Các linh kiện tương thích với hệ sinh thái AMD</p>
+                                    <a href="/views/user/pages/products.php?category=amd-components" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>
+                                </div>
                                 
-                                if($hasSubCategories) {
-                                    echo '<i class="bx bx-chevron-down dropdown-icon"></i>';
-                                }
+                                <div class="mega-subcategories">
+                                    <div class="row g-3">
+                                        <div class="col-md-4">
+                                            <a href="/views/user/pages/products.php?category=cpu-amd" class="mega-subcat-item">
+                                                <div class="mega-subcat-icon">
+                                                    <i class="bx bx-microchip"></i>
+                                                </div>
+                                                <div class="mega-subcat-info">
+                                                    <h5>CPU AMD</h5>
+                                                    <span>Ryzen 5/7/9</span>
+                                                </div>
+                                            </a>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <a href="/views/user/pages/products.php?category=mainboard-amd" class="mega-subcat-item">
+                                                <div class="mega-subcat-icon">
+                                                    <i class="bx bx-desktop"></i>
+                                                </div>
+                                                <div class="mega-subcat-info">
+                                                    <h5>Mainboard AMD</h5>
+                                                    <span>AM4/AM5</span>
+                                                </div>
+                                            </a>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <a href="/views/user/pages/products.php?category=gpu-amd" class="mega-subcat-item">
+                                                <div class="mega-subcat-icon">
+                                                    <i class="bx bx-card"></i>
+                                                </div>
+                                                <div class="mega-subcat-info">
+                                                    <h5>GPU AMD</h5>
+                                                    <span>Radeon Series</span>
+                                                </div>
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </li>
+                    
+                    <!-- Enterprise -->
+                    <li class="mega-item has-dropdown">
+                        <a href="/views/user/pages/products.php?category=enterprise" class="mega-link">
+                            <span>Enterprise</span>
+                            <i class="bx bx-chevron-down dropdown-icon"></i>
+                        </a>
+                        
+                        <div class="mega-dropdown">
+                            <div class="mega-dropdown-inner">
+                                <div class="mega-featured">
+                                    <h4>Giải pháp doanh nghiệp</h4>
+                                    <p>Linh kiện chuyên dụng cho máy chủ và doanh nghiệp</p>
+                                    <a href="/views/user/pages/products.php?category=enterprise" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>
+                                </div>
                                 
-                                echo '</a>';
-                                
-                                if($hasSubCategories) {
-                                    // Hiển thị dropdown cho danh mục có danh mục con
-                                    $stmtSub = $pdo->prepare("
-                                        SELECT c.category_id, c.name, c.slug, c.image_url,
-                                            (SELECT COUNT(*) FROM Products WHERE category_id = c.category_id AND status = 'active') as product_count
-                                        FROM Categories c
-                                        WHERE c.parent_id = ? AND c.status = 'active' AND c.deleted_at IS NULL
-                                        ORDER BY c.position ASC, c.name ASC
-                                        LIMIT 12
-                                    ");
-                                    $stmtSub->execute([$category['category_id']]);
-                                    $subCategories = $stmtSub->fetchAll(PDO::FETCH_ASSOC);
-                                    
-                                    echo '<div class="mega-dropdown">';
-                                    echo '<div class="mega-dropdown-inner">';
-                                    
-                                    // Featured items on the left
-                                    echo '<div class="mega-featured">';
-                                    echo '<h4>' . htmlspecialchars($category['name']) . '</h4>';
-                                    echo '<p>' . count($subCategories) . ' danh mục con</p>';
-                                    echo '<a href="/views/user/pages/products.php?category=' . htmlspecialchars($category['slug']) . '" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>';
-                                    echo '</div>';
-                                    
-                                    // Subcategories on the right
-                                    echo '<div class="mega-subcategories">';
-                                    echo '<div class="row g-3">';
-                                    
-                                    foreach($subCategories as $subCategory) {
-                                        echo '<div class="col-md-4">';
-                                        echo '<a href="/views/user/pages/products.php?category=' . htmlspecialchars($subCategory['slug']) . '" class="mega-subcat-item">';
-                                        
-                                        // Display image if available
-                                        if(!empty($subCategory['image_url'])) {
-                                            echo '<div class="mega-subcat-img">';
-                                            echo '<img src="' . htmlspecialchars($subCategory['image_url']) . '" alt="' . htmlspecialchars($subCategory['name']) . '">';
-                                            echo '</div>';
-                                        } else {
-                                            echo '<div class="mega-subcat-icon">';
-                                            echo '<i class="bx bx-category"></i>';
-                                            echo '</div>';
-                                        }
-                                        
-                                        echo '<div class="mega-subcat-info">';
-                                        echo '<h5>' . htmlspecialchars($subCategory['name']) . '</h5>';
-                                        echo '<span>' . $subCategory['product_count'] . ' sản phẩm</span>';
-                                        echo '</div>';
-                                        
-                                        echo '</a>';
-                                        echo '</div>';
-                                    }
-                                    
-                                    echo '</div>'; // End row
-                                    echo '</div>'; // End mega-subcategories
-                                    
-                                    echo '</div>'; // End mega-dropdown-inner
-                                    echo '</div>'; // End mega-dropdown
-                                }
-                                
-                                echo '</li>';
-                            }
+                                <div class="mega-subcategories">
+                                    <div class="row g-3">
+                                        <div class="col-md-4">
+                                            <a href="/views/user/pages/products.php?category=server-cpu" class="mega-subcat-item">
+                                                <div class="mega-subcat-icon">
+                                                    <i class="bx bx-server"></i>
+                                                </div>
+                                                <div class="mega-subcat-info">
+                                                    <h5>CPU Server</h5>
+                                                    <span>Xeon & EPYC</span>
+                                                </div>
+                                            </a>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <a href="/views/user/pages/products.php?category=server-storage" class="mega-subcat-item">
+                                                <div class="mega-subcat-icon">
+                                                    <i class="bx bx-hdd"></i>
+                                                </div>
+                                                <div class="mega-subcat-info">
+                                                    <h5>Lưu trữ Server</h5>
+                                                    <span>SSD & HDD Enterprise</span>
+                                                </div>
+                                            </a>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <a href="/views/user/pages/products.php?category=server-parts" class="mega-subcat-item">
+                                                <div class="mega-subcat-icon">
+                                                    <i class="bx bx-cabinet"></i>
+                                                </div>
+                                                <div class="mega-subcat-info">
+                                                    <h5>Phụ kiện Server</h5>
+                                                    <span>Linh kiện khác</span>
+                                                </div>
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </li>
                             
-                            // Special categories with custom styles
-                            echo '<li class="mega-item mega-item-sale">';
-                            echo '<a href="/views/user/pages/products.php?filter=sale" class="mega-link"><i class="bx bx-purchase-tag"></i><span>Giảm giá</span></a>';
-                            echo '</li>';
-                            
-                            echo '<li class="mega-item mega-item-new">';
-                            echo '<a href="/views/user/pages/products.php?filter=new" class="mega-link"><i class="bx bx-gift"></i><span>Mới ra mắt</span></a>';
-                            echo '</li>';
-                            
-                            echo '<li class="mega-item mega-item-blog">';
-                            echo '<a href="/views/user/pages/articles.php" class="mega-link"><i class="bx bx-news"></i><span>Blog</span></a>';
-                            echo '</li>';
-                            
-                        } catch(Exception $e) {
-                            echo '<li class="mega-item"><a href="#" class="mega-link">Lỗi kết nối</a></li>';
-                        }
-                    } else {
-                        echo '<li class="mega-item"><a href="#" class="mega-link">Kết nối cơ sở dữ liệu không khả dụng</a></li>';
-                    }
-                    ?>
+                    <!-- Special links -->
+                    <li class="mega-item mega-item-sale">
+                        <a href="/views/user/pages/products.php?filter=sale" class="mega-link">
+                            <i class="bx bx-purchase-tag"></i>
+                            <span>Khuyến mãi</span>
+                        </a>
+                    </li>
+                    
+                    <li class="mega-item mega-item-new">
+                        <a href="/views/user/pages/products.php?filter=new" class="mega-link">
+                            <i class="bx bx-gift"></i>
+                            <span>Mới nhất</span>
+                        </a>
+                    </li>
+                    
+                    <li class="mega-item mega-item-blog">
+                        <a href="/views/user/pages/articles.php" class="mega-link">
+                            <i class="bx bx-news"></i>
+                            <span>Tin tức</span>
+                        </a>
+                    </li>
                 </ul>
             </nav>
         </div>

@@ -589,3 +589,61 @@ VALUES ('TEST-REFUND-01', 1, 500000, 30000, 0, 0, 530000,
        'bank_transfer', 'paid', 'standard', 'Khách Hàng Test', 
        '0987654321', 'Địa chỉ test', 'cancelled', 'Khách hàng yêu cầu hủy đơn', 
        NOW(), 0);
+
+-- Check if Order_Refunds table exists
+CREATE TABLE IF NOT EXISTS Order_Refunds (
+    refund_id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL COMMENT 'ID đơn hàng bị hủy',
+    transaction_id INT NULL COMMENT 'ID giao dịch thanh toán gốc',
+    user_id INT NOT NULL COMMENT 'ID khách hàng',
+    refund_amount DECIMAL(15,2) NOT NULL COMMENT 'Số tiền hoàn trả',
+    refund_reason TEXT NOT NULL COMMENT 'Lý do hoàn tiền',
+    refund_method ENUM('bank_transfer', 'wallet', 'payment_reversal') NOT NULL COMMENT 'Phương thức hoàn tiền',
+    bank_account_info TEXT NULL COMMENT 'Thông tin tài khoản ngân hàng nếu hoàn qua chuyển khoản',
+    admin_note TEXT NULL COMMENT 'Ghi chú của admin',
+    status ENUM('pending', 'processing', 'completed', 'rejected') DEFAULT 'pending' COMMENT 'Trạng thái hoàn tiền',
+    processed_by INT NULL COMMENT 'Admin xử lý yêu cầu',
+    processing_date DATETIME NULL COMMENT 'Ngày xử lý yêu cầu',
+    completed_date DATETIME NULL COMMENT 'Ngày hoàn thành hoàn tiền',
+    evidence_image VARCHAR(255) NULL COMMENT 'Ảnh chứng minh đã hoàn tiền',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES Orders(order_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (transaction_id) REFERENCES Payment_Transactions(transaction_id) ON DELETE SET NULL,
+    FOREIGN KEY (processed_by) REFERENCES Users(user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Check if Refund_History table exists
+CREATE TABLE IF NOT EXISTS Refund_History (
+    history_id INT AUTO_INCREMENT PRIMARY KEY,
+    refund_id INT NOT NULL COMMENT 'ID yêu cầu hoàn tiền',
+    user_id INT NULL COMMENT 'ID người thực hiện',
+    status VARCHAR(50) NOT NULL COMMENT 'Trạng thái mới',
+    note TEXT NULL COMMENT 'Ghi chú của người thực hiện',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (refund_id) REFERENCES Order_Refunds(refund_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Make sure Orders table has is_refunded field
+ALTER TABLE Orders ADD COLUMN IF NOT EXISTS is_refunded TINYINT(1) DEFAULT 0 COMMENT 'Đánh dấu đã hoàn tiền (1) hoặc chưa (0)';
+
+-- Add cancelled_at and cancelled_by columns if they don't exist
+ALTER TABLE Orders ADD COLUMN IF NOT EXISTS cancelled_at DATETIME NULL COMMENT 'Thời gian hủy đơn';
+ALTER TABLE Orders ADD COLUMN IF NOT EXISTS cancelled_by INT NULL COMMENT 'ID người dùng hủy đơn';
+
+-- Create indexes for better performance
+CREATE INDEX IF NOT EXISTS idx_refunds_order ON Order_Refunds(order_id);
+CREATE INDEX IF NOT EXISTS idx_refunds_user ON Order_Refunds(user_id);
+CREATE INDEX IF NOT EXISTS idx_refunds_status ON Order_Refunds(status);
+CREATE INDEX IF NOT EXISTS idx_refunds_transaction ON Order_Refunds(transaction_id);
+CREATE INDEX IF NOT EXISTS idx_refunds_processed_by ON Order_Refunds(processed_by);
+
+CREATE INDEX IF NOT EXISTS idx_refund_history_refund ON Refund_History(refund_id);
+CREATE INDEX IF NOT EXISTS idx_refund_history_user ON Refund_History(user_id);
+CREATE INDEX IF NOT EXISTS idx_refund_history_status ON Refund_History(status);
+
+CREATE INDEX IF NOT EXISTS idx_orders_is_refunded ON Orders(is_refunded);
+CREATE INDEX IF NOT EXISTS idx_orders_cancelled_at ON Orders(cancelled_at);
+CREATE INDEX IF NOT EXISTS idx_orders_cancelled_by ON Orders(cancelled_by);

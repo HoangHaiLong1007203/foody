@@ -49,12 +49,12 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
 <style>
     /* Biến CSS mở rộng và hiện đại hóa */
     :root {
-        --primary-color: #3f51b5;
-        --primary-dark: #303f9f;
-        --primary-light: #7986cb;
-        --primary-rgb: 63, 81, 181;
-        --secondary-color: #ff4081;
-        --secondary-rgb: 255, 64, 129;
+        --primary-color: #0056b3;
+        --primary-dark: #004494;
+        --primary-light: #4d8ac8;
+        --primary-rgb: 0, 86, 179;
+        --secondary-color: #ff5722;
+        --secondary-rgb: 255, 87, 34;
         --success-color: #4CAF50;
         --danger-color: #f44336;
         --warning-color: #ff9800;
@@ -1292,9 +1292,9 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                         <div class="hero-slide" style="background-image: url('/assets/img/banners/hero-1.jpg');">
                             <div class="container">
                                 <div class="hero-content" data-aos="fade-right">
-                                    <span class="hero-badge" data-aos="fade-up" data-aos-delay="200">Bộ sưu tập 2023</span>
-                                    <h1 class="hero-title" data-aos="fade-up" data-aos-delay="300">Thiết bị điện tử <br>hiện đại nhất</h1>
-                                    <p class="hero-subtitle" data-aos="fade-up" data-aos-delay="400">Khám phá các sản phẩm mới nhất với thiết kế hiện đại và công nghệ tiên tiến</p>
+                                    <span class="hero-badge" data-aos="fade-up" data-aos-delay="200">Wistron 2025</span>
+                                    <h1 class="hero-title" data-aos="fade-up" data-aos-delay="300">Linh kiện máy tính <br>chất lượng cao</h1>
+                                    <p class="hero-subtitle" data-aos="fade-up" data-aos-delay="400">Khám phá các linh kiện máy tính cao cấp từ Wistron với hiệu suất vượt trội và độ bền cao</p>
                                     <div data-aos="fade-up" data-aos-delay="500">
                                         <a href="/views/user/pages/products.php?filter=new" class="btn btn-primary btn-lg me-2">Mua ngay</a>
                                         <a href="/views/user/pages/products.php" class="btn btn-outline-light btn-lg btn-hover-white">Xem thêm</a>
@@ -1307,9 +1307,9 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                         <div class="hero-slide" style="background-image: url('/assets/img/banners/hero-2.jpg');">
                             <div class="container">
                                 <div class="hero-content" data-aos="fade-right">
-                                    <span class="hero-badge" data-aos="fade-up" data-aos-delay="200">Khuyến mãi lớn</span>
-                                    <h1 class="hero-title" data-aos="fade-up" data-aos-delay="300">Giảm giá <br>lên đến 50%</h1>
-                                    <p class="hero-subtitle" data-aos="fade-up" data-aos-delay="400">Ưu đãi đặc biệt trong tháng này - Mua ngay kẻo lỡ</p>
+                                    <span class="hero-badge" data-aos="fade-up" data-aos-delay="200">Ưu đãi đặc biệt</span>
+                                    <h1 class="hero-title" data-aos="fade-up" data-aos-delay="300">Nâng cấp Gaming <br>tối ưu hiệu suất</h1>
+                                    <p class="hero-subtitle" data-aos="fade-up" data-aos-delay="400">Linh kiện cao cấp dành cho game thủ với hiệu năng xử lý mạnh mẽ và làm mát hiệu quả</p>
                                     <div data-aos="fade-up" data-aos-delay="500">
                                         <a href="/views/user/pages/products.php?filter=sale" class="btn btn-danger btn-lg animate__animated animate__fadeInUp animate__delay-2s">Xem ngay</a>
                                     </div>
@@ -1329,45 +1329,66 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
     <section class="featured-categories py-5 bg-white">
         <div class="container">
             <div class="section-heading text-center mb-5" data-aos="fade-up">
-                <h2 class="section-title">Danh Mục Sản Phẩm</h2>
-                <p class="section-subtitle">Khám phá bộ sưu tập đa dạng của chúng tôi</p>
+                <h2 class="section-title">Danh Mục Linh Kiện</h2>
+                <p class="section-subtitle">Khám phá các linh kiện cao cấp của Wistron</p>
             </div>
             
+            <!-- Sử dụng danh mục cố định cho Wistron -->
             <div class="row g-4" data-aos="fade-up">
-                <?php
-                // Query danh mục nổi bật từ bảng Categories
-                try {
-                    $stmt = $pdo->prepare("
-                        SELECT category_id, name, slug, image_url, description 
-                        FROM Categories 
-                        WHERE status = 'active' AND is_featured = 1 AND deleted_at IS NULL
-                        ORDER BY position ASC
-                        LIMIT 6
-                    ");
-                    $stmt->execute();
-                    $featuredCategories = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-                    foreach ($featuredCategories as $index => $category) {
-                        echo '<div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="' . ($index * 100) . '">';
-                        echo '<a href="/views/user/pages/products.php?category=' . htmlspecialchars($category['slug']) . '" class="category-card">';
-                        echo '<div class="category-img">';
-                        if (!empty($category['image_url'])) {
-                            echo '<img src="' . htmlspecialchars($category['image_url']) . '" alt="' . htmlspecialchars($category['name']) . '" class="img-fluid">';
-                        } else {
-                            echo '<div class="category-icon"><i class="bx bx-shopping-bag"></i></div>';
-                        }
-                        echo '</div>';
-                        echo '<h3 class="category-name">' . htmlspecialchars($category['name']) . '</h3>';
-                        if (!empty($category['description'])) {
-                            echo '<p class="category-description">' . htmlspecialchars(substr($category['description'], 0, 60)) . (strlen($category['description']) > 60 ? '...' : '') . '</p>';
-                        }
-                        echo '</a>';
-                        echo '</div>';
-                    }
-                } catch (Exception $e) {
-                    echo '<div class="col-12 text-center">Không thể tải danh mục</div>';
-                }
-                ?>
+                <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="100">
+                    <a href="/views/user/pages/products.php?category=cpu" class="category-card">
+                        <div class="category-img">
+                            <div class="category-icon"><i class="bx bx-microchip"></i></div>
+                        </div>
+                        <h3 class="category-name">CPU</h3>
+                        <p class="category-description">Bộ vi xử lý mạnh mẽ từ Intel và AMD</p>
+                    </a>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="200">
+                    <a href="/views/user/pages/products.php?category=mainboard" class="category-card">
+                        <div class="category-img">
+                            <div class="category-icon"><i class="bx bx-desktop"></i></div>
+                        </div>
+                        <h3 class="category-name">Mainboard</h3>
+                        <p class="category-description">Bo mạch chủ chất lượng cao</p>
+                    </a>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="300">
+                    <a href="/views/user/pages/products.php?category=ram" class="category-card">
+                        <div class="category-img">
+                            <div class="category-icon"><i class="bx bx-memory-card"></i></div>
+                        </div>
+                        <h3 class="category-name">RAM</h3>
+                        <p class="category-description">Bộ nhớ DDR4 và DDR5 hiệu năng cao</p>
+                    </a>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="400">
+                    <a href="/views/user/pages/products.php?category=gpu" class="category-card">
+                        <div class="category-img">
+                            <div class="category-icon"><i class="bx bx-card"></i></div>
+                        </div>
+                        <h3 class="category-name">GPU</h3>
+                        <p class="category-description">Card đồ họa NVIDIA và AMD</p>
+                    </a>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="500">
+                    <a href="/views/user/pages/products.php?category=storage" class="category-card">
+                        <div class="category-img">
+                            <div class="category-icon"><i class="bx bx-hdd"></i></div>
+                        </div>
+                        <h3 class="category-name">Lưu trữ</h3>
+                        <p class="category-description">SSD NVMe và HDD dung lượng cao</p>
+                    </a>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="600">
+                    <a href="/views/user/pages/products.php?category=server-parts" class="category-card">
+                        <div class="category-img">
+                            <div class="category-icon"><i class="bx bx-server"></i></div>
+                        </div>
+                        <h3 class="category-name">Server</h3>
+                        <p class="category-description">Linh kiện máy chủ chuyên dụng</p>
+                    </a>
+                </div>
             </div>
         </div>
     </section>
@@ -1377,7 +1398,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
         <div class="container">
             <div class="section-heading text-center mb-4" data-aos="fade-up">
                 <h2 class="section-title">Sản Phẩm Nổi Bật</h2>
-                <p class="section-subtitle">Những sản phẩm bán chạy nhất của chúng tôi</p>
+                <p class="section-subtitle">Linh kiện chất lượng cao từ Wistron</p>
             </div>
             
             <div class="row g-4">
@@ -1508,11 +1529,11 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                     <div class="promo-item" style="background-image: url('/assets/img/banners/promo-1.jpg');">
                         <div class="promo-overlay"></div>
                         <div class="promo-content">
-                            <span class="promo-badge">Hot Deal</span>
-                            <h3 class="promo-title">Điện thoại</h3>
-                            <p class="promo-text">Công nghệ tiên tiến - Thiết kế hiện đại</p>
-                            <a href="/views/user/pages/products.php?category=dien-thoai" class="btn btn-outline-light btn-hover-white">
-                                <span>Mua sắm ngay</span>
+                            <span class="promo-badge">Enterprise Solutions</span>
+                            <h3 class="promo-title">Giải pháp Server</h3>
+                            <p class="promo-text">Linh kiện chuyên dụng cho máy chủ và trung tâm dữ liệu</p>
+                            <a href="/views/user/pages/products.php?category=server-parts" class="btn btn-outline-light btn-hover-white">
+                                <span>Khám phá ngay</span>
                                 <i class="bx bx-right-arrow-alt ms-2"></i>
                             </a>
                         </div>
@@ -1522,11 +1543,11 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                     <div class="promo-item" style="background-image: url('/assets/img/banners/promo-2.jpg');">
                         <div class="promo-overlay"></div>
                         <div class="promo-content">
-                            <span class="promo-badge">New Arrival</span>
-                            <h3 class="promo-title">Laptop</h3>
-                            <p class="promo-text">Hiệu năng mạnh mẽ - Sang trọng</p>
-                            <a href="/views/user/pages/products.php?category=laptop" class="btn btn-outline-light btn-hover-white">
-                                <span>Khám phá ngay</span>
+                            <span class="promo-badge">Gaming</span>
+                            <h3 class="promo-title">Hiệu năng Gaming</h3>
+                            <p class="promo-text">Card đồ họa và CPU cao cấp cho trải nghiệm chơi game tuyệt vời</p>
+                            <a href="/views/user/pages/products.php?category=gpu" class="btn btn-outline-light btn-hover-white">
+                                <span>Nâng cấp ngay</span>
                                 <i class="bx bx-right-arrow-alt ms-2"></i>
                             </a>
                         </div>
@@ -1541,7 +1562,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
         <div class="container">
             <div class="section-heading text-center mb-4" data-aos="fade-up">
                 <h2 class="section-title">Sản Phẩm Mới</h2>
-                
+                <p class="section-subtitle">Linh kiện mới nhất từ Wistron và các thương hiệu hàng đầu</p>
             </div>
             
             <div class="swiper new-products-slider" data-aos="fade-up">
@@ -1669,8 +1690,8 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
     <section class="brands-section py-5 bg-light">
         <div class="container">
             <div class="section-heading text-center mb-4" data-aos="fade-up">
-                <h2 class="section-title">Thương Hiệu Nổi Bật</h2>
-                <p class="section-subtitle">Đối tác của chúng tôi</p>
+                <h2 class="section-title">Đối Tác Của Chúng Tôi</h2>
+                <p class="section-subtitle">Wistron hợp tác với các thương hiệu hàng đầu</p>
             </div>
             
             <div class="swiper brands-slider" data-aos="fade-up">
@@ -1712,8 +1733,8 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
     <section class="blog-section py-5">
         <div class="container">
             <div class="section-heading text-center mb-4" data-aos="fade-up">
-                <h2 class="section-title">Bài Viết Mới Nhất</h2>
-                <p class="section-subtitle">Tin tức, mẹo và hướng dẫn từ chúng tôi</p>
+                <h2 class="section-title">Bài Viết Công Nghệ</h2>
+                <p class="section-subtitle">Tin tức, đánh giá và mẹo về công nghệ và linh kiện máy tính</p>
             </div>
             
             <div class="row g-4">
@@ -1790,35 +1811,35 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                         <div class="feature-icon">
                             <i class="bx bx-package"></i>
                         </div>
-                        <h3 class="feature-title">Miễn phí vận chuyển</h3>
-                        <p class="feature-desc">Miễn phí vận chuyển cho đơn hàng từ 500.000₫ trên toàn quốc</p>
+                        <h3 class="feature-title">Bảo hành chính hãng</h3>
+                        <p class="feature-desc">Tất cả sản phẩm được bảo hành chính hãng từ 12 đến 36 tháng</p>
                     </div>
                 </div>
                 <div class="col-12 col-md-6 col-lg-3" data-aos="fade-up" data-aos-delay="200">
                     <div class="feature-box">
                         <div class="feature-icon">
-                            <i class="bx bx-refresh"></i>
+                            <i class="bx bx-check-shield"></i>
                         </div>
-                        <h3 class="feature-title">Đổi trả dễ dàng</h3>
-                        <p class="feature-desc">Chính sách đổi trả linh hoạt trong vòng 30 ngày</p>
+                        <h3 class="feature-title">Kiểm tra kỹ thuật</h3>
+                        <p class="feature-desc">Linh kiện được kiểm tra chất lượng kỹ lưỡng trước khi giao</p>
                     </div>
                 </div>
                 <div class="col-12 col-md-6 col-lg-3" data-aos="fade-up" data-aos-delay="300">
                     <div class="feature-box">
                         <div class="feature-icon">
-                            <i class="bx bx-shield-quarter"></i>
+                            <i class="bx bx-support"></i>
                         </div>
-                        <h3 class="feature-title">Bảo mật thanh toán</h3>
-                        <p class="feature-desc">Thanh toán an toàn với nhiều phương thức khác nhau</p>
+                        <h3 class="feature-title">Hỗ trợ kỹ thuật</h3>
+                        <p class="feature-desc">Đội ngũ kỹ thuật viên giàu kinh nghiệm hỗ trợ 24/7</p>
                     </div>
                 </div>
                 <div class="col-12 col-md-6 col-lg-3" data-aos="fade-up" data-aos-delay="400">
                     <div class="feature-box">
                         <div class="feature-icon">
-                            <i class="bx bx-support"></i>
+                            <i class="bx bx-refresh"></i>
                         </div>
-                        <h3 class="feature-title">Hỗ trợ 24/7</h3>
-                        <p class="feature-desc">Đội ngũ hỗ trợ khách hàng luôn sẵn sàng giúp đỡ bạn</p>
+                        <h3 class="feature-title">Đổi trả 30 ngày</h3>
+                        <p class="feature-desc">Chính sách đổi trả linh hoạt nếu sản phẩm có lỗi từ nhà sản xuất</p>
                     </div>
                 </div>
             </div>
@@ -1832,8 +1853,8 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                 <div class="row g-0">
                     <div class="col-lg-6">
                         <div class="newsletter-content">
-                            <h2 class="newsletter-title">Đăng ký nhận thông tin</h2>
-                            <p class="newsletter-text">Nhận thông tin khuyến mãi và bài viết mới nhất từ chúng tôi</p>
+                            <h2 class="newsletter-title">Cập nhật công nghệ mới</h2>
+                            <p class="newsletter-text">Đăng ký nhận thông tin về linh kiện mới nhất và khuyến mãi đặc biệt từ Wistron</p>
                             <form class="newsletter-form">
                                 <div class="input-group">
                                     <input type="email" class="form-control" placeholder="Email của bạn" required>

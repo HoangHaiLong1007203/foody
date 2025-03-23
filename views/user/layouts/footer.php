@@ -4,7 +4,7 @@
         <!-- Footer -->
         <footer class="footer">
             <!-- Newsletter -->
-            <section class="newsletter-section py-5 bg-primary text-white">
+            <!-- <section class="newsletter-section py-5 bg-primary text-white">
                 <div class="container">
                     <div class="row align-items-center" data-aos="fade-up">
                         <div class="col-lg-6 mb-4 mb-lg-0">
@@ -23,7 +23,7 @@
                         </div>
                     </div>
                 </div>
-            </section>
+            </section> -->
             
             <!-- Main Footer -->
             <div class="main-footer bg-white py-5">

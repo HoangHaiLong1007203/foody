@@ -82,20 +82,11 @@
           </a>
         </li>
         <li class="menu-item">
-          <a href="/views/admin/pages/payments/bank-transfers.php" class="menu-link">
-            <div><i class="menu-icon tf-icons bx bx-transfer"></i> Thanh toán chuyển khoản</div>
+          <a href="#" class="menu-link">
+            <div><i class="menu-icon tf-icons bx bx-dollar-circle"></i> Quản lý hóa đơn mua hàng</div>
           </a>
         </li>
-        <li class="menu-item">
-          <a href="/views/admin/pages/payments/bank-accounts.php" class="menu-link">
-            <div><i class="menu-icon tf-icons bx bx-bank"></i> Tài khoản ngân hàng</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="/views/admin/pages/payments/refunds.php" class="menu-link">
-            <div><i class="menu-icon tf-icons bx bx-revision"></i> Hoàn tiền & Hủy đơn</div>
-          </a>
-        </li>
+        
       </ul>
     </li>
 

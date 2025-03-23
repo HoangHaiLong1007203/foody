@@ -146,6 +146,7 @@ include_once __DIR__ . '/../layouts/navbar.php';
     
     .search-form {
         position: relative;
+        margin-bottom: 1rem;
     }
     
     .search-form input {
@@ -155,6 +156,7 @@ include_once __DIR__ . '/../layouts/navbar.php';
         padding-left: 1.5rem;
         border: 1px solid var(--border-color);
         transition: var(--transition);
+        width: 100%;
     }
     
     .search-form input:focus {
@@ -165,13 +167,14 @@ include_once __DIR__ . '/../layouts/navbar.php';
     .search-form button {
         position: absolute;
         right: 5px;
-        top: 5px;
-        bottom: 5px;
+        top: 50%;
+        transform: translateY(-50%);
         background: var(--primary-color);
         color: white;
         border: none;
         border-radius: 50px;
         width: 40px;
+        height: 40px;
         display: flex;
         align-items: center;
         justify-content: center;
