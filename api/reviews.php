@@ -203,30 +203,31 @@ try {
             
             try {
                 // Cập nhật trạng thái của đánh giá
-                $sql = "UPDATE Reviews SET status = :status, updated_at = NOW() WHERE review_id = :review_id";
+                $sql = "UPDATE Reviews SET status = ?, updated_at = NOW() WHERE review_id = ?";
                 $stmt = $conn->prepare($sql);
-                $stmt->bindValue(':status', $status, PDO::PARAM_STR);
-                $stmt->bindValue(':review_id', $reviewId, PDO::PARAM_INT);
-                $stmt->execute();
+                $stmt->execute([$status, $reviewId]);
                 
-                // Nếu duyệt/từ chối đánh giá, cập nhật rating trung bình cho sản phẩm
                 // Lấy thông tin sản phẩm từ đánh giá
-                $reviewSql = "SELECT product_id FROM Reviews WHERE review_id = :review_id";
+                $reviewSql = "SELECT product_id FROM Reviews WHERE review_id = ?";
                 $reviewStmt = $conn->prepare($reviewSql);
-                $reviewStmt->bindValue(':review_id', $reviewId, PDO::PARAM_INT);
-                $reviewStmt->execute();
+                $reviewStmt->execute([$reviewId]);
                 $productId = $reviewStmt->fetchColumn();
                 
-                // Cập nhật rating trung bình cho sản phẩm
-                $updateRatingSql = "UPDATE Products p SET
-                    avg_rating = (SELECT AVG(rating) FROM Reviews WHERE product_id = :product_id AND status = 'approved'),
-                    review_count = (SELECT COUNT(*) FROM Reviews WHERE product_id = :product_id AND status = 'approved'),
-                    updated_at = NOW()
-                    WHERE p.product_id = :product_id";
-                
-                $updateRatingStmt = $conn->prepare($updateRatingSql);
-                $updateRatingStmt->bindValue(':product_id', $productId, PDO::PARAM_INT);
-                $updateRatingStmt->execute();
+                if ($productId) {
+                    // Tính toán giá trị mới trước khi cập nhật để tránh lỗi tham số
+                    $avgRatingQuery = $conn->prepare("SELECT COALESCE(AVG(rating), 0) FROM Reviews WHERE product_id = ? AND status = 'approved'");
+                    $avgRatingQuery->execute([$productId]);
+                    $avgRating = $avgRatingQuery->fetchColumn();
+                    
+                    $countQuery = $conn->prepare("SELECT COUNT(*) FROM Reviews WHERE product_id = ? AND status = 'approved'");
+                    $countQuery->execute([$productId]);
+                    $reviewCount = $countQuery->fetchColumn();
+                    
+                    // Cập nhật sản phẩm với các giá trị đã tính toán
+                    $updateRatingSql = "UPDATE Products SET avg_rating = ?, review_count = ?, updated_at = NOW() WHERE product_id = ?";
+                    $updateRatingStmt = $conn->prepare($updateRatingSql);
+                    $updateRatingStmt->execute([$avgRating, $reviewCount, $productId]);
+                }
                 
                 $conn->commit();
                 
@@ -260,10 +261,9 @@ try {
             
             try {
                 // Lấy thông tin sản phẩm từ đánh giá
-                $reviewSql = "SELECT product_id, status FROM Reviews WHERE review_id = :review_id";
+                $reviewSql = "SELECT product_id, status FROM Reviews WHERE review_id = ?";
                 $reviewStmt = $conn->prepare($reviewSql);
-                $reviewStmt->bindValue(':review_id', $reviewId, PDO::PARAM_INT);
-                $reviewStmt->execute();
+                $reviewStmt->execute([$reviewId]);
                 $reviewInfo = $reviewStmt->fetch(PDO::FETCH_ASSOC);
                 
                 if (!$reviewInfo) {
@@ -271,22 +271,27 @@ try {
                 }
 
                 // Xóa đánh giá
-                $sql = "DELETE FROM Reviews WHERE review_id = :review_id";
+                $sql = "DELETE FROM Reviews WHERE review_id = ?";
                 $stmt = $conn->prepare($sql);
-                $stmt->bindValue(':review_id', $reviewId, PDO::PARAM_INT);
-                $stmt->execute();
+                $stmt->execute([$reviewId]);
                 
-                // Nếu đánh giá đã được duyệt, cập nhật lại rating trung bình cho sản phẩm
-                if ($reviewInfo['status'] === 'approved') {
-                    $updateRatingSql = "UPDATE Products p SET
-                        avg_rating = (SELECT AVG(rating) FROM Reviews WHERE product_id = :product_id AND status = 'approved'),
-                        review_count = (SELECT COUNT(*) FROM Reviews WHERE product_id = :product_id AND status = 'approved'),
-                        updated_at = NOW()
-                        WHERE p.product_id = :product_id";
+                // Lưu product_id để cập nhật sau khi xóa
+                $productId = $reviewInfo['product_id'];
+                
+                if ($productId) {
+                    // Tính toán lại giá trị đánh giá trung bình
+                    $avgRatingQuery = $conn->prepare("SELECT COALESCE(AVG(rating), 0) FROM Reviews WHERE product_id = ? AND status = 'approved'");
+                    $avgRatingQuery->execute([$productId]);
+                    $avgRating = $avgRatingQuery->fetchColumn();
                     
-                    $updateRatingStmt = $conn->prepare($updateRatingSql);
-                    $updateRatingStmt->bindValue(':product_id', $reviewInfo['product_id'], PDO::PARAM_INT);
-                    $updateRatingStmt->execute();
+                    // Tính toán lại số lượng đánh giá
+                    $countQuery = $conn->prepare("SELECT COUNT(*) FROM Reviews WHERE product_id = ? AND status = 'approved'");
+                    $countQuery->execute([$productId]);
+                    $reviewCount = $countQuery->fetchColumn();
+                    
+                    // Cập nhật sản phẩm với các giá trị mới
+                    $updateProductQuery = $conn->prepare("UPDATE Products SET avg_rating = ?, review_count = ?, updated_at = NOW() WHERE product_id = ?");
+                    $updateProductQuery->execute([$avgRating, $reviewCount, $productId]);
                 }
                 
                 $conn->commit();
@@ -328,8 +333,7 @@ try {
             
             try {
                 // Lấy danh sách các đánh giá đang chờ duyệt
-                $pendingStmt = $conn->prepare("SELECT review_id, product_id FROM Reviews WHERE status = 'pending'");
-                $pendingStmt->execute();
+                $pendingStmt = $conn->query("SELECT review_id, product_id FROM Reviews WHERE status = 'pending'");
                 $pendingReviews = $pendingStmt->fetchAll(PDO::FETCH_ASSOC);
                 
                 if (empty($pendingReviews)) {
@@ -341,22 +345,27 @@ try {
                 }
                 
                 // Cập nhật trạng thái của tất cả đánh giá đang chờ duyệt
-                $updateStmt = $conn->prepare("UPDATE Reviews SET status = 'approved', updated_at = NOW() WHERE status = 'pending'");
-                $updateStmt->execute();
+                $updateStmt = $conn->query("UPDATE Reviews SET status = 'approved', updated_at = NOW() WHERE status = 'pending'");
                 
-                // Cập nhật rating trung bình cho các sản phẩm có đánh giá đã được duyệt
+                // Lấy danh sách các product_id cần cập nhật
                 $productIds = array_unique(array_column($pendingReviews, 'product_id'));
                 
+                // Cập nhật rating trung bình cho từng sản phẩm
                 foreach ($productIds as $productId) {
-                    $updateRatingStmt = $conn->prepare("
-                        UPDATE Products p SET
-                            avg_rating = (SELECT AVG(rating) FROM Reviews WHERE product_id = :product_id AND status = 'approved'),
-                            review_count = (SELECT COUNT(*) FROM Reviews WHERE product_id = :product_id AND status = 'approved'),
-                            updated_at = NOW()
-                            WHERE p.product_id = :product_id
-                    ");
-                    $updateRatingStmt->bindValue(':product_id', $productId, PDO::PARAM_INT);
-                    $updateRatingStmt->execute();
+                    if (!empty($productId)) {
+                        // Sử dụng truy vấn riêng biệt để lấy giá trị trung bình và số lượng
+                        $avgRatingQuery = $conn->prepare("SELECT COALESCE(AVG(rating), 0) FROM Reviews WHERE product_id = ? AND status = 'approved'");
+                        $avgRatingQuery->execute([$productId]);
+                        $avgRating = $avgRatingQuery->fetchColumn();
+                        
+                        $countQuery = $conn->prepare("SELECT COUNT(*) FROM Reviews WHERE product_id = ? AND status = 'approved'");
+                        $countQuery->execute([$productId]);
+                        $reviewCount = $countQuery->fetchColumn();
+                        
+                        // Cập nhật sản phẩm với các giá trị đã tính toán
+                        $updateProductQuery = $conn->prepare("UPDATE Products SET avg_rating = ?, review_count = ?, updated_at = NOW() WHERE product_id = ?");
+                        $updateProductQuery->execute([$avgRating, $reviewCount, $productId]);
+                    }
                 }
                 
                 $conn->commit();

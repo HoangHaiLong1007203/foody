@@ -34,7 +34,7 @@
                                 <img src="/assets/img/logo.png" alt="WebSaler Logo" height="40">
                                 <span class="ms-2 h4 fw-bold text-primary">Wis<span class="text-dark">Tron</span></span>
                             </a>
-                            <p class="text-muted">WebSaler - Nền tảng mua sắm trực tuyến hàng đầu với đa dạng sản phẩm và dịch vụ chất lượng cao, mang đến trải nghiệm mua sắm tốt nhất cho bạn.</p>
+                            <p class="text-muted">Nền tảng mua sắm trực tuyến hàng đầu với đa dạng sản phẩm và dịch vụ chất lượng cao, mang đến trải nghiệm mua sắm tốt nhất cho bạn.</p>
                             <div class="social-links mt-3">
                                 <a href="#" class="social-link" aria-label="Facebook">
                                     <i class="bx bxl-facebook"></i>
@@ -136,7 +136,7 @@
                 <div class="container">
                     <div class="row align-items-center">
                         <div class="col-md-6 text-center text-md-start mb-2 mb-md-0">
-                            <p class="mb-0">&copy; <?php echo date('Y'); ?> WebSaler. Tất cả quyền được bảo lưu.</p>
+                            <p class="mb-0">&copy; <?php echo date('Y'); ?> Wistron. Tất cả quyền được bảo lưu.</p>
                         </div>
                         <div class="col-md-6 text-center text-md-end">
                             <div class="app-badges">

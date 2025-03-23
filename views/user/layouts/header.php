@@ -6,7 +6,7 @@
     
     <?php 
     // Get site settings from database
-    $siteName = "WebSaler"; // Default name
+    $siteName = " Wistron "; // Default name
     $siteLogoPath = "/assets/img/favicon.ico"; // Default favicon path
     $pageTitle = isset($pageTitle) ? $pageTitle : 'Mua sắm trực tuyến';
     

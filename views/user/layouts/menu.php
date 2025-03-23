@@ -386,8 +386,8 @@
 <div class="offcanvas offcanvas-start mobile-menu-offcanvas" tabindex="-1" id="mobileMenu" aria-labelledby="mobileMenuLabel">
     <div class="offcanvas-header">
         <h5 class="offcanvas-title" id="mobileMenuLabel">
-            <img src="/assets/img/logo.png" alt="WebSaler" height="30">
-            <span class="ms-2 fw-bold">WebSaler</span>
+            <img src="/assets/img/logo.png" alt="Wistron" height="30">
+            <span class="ms-2 fw-bold">Wistron</span>
         </h5>
         <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
     </div>

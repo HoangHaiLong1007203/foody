@@ -7,7 +7,7 @@
                 <a class="navbar-brand" href="/">
                     <?php 
                     // Get site settings from database
-                    $siteName = "WebSaler"; // Default site name
+                    $siteName = "Wistron"; // Default site name
                     $siteLogoPath = "/assets/img/logo.png"; // Default logo path
                     
                     // Fetch from database if available

@@ -32,7 +32,7 @@ try {
 }
 
 // Thiết lập tiêu đề trang
-$pageTitle = "WebSaler - Mua sắm trực tuyến";
+$pageTitle = "Wistron - Mua sắm trực tuyến";
 $pageJS = "/assets/js/pages/home.js";
 
 // Load header
