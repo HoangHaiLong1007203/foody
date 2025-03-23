@@ -53,8 +53,47 @@ try {
         }
     }
     
+    // Kiểm tra xem có phải là test từ merchant view không
+    $isMerchantViewTest = false;
+    if (isset($_GET['test_mode']) && $_GET['test_mode'] == '1' && $isSandbox) {
+        $isMerchantViewTest = true;
+        
+        // Giả lập dữ liệu test cho merchant view
+        $inputData = [
+            'vnp_Amount' => isset($_GET['amount']) ? intval($_GET['amount']) * 100 : 10000000,
+            'vnp_BankCode' => 'NCB',
+            'vnp_CardType' => 'ATM',
+            'vnp_OrderInfo' => 'Thanh toan don hang test tu merchant view',
+            'vnp_PayDate' => date('YmdHis'),
+            'vnp_ResponseCode' => '00',
+            'vnp_TmnCode' => $vnp_TmnCode,
+            'vnp_TransactionNo' => 'TEST' . time(),
+            'vnp_TransactionStatus' => '00',
+            'vnp_TxnRef' => isset($_GET['order_code']) ? $_GET['order_code'] : 'TEST' . time(),
+            'vnp_SecureHash' => '',
+        ];
+        
+        // Tạo SecureHash giả lập
+        $tempHash = $inputData;
+        unset($tempHash['vnp_SecureHash']);
+        ksort($tempHash);
+        $i = 0;
+        $hashData = "";
+        foreach ($tempHash as $key => $value) {
+            if ($i == 1) {
+                $hashData = $hashData . '&' . urlencode($key) . "=" . urlencode($value);
+            } else {
+                $hashData = $hashData . urlencode($key) . "=" . urlencode($value);
+                $i = 1;
+            }
+        }
+        $inputData['vnp_SecureHash'] = hash_hmac('sha512', $hashData, $vnp_HashSecret);
+        
+        logVnpayTransaction($inputData, 'test', 'Testing with Merchant View Simulation');
+    }
+    
     // Thêm đoạn code này để kiểm tra nếu URL redirect không đúng hoặc thiếu tham số
-    if (isset($_SERVER['HTTP_REFERER']) && strpos($_SERVER['HTTP_REFERER'], 'bedpage.com') !== false) {
+    if (!$isMerchantViewTest && isset($_SERVER['HTTP_REFERER']) && strpos($_SERVER['HTTP_REFERER'], 'bedpage.com') !== false) {
         logVnpayTransaction($_GET, 'error', 'Redirect từ domain không đúng: ' . $_SERVER['HTTP_REFERER']);
         $_SESSION['payment_result'] = [
             'status' => 'failed',
@@ -65,8 +104,8 @@ try {
         exit;
     }
 
-    // Nếu không có dữ liệu từ VNPay hoặc có lỗi kết nối
-    if (empty($_GET) || !isset($_GET['vnp_ResponseCode'])) {
+    // Nếu không có dữ liệu từ VNPay hoặc có lỗi kết nối (không áp dụng cho test mode)
+    if (!$isMerchantViewTest && (empty($_GET) || !isset($_GET['vnp_ResponseCode']))) {
         logVnpayTransaction($_GET, 'error', 'Không nhận được dữ liệu đầy đủ từ VNPay');
         $_SESSION['payment_result'] = [
             'status' => 'failed',
@@ -103,6 +142,28 @@ try {
         exit;
     }
     
+    // Nếu đang sử dụng trong môi trường merchant view và chế độ test
+    if ($isMerchantViewTest) {
+        echo '<div style="text-align:center; margin-top:50px; font-family: Arial, sans-serif;">';
+        echo '<h2>Kết quả test thanh toán VNPay (Merchant View)</h2>';
+        echo '<div style="max-width:800px; margin:0 auto; background:#f5f5f5; padding:20px; border-radius:5px; text-align:left;">';
+        echo '<h3>Thông tin giao dịch:</h3>';
+        echo '<ul>';
+        echo '<li><strong>Mã đơn hàng:</strong> ' . $result['order_code'] . '</li>';
+        echo '<li><strong>Số tiền:</strong> ' . number_format($result['amount']) . ' VND</li>';
+        echo '<li><strong>Trạng thái:</strong> ' . ($result['success'] ? '<span style="color:green">Thành công</span>' : '<span style="color:red">Thất bại</span>') . '</li>';
+        echo '<li><strong>Mã giao dịch:</strong> ' . ($inputData['vnp_TransactionNo'] ?? 'N/A') . '</li>';
+        echo '<li><strong>Mã phản hồi:</strong> ' . ($inputData['vnp_ResponseCode'] ?? 'N/A') . '</li>';
+        echo '<li><strong>Ngân hàng:</strong> ' . ($inputData['vnp_BankCode'] ?? 'N/A') . '</li>';
+        echo '<li><strong>Thời gian:</strong> ' . formatVnpayDate($inputData['vnp_PayDate'] ?? '') . '</li>';
+        echo '<li><strong>Thông báo:</strong> ' . $result['message'] . '</li>';
+        echo '</ul>';
+        
+        echo '<p><a href="/views/user/pages/orders.php" style="display:inline-block; padding:10px 15px; background:#4CAF50; color:white; text-decoration:none; border-radius:3px;">Xem đơn hàng</a></p>';
+        echo '</div></div>';
+        exit; // Kết thúc xử lý nếu là test mode
+    }
+
     // Thêm vào phần xử lý khi thanh toán thành công
     if ($result['success']) {
         try {

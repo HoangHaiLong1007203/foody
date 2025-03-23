@@ -671,3 +671,66 @@ INSERT INTO Site_Settings (setting_key, setting_value, setting_group, descriptio
 ('hero_banner_2_title', 'Nâng cấp Gaming <br>tối ưu hiệu suất', 'banners', 'Second hero banner title'),
 ('hero_banner_2_subtitle', 'Linh kiện cao cấp dành cho game thủ với hiệu năng xử lý mạnh mẽ và làm mát hiệu quả', 'banners', 'Second hero banner subtitle'),
 ('hero_banner_2_badge', 'Ưu đãi đặc biệt', 'banners', 'Second hero banner badge text');
+
+-- Tạo bảng Notifications để lưu trữ thông báo cho người dùng
+CREATE TABLE IF NOT EXISTS Notifications (
+    notification_id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL COMMENT 'ID người dùng nhận thông báo',
+    title VARCHAR(255) NOT NULL COMMENT 'Tiêu đề thông báo',
+    content TEXT NOT NULL COMMENT 'Nội dung thông báo',
+    type VARCHAR(50) DEFAULT 'general' COMMENT 'Loại thông báo: order, system, marketing, etc.',
+    icon VARCHAR(50) DEFAULT 'bx bx-bell' COMMENT 'Icon hiển thị cho thông báo',
+    reference_id INT NULL COMMENT 'ID tham chiếu (đơn hàng, sản phẩm, v.v.)',
+    reference_type VARCHAR(50) NULL COMMENT 'Loại tham chiếu (order, product, etc.)',
+    url VARCHAR(255) NULL COMMENT 'Đường dẫn khi nhấp vào thông báo',
+    is_read BOOLEAN DEFAULT FALSE COMMENT 'Đánh dấu đã đọc chưa',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tạo bảng Admin_Notifications để lưu trữ thông báo cho quản trị viên
+CREATE TABLE IF NOT EXISTS Admin_Notifications (
+    notification_id INT PRIMARY KEY AUTO_INCREMENT,
+    title VARCHAR(255) NOT NULL COMMENT 'Tiêu đề thông báo',
+    content TEXT NOT NULL COMMENT 'Nội dung thông báo',
+    type VARCHAR(50) DEFAULT 'general' COMMENT 'Loại thông báo: order, system, user, etc.',
+    icon VARCHAR(50) DEFAULT 'bx bx-bell' COMMENT 'Icon hiển thị cho thông báo',
+    reference_id INT NULL COMMENT 'ID tham chiếu (đơn hàng, người dùng, v.v.)',
+    reference_type VARCHAR(50) NULL COMMENT 'Loại tham chiếu (order, user, etc.)',
+    url VARCHAR(255) NULL COMMENT 'Đường dẫn khi nhấp vào thông báo',
+    is_read BOOLEAN DEFAULT FALSE COMMENT 'Đánh dấu đã đọc chưa',
+    recipient_roles VARCHAR(100) DEFAULT 'admin' COMMENT 'Các vai trò nhận thông báo: admin, staff, all',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tạo bảng Admin_Notification_Reads để theo dõi trạng thái đọc thông báo của admin
+CREATE TABLE IF NOT EXISTS Admin_Notification_Reads (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    notification_id INT NOT NULL COMMENT 'ID thông báo',
+    user_id INT NOT NULL COMMENT 'ID người dùng admin đã đọc',
+    read_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (notification_id) REFERENCES Admin_Notifications(notification_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tạo các chỉ mục để tối ưu truy vấn
+CREATE INDEX idx_notifications_user ON Notifications(user_id);
+CREATE INDEX idx_notifications_read ON Notifications(is_read);
+CREATE INDEX idx_notifications_type ON Notifications(type);
+CREATE INDEX idx_notifications_created ON Notifications(created_at);
+
+CREATE INDEX idx_admin_notifications_type ON Admin_Notifications(type);
+CREATE INDEX idx_admin_notifications_read ON Admin_Notifications(is_read);
+CREATE INDEX idx_admin_notifications_roles ON Admin_Notifications(recipient_roles);
+CREATE INDEX idx_admin_notifications_created ON Admin_Notifications(created_at);
+
+CREATE INDEX idx_admin_notification_reads_user ON Admin_Notification_Reads(user_id, notification_id);
+
+-- Thêm dữ liệu mẫu cho Admin_Notifications
+INSERT INTO Admin_Notifications (title, content, type, icon, reference_type, url, recipient_roles) VALUES
+('Đơn hàng mới #ORD123456', 'Có đơn hàng mới cần xử lý từ khách hàng Nguyễn Văn A', 'order', 'bx bx-package', 'order', '/views/admin/orders/view.php?id=1', 'admin,staff'),
+('Đánh giá sản phẩm mới', 'Sản phẩm iPhone 14 Pro Max có đánh giá mới cần kiểm duyệt', 'review', 'bx bx-star', 'review', '/views/admin/reviews/pending.php', 'admin'),
+('Người dùng mới đăng ký', 'Có 5 người dùng mới đăng ký trong 24h qua', 'user', 'bx bx-user-plus', 'user', '/views/admin/users/index.php', 'admin'),
+('Cảnh báo hệ thống', 'Hệ thống phát hiện nhiều lượt đăng nhập bất thường', 'system', 'bx bx-error-circle', 'system', '/views/admin/security/login-logs.php', 'admin');
