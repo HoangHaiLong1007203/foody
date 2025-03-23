@@ -469,14 +469,18 @@
     
     /* Cải thiện hiển thị avatar - Tăng kích thước */
     .user-icon {
-        width: 40px;
-        height: 40px;
+        width: 42px;
+        height: 42px;
         border-radius: 50%;
         overflow: hidden;
         box-shadow: 0 2px 6px rgba(0,0,0,0.15);
         transition: all 0.3s ease;
         border: 2px solid rgba(0, 0, 0, 0.05);
         background-color: #f8f9fa;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
     }
     
     .user-icon:hover {
