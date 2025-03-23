@@ -15,8 +15,8 @@ if (!isset($_SESSION['admin_user_id']) || !isset($_SESSION['admin_role'])) {
     exit();
 }
 
-// Kiểm tra role - chỉ admin mới có quyền quản lý thanh toán
-if ($_SESSION['admin_role'] !== 'admin') {
+// Kiểm tra role
+if ($_SESSION['admin_role'] !== 'admin' && $_SESSION['admin_role'] !== 'staff') {
     header('Location: /views/admin/pages/auth/login.php?error=unauthorized');
     exit();
 }
@@ -27,11 +27,45 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
 ?>
 
 <style>
-    .payment-badge {
+    .status-badge {
         padding: 0.35rem 0.5rem;
         font-size: 0.75rem;
         font-weight: 500;
         border-radius: 0.25rem;
+    }
+    
+    .tab-pane {
+        padding-top: 1.5rem;
+    }
+    
+    .bank-account-card {
+        position: relative;
+        border: 1px solid #ddd;
+        border-radius: 0.5rem;
+        padding: 1rem;
+        margin-bottom: 1.5rem;
+    }
+    
+    .bank-account-card.default {
+        border-color: #696cff;
+        background-color: rgba(105, 108, 255, 0.08);
+    }
+    
+    .default-badge {
+        position: absolute;
+        top: 0;
+        right: 0;
+        background-color: #696cff;
+        color: white;
+        padding: 0.25rem 0.5rem;
+        border-top-right-radius: 0.5rem;
+        font-size: 0.75rem;
+    }
+    
+    .qr-image {
+        max-width: 100%;
+        max-height: 200px;
+        object-fit: contain;
     }
     
     .content-backdrop {
@@ -49,23 +83,74 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
         display: block;
     }
     
-    .nav-pills .nav-link.active {
+    /* Thêm style cho các trạng thái đơn hàng */
+    .order-status-pending {
+        background-color: #ffab00;
+        color: #fff;
+    }
+    
+    .order-status-processing {
+        background-color: #00cfdd;
+        color: #fff;
+    }
+    
+    .order-status-shipping {
         background-color: #696cff;
         color: #fff;
     }
     
-    .bank-logo {
-        width: 60px;
-        height: 60px;
-        object-fit: contain;
+    .order-status-completed {
+        background-color: #71dd37;
+        color: #fff;
     }
     
-    .table > :not(caption) > * > * {
-        padding: 1rem 0.75rem;
+    .order-status-cancelled {
+        background-color: #ff3e1d;
+        color: #fff;
     }
     
-    .table td {
-        vertical-align: middle;
+    /* Thêm vào phần style */
+    .card.border {
+        border: 1px solid rgba(0, 0, 0, 0.125) !important;
+    }
+    
+    .card-header.bg-light {
+        background-color: rgba(0, 0, 0, 0.03) !important;
+    }
+    
+    .table th {
+        background-color: rgba(0, 0, 0, 0.02);
+    }
+    
+    /* Style cho các trạng thái thanh toán */
+    .badge.bg-warning {
+        background-color: #ffab00 !important;
+        color: #fff;
+    }
+    
+    .badge.bg-success {
+        background-color: #71dd37 !important;
+        color: #fff;
+    }
+    
+    .badge.bg-danger {
+        background-color: #ff3e1d !important;
+        color: #fff;
+    }
+    
+    .badge.bg-info {
+        background-color: #03c3ec !important;
+        color: #fff;
+    }
+    
+    .badge.bg-primary {
+        background-color: #696cff !important;
+        color: #fff;
+    }
+    
+    .badge.bg-secondary {
+        background-color: #8592a3 !important;
+        color: #fff;
     }
 </style>
 
@@ -77,72 +162,68 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
     <div class="content-wrapper">
         <!-- Content -->
         <div class="container-xxl flex-grow-1 container-p-y">
+            <!-- Tabs -->
             <div class="card mb-4">
-                <div class="card-header">
-                    <h5 class="mb-0">Quản lý Thanh toán</h5>
-                </div>
                 <div class="card-body">
-                    <ul class="nav nav-pills mb-4" id="paymentTabs" role="tablist">
-                        <li class="nav-item" role="presentation">
+                    <ul class="nav nav-tabs" role="tablist">
+                        <li class="nav-item">
                             <button class="nav-link active" id="transactions-tab" data-bs-toggle="tab" 
-                                    data-bs-target="#transactions" type="button" role="tab">
-                                <i class="bx bx-transfer me-1"></i>Giao dịch
+                                data-bs-target="#transactions" type="button" role="tab" 
+                                aria-controls="transactions" aria-selected="true">
+                                <i class="bx bx-transfer me-1"></i> Giao dịch thanh toán
                             </button>
                         </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="refunds-tab" data-bs-toggle="tab" 
-                                    data-bs-target="#refunds" type="button" role="tab">
-                                <i class="bx bx-undo me-1"></i>Hoàn tiền
+                        <li class="nav-item">
+                            <button class="nav-link" id="transfers-tab" data-bs-toggle="tab" 
+                                data-bs-target="#transfers" type="button" role="tab" 
+                                aria-controls="transfers" aria-selected="false">
+                                <i class="bx bx-check-shield me-1"></i> Xác nhận chuyển khoản
                             </button>
                         </li>
-                        <li class="nav-item" role="presentation">
+                        <li class="nav-item">
                             <button class="nav-link" id="bank-accounts-tab" data-bs-toggle="tab" 
-                                    data-bs-target="#bank-accounts" type="button" role="tab">
-                                <i class="bx bx-credit-card me-1"></i>Tài khoản ngân hàng
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="payment-methods-tab" data-bs-toggle="tab" 
-                                    data-bs-target="#payment-methods" type="button" role="tab">
-                                <i class="bx bx-cog me-1"></i>Phương thức thanh toán
+                                data-bs-target="#bank-accounts" type="button" role="tab" 
+                                aria-controls="bank-accounts" aria-selected="false">
+                                <i class="bx bx-bank me-1"></i> Tài khoản ngân hàng
                             </button>
                         </li>
                     </ul>
 
                     <div class="tab-content">
-                        <!-- 1. Transactions Tab -->
-                        <div class="tab-pane fade show active" id="transactions" role="tabpanel">
+                        <!-- Giao dịch thanh toán tab -->
+                        <div class="tab-pane fade show active" id="transactions" role="tabpanel" aria-labelledby="transactions-tab">
+                            <!-- Filters for transactions -->
                             <div class="row mb-4 g-3">
                                 <div class="col-md-3">
                                     <div class="input-group">
                                         <span class="input-group-text"><i class="bx bx-search"></i></span>
                                         <input type="text" class="form-control" id="transactionSearchInput" 
-                                               placeholder="Tìm theo mã, đơn hàng...">
+                                               placeholder="Tìm mã đơn, ID giao dịch...">
                                     </div>
                                 </div>
                                 <div class="col-md-2">
                                     <select class="form-select" id="transactionStatusFilter">
                                         <option value="">Tất cả trạng thái</option>
-                                        <option value="completed">Hoàn thành</option>
+                                        <option value="success">Thành công</option>
                                         <option value="pending">Đang xử lý</option>
                                         <option value="failed">Thất bại</option>
                                         <option value="refunded">Đã hoàn tiền</option>
                                     </select>
                                 </div>
                                 <div class="col-md-2">
-                                    <select class="form-select" id="paymentMethodFilter">
-                                        <option value="">Tất cả phương thức</option>
-                                        <option value="bank_transfer">Chuyển khoản</option>
+                                    <select class="form-select" id="transactionProviderFilter">
+                                        <option value="">Tất cả nhà cung cấp</option>
                                         <option value="vnpay">VNPay</option>
                                         <option value="momo">MoMo</option>
-                                        <option value="cod">COD</option>
+                                        <option value="zalopay">ZaloPay</option>
+                                        <option value="bank_transfer">Chuyển khoản</option>
                                     </select>
                                 </div>
                                 <div class="col-md-2">
-                                    <input type="date" class="form-control" id="transactionStartDate">
+                                    <input type="date" class="form-control" id="transactionDateFrom" placeholder="Từ ngày">
                                 </div>
                                 <div class="col-md-2">
-                                    <input type="date" class="form-control" id="transactionEndDate">
+                                    <input type="date" class="form-control" id="transactionDateTo" placeholder="Đến ngày">
                                 </div>
                                 <div class="col-md-1">
                                     <button class="btn btn-outline-primary w-100" onclick="loadTransactions(1)">
@@ -151,24 +232,25 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                                 </div>
                             </div>
 
+                            <!-- Transactions table -->
                             <div class="table-responsive">
                                 <table class="table table-hover">
                                     <thead>
                                         <tr>
-                                            <th width="15%">Mã giao dịch</th>
-                                            <th width="15%">Đơn hàng</th>
+                                            <th width="5%">ID</th>
+                                            <th width="15%">Mã đơn hàng</th>
+                                            <th width="20%">Khách hàng</th>
                                             <th width="15%">Phương thức</th>
                                             <th width="15%">Số tiền</th>
                                             <th width="15%">Trạng thái</th>
                                             <th width="15%">Thời gian</th>
-                                            <th width="10%">Thao tác</th>
                                         </tr>
                                     </thead>
                                     <tbody id="transactionsTable"></tbody>
                                 </table>
                             </div>
 
-                            <!-- Pagination for transactions -->
+                            <!-- Transactions Pagination -->
                             <div class="row mt-4">
                                 <div class="col-sm-12 col-md-5">
                                     <div class="dataTables_info" id="transactions-pagination-info"></div>
@@ -181,120 +263,81 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                             </div>
                         </div>
 
-                        <!-- 2. Refunds Tab -->
-                        <div class="tab-pane fade" id="refunds" role="tabpanel">
-                            <div class="d-flex justify-content-between align-items-center mb-4">
-                                <h5 class="mb-0">Danh sách hoàn tiền</h5>
-                            </div>
-
+                        <!-- Xác nhận chuyển khoản tab -->
+                        <div class="tab-pane fade" id="transfers" role="tabpanel" aria-labelledby="transfers-tab">
+                            <!-- Filters for transfers -->
                             <div class="row mb-4 g-3">
                                 <div class="col-md-3">
                                     <div class="input-group">
                                         <span class="input-group-text"><i class="bx bx-search"></i></span>
-                                        <input type="text" class="form-control" id="refundSearchInput" 
-                                               placeholder="Tìm theo mã, đơn hàng...">
+                                        <input type="text" class="form-control" id="transferSearchInput" 
+                                               placeholder="Tìm mã đơn, người gửi...">
                                     </div>
                                 </div>
-                                <div class="col-md-3">
-                                    <select class="form-select" id="refundStatusFilter">
+                                <div class="col-md-2">
+                                    <select class="form-select" id="transferStatusFilter">
                                         <option value="">Tất cả trạng thái</option>
-                                        <option value="pending">Đang xử lý</option>
-                                        <option value="completed">Hoàn thành</option>
-                                        <option value="rejected">Từ chối</option>
+                                        <option value="pending">Chờ xác nhận</option>
+                                        <option value="approved">Đã xác nhận</option>
+                                        <option value="rejected">Đã từ chối</option>
                                     </select>
                                 </div>
                                 <div class="col-md-2">
-                                    <input type="date" class="form-control" id="refundStartDate">
+                                    <input type="date" class="form-control" id="transferDateFrom" placeholder="Từ ngày">
                                 </div>
                                 <div class="col-md-2">
-                                    <input type="date" class="form-control" id="refundEndDate">
+                                    <input type="date" class="form-control" id="transferDateTo" placeholder="Đến ngày">
                                 </div>
-                                <div class="col-md-2">
-                                    <button class="btn btn-outline-primary" onclick="loadRefunds(1)">
-                                        <i class="bx bx-filter-alt me-1"></i> Lọc
+                                <div class="col-md-1">
+                                    <button class="btn btn-outline-primary w-100" onclick="loadBankTransfers(1)">
+                                        <i class="bx bx-filter-alt"></i>
                                     </button>
                                 </div>
                             </div>
 
+                            <!-- Transfers table -->
                             <div class="table-responsive">
                                 <table class="table table-hover">
                                     <thead>
                                         <tr>
-                                            <th>Mã hoàn tiền</th>
-                                            <th>Đơn hàng</th>
-                                            <th>Giao dịch gốc</th>
-                                            <th>Số tiền</th>
-                                            <th>Lý do</th>
-                                            <th>Trạng thái</th>
-                                            <th>Thời gian</th>
-                                            <th>Thao tác</th>
+                                            <th width="5%">ID</th>
+                                            <th width="15%">Mã đơn hàng</th>
+                                            <th width="15%">Khách hàng</th>
+                                            <th width="15%">Ngân hàng</th>
+                                            <th width="15%">Số tiền</th>
+                                            <th width="15%">Trạng thái</th>
+                                            <th width="20%">Thao tác</th>
                                         </tr>
                                     </thead>
-                                    <tbody id="refundsTable"></tbody>
+                                    <tbody id="transfersTable"></tbody>
                                 </table>
                             </div>
 
-                            <!-- Pagination for refunds -->
+                            <!-- Transfers Pagination -->
                             <div class="row mt-4">
                                 <div class="col-sm-12 col-md-5">
-                                    <div class="dataTables_info" id="refunds-pagination-info"></div>
+                                    <div class="dataTables_info" id="transfers-pagination-info"></div>
                                 </div>
                                 <div class="col-sm-12 col-md-7">
                                     <div class="dataTables_paginate paging_simple_numbers">
-                                        <ul class="pagination justify-content-end" id="refunds-pagination"></ul>
+                                        <ul class="pagination justify-content-end" id="transfers-pagination"></ul>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- 3. Bank Accounts Tab -->
-                        <div class="tab-pane fade" id="bank-accounts" role="tabpanel">
-                            <div class="d-flex justify-content-between align-items-center mb-4">
-                                <h5 class="mb-0">Tài khoản ngân hàng</h5>
-                                <button class="btn btn-primary" onclick="showBankAccountModal()">
-                                    <i class="bx bx-plus me-1"></i> Thêm tài khoản
-                                </button>
+                        <!-- Tài khoản ngân hàng tab -->
+                        <div class="tab-pane fade" id="bank-accounts" role="tabpanel" aria-labelledby="bank-accounts-tab">
+                            <div class="row">
+                                <div class="col-md-12 mb-3">
+                                    <button class="btn btn-primary">
+                                        <i class="bx bx-plus me-1"></i> Thêm tài khoản ngân hàng
+                                    </button>
+                                </div>
                             </div>
 
-                            <div class="table-responsive">
-                                <table class="table table-hover">
-                                    <thead>
-                                        <tr>
-                                            <th width="5%">#</th>
-                                            <th width="10%">Ngân hàng</th>
-                                            <th width="20%">Tên ngân hàng</th>
-                                            <th width="15%">Chủ tài khoản</th>
-                                            <th width="15%">Số tài khoản</th>
-                                            <th width="10%">Chi nhánh</th>
-                                            <th width="10%">Trạng thái</th>
-                                            <th width="15%">Thao tác</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="bankAccountsTable"></tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <!-- 4. Payment Methods Tab -->
-                        <div class="tab-pane fade" id="payment-methods" role="tabpanel">
-                            <div class="d-flex justify-content-between align-items-center mb-4">
-                                <h5 class="mb-0">Quản lý phương thức thanh toán</h5>
-                            </div>
-
-                            <div class="table-responsive">
-                                <table class="table table-hover">
-                                    <thead>
-                                        <tr>
-                                            <th width="5%">#</th>
-                                            <th width="15%">Phương thức</th>
-                                            <th width="35%">Mô tả</th>
-                                            <th width="10%">Phí</th>
-                                            <th width="15%">Trạng thái</th>
-                                            <th width="20%">Thao tác</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="paymentMethodsTable"></tbody>
-                                </table>
+                            <div class="row" id="bankAccountsContainer">
+                                <!-- Bank accounts will be loaded here -->
                             </div>
                         </div>
                     </div>
@@ -303,6 +346,149 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
         </div>
         <!-- / Content -->
 
+        <!-- Bank Account Modal -->
+        <div class="modal fade" id="bankAccountModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="bankAccountModalTitle">Thêm tài khoản ngân hàng</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="bankAccountForm">
+                            <input type="hidden" id="accountId" value="0">
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="bankName">Tên ngân hàng <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="bankName" name="bank_name" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="branch">Chi nhánh</label>
+                                    <input type="text" class="form-control" id="branch" name="branch">
+                                </div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="accountNumber">Số tài khoản <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="accountNumber" name="account_number" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="accountHolder">Chủ tài khoản <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="accountHolder" name="account_holder" required>
+                                </div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="qrImage">Hình ảnh mã QR</label>
+                                    <input type="file" class="form-control" id="qrImage" accept="image/*">
+                                    <div id="qrImagePreview" class="mt-2"></div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label" for="status">Trạng thái</label>
+                                        <select class="form-select" id="status" name="status">
+                                            <option value="active">Hoạt động</option>
+                                            <option value="inactive">Tạm khóa</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-check mt-4">
+                                        <input class="form-check-input" type="checkbox" id="isDefault" name="is_default">
+                                        <label class="form-check-label" for="isDefault">
+                                            Đặt làm tài khoản mặc định
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="button" class="btn btn-primary" onclick="saveBankAccount()">Lưu tài khoản</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transaction Detail Modal -->
+        <div class="modal fade" id="transactionDetailModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Chi tiết giao dịch thanh toán</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body" id="transactionDetailContent">
+                        <!-- Transaction details will be loaded here -->
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transfer Verification Modal -->
+        <div class="modal fade" id="transferVerificationModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Xác nhận chuyển khoản</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="transferDetailContent">
+                            <!-- Transfer details will be loaded here -->
+                        </div>
+                        
+                        <div class="card mt-3">
+                            <div class="card-header bg-light">
+                                <h6 class="mb-0"><i class="bx bx-transfer-alt me-1"></i> Cập nhật trạng thái</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <label for="orderStatusSelect" class="form-label">Trạng thái đơn hàng</label>
+                                        <select class="form-select" id="orderStatusSelect">
+                                            <option value="">Giữ nguyên trạng thái</option>
+                                            <option value="pending">Chờ xử lý</option>
+                                            <option value="processing">Đang xử lý</option>
+                                            <option value="shipping">Đang giao hàng</option>
+                                            <option value="completed">Hoàn thành</option>
+                                            <option value="cancelled">Đã hủy</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="paymentStatusSelect" class="form-label">Trạng thái thanh toán</label>
+                                        <select class="form-select" id="paymentStatusSelect">
+                                            <option value="">Giữ nguyên trạng thái</option>
+                                            <option value="pending">Chưa thanh toán</option>
+                                            <option value="paid">Đã thanh toán</option>
+                                            <option value="failed">Thanh toán thất bại</option>
+                                            <option value="refunded">Đã hoàn tiền</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="adminNote" class="form-label">Ghi chú của Admin</label>
+                                    <textarea class="form-control" id="adminNote" rows="3"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+                        <button type="button" class="btn btn-danger" onclick="updateTransferStatus('rejected')">Từ chối</button>
+                        <button type="button" class="btn btn-warning" onclick="updateTransferStatus('pending')">Hủy xác nhận</button>
+                        <button type="button" class="btn btn-success" onclick="updateTransferStatus('approved')">Xác nhận</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <?php include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/footer.php'; ?>
 
         <!-- Loading backdrop -->
@@ -310,163 +496,12 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
     </div>
 </div>
 
-<!-- Bank Account Modal -->
-<div class="modal fade" id="bankAccountModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="bankAccountModalTitle">Thêm tài khoản ngân hàng</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <form id="bankAccountForm">
-                    <input type="hidden" id="bank_account_id" name="bank_account_id">
-                    <div class="mb-3">
-                        <label class="form-label">Ngân hàng</label>
-                        <select class="form-select" id="bank_id" name="bank_id" required>
-                            <option value="">Chọn ngân hàng</option>
-                            <!-- Danh sách ngân hàng sẽ được load bằng JavaScript -->
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Chủ tài khoản</label>
-                        <input type="text" class="form-control" id="account_name" name="account_name" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Số tài khoản</label>
-                        <input type="text" class="form-control" id="account_number" name="account_number" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Chi nhánh</label>
-                        <input type="text" class="form-control" id="branch" name="branch">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Trạng thái</label>
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" id="status" name="status" checked>
-                            <label class="form-check-label">Kích hoạt</label>
-                        </div>
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
-                <button type="button" class="btn btn-primary" onclick="saveBankAccount()">Lưu</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Payment Method Modal -->
-<div class="modal fade" id="paymentMethodModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="paymentMethodModalTitle">Cài đặt phương thức thanh toán</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <form id="paymentMethodForm">
-                    <input type="hidden" id="payment_method_id" name="payment_method_id">
-                    <div class="mb-3">
-                        <label class="form-label">Phương thức</label>
-                        <input type="text" class="form-control" id="method_name" name="method_name" readonly>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Mô tả</label>
-                        <textarea class="form-control" id="description" name="description" rows="3"></textarea>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Phí giao dịch (%)</label>
-                        <input type="number" class="form-control" id="fee" name="fee" min="0" max="100" step="0.01">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Thứ tự hiển thị</label>
-                        <input type="number" class="form-control" id="sort_order" name="sort_order" min="0">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Trạng thái</label>
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" id="method_status" name="method_status" checked>
-                            <label class="form-check-label">Kích hoạt</label>
-                        </div>
-                    </div>
-                    <div id="methodSettingsArea">
-                        <!-- Cài đặt động cho mỗi phương thức thanh toán -->
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
-                <button type="button" class="btn btn-primary" onclick="savePaymentMethod()">Lưu</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Transaction detail modal -->
-<div class="modal fade" id="transactionDetailModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Chi tiết giao dịch</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div id="transactionDetail"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
-                <button type="button" class="btn btn-primary" id="createRefundBtn">Tạo hoàn tiền</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Refund modal -->
-<div class="modal fade" id="refundModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="refundModalTitle">Tạo yêu cầu hoàn tiền</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <form id="refundForm">
-                    <input type="hidden" id="transaction_id" name="transaction_id">
-                    <input type="hidden" id="order_id" name="order_id">
-                    
-                    <div class="mb-3">
-                        <label class="form-label">Số tiền hoàn</label>
-                        <input type="text" class="form-control" id="refund_amount" name="refund_amount" required>
-                        <div class="form-text">Tối đa: <span id="maxRefundAmount">0</span></div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Lý do hoàn tiền</label>
-                        <select class="form-select" id="reason_type" name="reason_type">
-                            <option value="customer_requested">Khách hàng yêu cầu</option>
-                            <option value="duplicate_payment">Thanh toán trùng lặp</option>
-                            <option value="fraudulent">Giao dịch gian lận</option>
-                            <option value="order_cancelled">Đơn hàng bị hủy</option>
-                            <option value="other">Khác</option>
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Ghi chú</label>
-                        <textarea class="form-control" id="notes" name="notes" rows="3"></textarea>
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
-                <button type="button" class="btn btn-primary" onclick="processRefund()">Xác nhận hoàn tiền</button>
-            </div>
-        </div>
-    </div>
-</div>
-
 <script>
-// Debounce function
+// Biến toàn cục
+let currentTransferId = 0;
+let qrImageBase64 = '';
+
+// Hàm debounce
 function debounce(func, wait) {
     let timeout;
     return function executedFunction(...args) {
@@ -479,91 +514,15 @@ function debounce(func, wait) {
     };
 }
 
-// Format price to VND
-function formatPrice(price) {
-    return new Intl.NumberFormat('vi-VN', {
-        style: 'currency',
-        currency: 'VND'
-    }).format(price);
-}
-
-// Format date time
-function formatDateTime(datetime) {
-    if (!datetime) return '';
-    const date = new Date(datetime);
-    return date.toLocaleString('vi-VN', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit'
-    });
-}
-
-// Get status badge for transactions
-function getTransactionStatusBadge(status) {
-    const badges = {
-        'completed': 'success',
-        'pending': 'warning',
-        'failed': 'danger',
-        'refunded': 'info'
-    };
-    return badges[status] || 'secondary';
-}
-
-// Get status text for transactions
-function getTransactionStatusText(status) {
-    const texts = {
-        'completed': 'Hoàn thành',
-        'pending': 'Đang xử lý',
-        'failed': 'Thất bại',
-        'refunded': 'Đã hoàn tiền'
-    };
-    return texts[status] || status;
-}
-
-// Get status badge for refunds
-function getRefundStatusBadge(status) {
-    const badges = {
-        'completed': 'success',
-        'pending': 'warning',
-        'rejected': 'danger'
-    };
-    return badges[status] || 'secondary';
-}
-
-// Get status text for refunds
-function getRefundStatusText(status) {
-    const texts = {
-        'completed': 'Hoàn thành',
-        'pending': 'Đang xử lý',
-        'rejected': 'Từ chối'
-    };
-    return texts[status] || status;
-}
-
-// Get payment method text
-function getPaymentMethodText(method) {
-    const methods = {
-        'bank_transfer': 'Chuyển khoản',
-        'vnpay': 'VNPay',
-        'momo': 'MoMo',
-        'cod': 'Thanh toán khi nhận hàng'
-    };
-    return methods[method] || method;
-}
-
-// Show loading
+// Helper functions
 function showLoading() {
     document.querySelector('.content-backdrop').classList.add('show');
 }
 
-// Hide loading
 function hideLoading() {
     document.querySelector('.content-backdrop').classList.remove('show');
 }
 
-// Show alert message
 function showAlert(icon, text) {
     Swal.fire({
         icon: icon,
@@ -576,16 +535,84 @@ function showAlert(icon, text) {
     });
 }
 
-// Load transactions
+function formatDate(dateString) {
+    if (!dateString) return 'N/A';
+    
+    const date = new Date(dateString);
+    return date.toLocaleDateString('vi-VN', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+}
+
+function formatPrice(price) {
+    return new Intl.NumberFormat('vi-VN', {
+        style: 'currency',
+        currency: 'VND'
+    }).format(price);
+}
+
+function getStatusBadge(status) {
+    const badges = {
+        'success': 'success',
+        'pending': 'warning',
+        'failed': 'danger',
+        'refunded': 'info',
+        'partial_refund': 'secondary',
+        'approved': 'success',
+        'rejected': 'danger'
+    };
+    return badges[status] || 'secondary';
+}
+
+function getStatusText(status) {
+    const texts = {
+        'success': 'Thành công',
+        'pending': 'Đang xử lý',
+        'failed': 'Thất bại',
+        'refunded': 'Đã hoàn tiền',
+        'partial_refund': 'Hoàn tiền một phần',
+        'approved': 'Đã xác nhận',
+        'rejected': 'Đã từ chối'
+    };
+    return texts[status] || status;
+}
+
+function getOrderStatusBadge(status) {
+    const badges = {
+        'pending': 'warning',
+        'processing': 'info',
+        'shipping': 'primary', 
+        'completed': 'success',
+        'cancelled': 'danger'
+    };
+    return badges[status] || 'secondary';
+}
+
+function getOrderStatusText(status) {
+    const texts = {
+        'pending': 'Chờ xử lý',
+        'processing': 'Đang xử lý',
+        'shipping': 'Đang giao hàng',
+        'completed': 'Hoàn thành',
+        'cancelled': 'Đã hủy'
+    };
+    return texts[status] || status;
+}
+
+// Load giao dịch thanh toán
 async function loadTransactions(page = 1) {
     try {
         showLoading();
         
         const search = document.getElementById('transactionSearchInput').value;
         const status = document.getElementById('transactionStatusFilter').value;
-        const method = document.getElementById('paymentMethodFilter').value;
-        const startDate = document.getElementById('transactionStartDate').value;
-        const endDate = document.getElementById('transactionEndDate').value;
+        const provider = document.getElementById('transactionProviderFilter').value;
+        const dateFrom = document.getElementById('transactionDateFrom').value;
+        const dateTo = document.getElementById('transactionDateTo').value;
         
         const queryParams = new URLSearchParams({
             action: 'list-transactions',
@@ -593,9 +620,9 @@ async function loadTransactions(page = 1) {
             limit: 10,
             search,
             status,
-            method,
-            start_date: startDate,
-            end_date: endDate
+            provider,
+            date_from: dateFrom,
+            date_to: dateTo
         });
         
         const response = await fetch(`/api/payments.php?${queryParams}`);
@@ -603,838 +630,75 @@ async function loadTransactions(page = 1) {
         
         if (data.status === 'success') {
             renderTransactions(data.data);
-            updatePagination(data.pagination, 'transactions');
+            updateTransactionPagination(data.pagination);
+        } else {
+            throw new Error(data.message);
         }
     } catch (error) {
-        console.error('Error loading transactions:', error);
-        showAlert('error', 'Không thể tải danh sách giao dịch');
+        showAlert('error', error.message || 'Không thể tải danh sách giao dịch');
     } finally {
         hideLoading();
     }
 }
 
-// Render transactions table
+// Render danh sách giao dịch
 function renderTransactions(transactions) {
     const tbody = document.getElementById('transactionsTable');
-    tbody.innerHTML = transactions.map(transaction => {
+    
+    if (transactions.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center">Không có giao dịch nào</td></tr>';
+        return;
+    }
+    
+    tbody.innerHTML = transactions.map(trans => {
+        const customerName = trans.first_name && trans.last_name 
+            ? `${trans.first_name} ${trans.last_name}` 
+            : (trans.username || 'Không xác định');
+            
         return `
-        <tr>
+        <tr style="cursor: pointer;" onclick="showTransactionDetail(${trans.transaction_id})">
+            <td>${trans.transaction_id}</td>
+            <td>${trans.order_code || 'N/A'}</td>
             <td>
                 <div class="d-flex flex-column">
-                    <span class="fw-semibold">${transaction.transaction_code}</span>
-                    <small class="text-muted">${transaction.reference_code || ''}</small>
+                    <span>${customerName}</span>
+                    <small class="text-muted">${trans.email || 'N/A'}</small>
                 </div>
             </td>
             <td>
-                <a href="/views/admin/pages/orders/form.php?id=${transaction.order_id}" 
-                   class="text-primary fw-semibold">#${transaction.order_id}</a>
-            </td>
-            <td>
-                <span>${getPaymentMethodText(transaction.payment_method)}</span>
-            </td>
-            <td>
-                <span class="fw-semibold">${formatPrice(transaction.amount)}</span>
-            </td>
-            <td>
-                <span class="badge bg-${getTransactionStatusBadge(transaction.status)}">
-                    ${getTransactionStatusText(transaction.status)}
-                </span>
-            </td>
-            <td>
-                <span>${formatDateTime(transaction.created_at)}</span>
-            </td>
-            <td>
-                <button class="btn btn-sm btn-outline-primary" 
-                        onclick="viewTransactionDetail(${transaction.transaction_id})">
-                    <i class="bx bx-detail"></i>
-                </button>
-                ${transaction.status === 'completed' ? `
-                <button class="btn btn-sm btn-outline-warning" 
-                        onclick="showRefundModal(${transaction.transaction_id}, ${transaction.order_id}, ${transaction.amount})">
-                    <i class="bx bx-undo"></i>
-                </button>` : ''}
-            </td>
-        </tr>
-        `;
-    }).join('') || '<tr><td colspan="7" class="text-center">Không có giao dịch nào</td></tr>';
-}
-
-// Load refunds
-async function loadRefunds(page = 1) {
-    try {
-        showLoading();
-        
-        const search = document.getElementById('refundSearchInput').value;
-        const status = document.getElementById('refundStatusFilter').value;
-        const startDate = document.getElementById('refundStartDate').value;
-        const endDate = document.getElementById('refundEndDate').value;
-        
-        const queryParams = new URLSearchParams({
-            action: 'list-refunds',
-            page,
-            limit: 10,
-            search,
-            status,
-            start_date: startDate,
-            end_date: endDate
-        });
-        
-        const response = await fetch(`/api/payments.php?${queryParams}`);
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-            renderRefunds(data.data);
-            updatePagination(data.pagination, 'refunds');
-        }
-    } catch (error) {
-        console.error('Error loading refunds:', error);
-        showAlert('error', 'Không thể tải danh sách hoàn tiền');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Render refunds table
-function renderRefunds(refunds) {
-    const tbody = document.getElementById('refundsTable');
-    tbody.innerHTML = refunds.map(refund => {
-        return `
-        <tr>
-            <td>
-                <span class="fw-semibold">${refund.refund_code}</span>
-            </td>
-            <td>
-                <a href="/views/admin/pages/orders/form.php?id=${refund.order_id}" 
-                   class="text-primary fw-semibold">#${refund.order_id}</a>
-            </td>
-            <td>
-                <span>${refund.transaction_code}</span>
-            </td>
-            <td>
-                <span class="fw-semibold">${formatPrice(refund.amount)}</span>
-            </td>
-            <td>
-                <span>${refund.reason}</span>
-            </td>
-            <td>
-                <span class="badge bg-${getRefundStatusBadge(refund.status)}">
-                    ${getRefundStatusText(refund.status)}
-                </span>
-            </td>
-            <td>
-                <span>${formatDateTime(refund.created_at)}</span>
-            </td>
-            <td>
-                <button class="btn btn-sm btn-outline-primary" 
-                        onclick="viewRefundDetail(${refund.refund_id})">
-                    <i class="bx bx-detail"></i>
-                </button>
-                ${refund.status === 'pending' ? `
-                <button class="btn btn-sm btn-outline-success" 
-                        onclick="updateRefundStatus(${refund.refund_id}, 'completed')">
-                    <i class="bx bx-check"></i>
-                </button>
-                <button class="btn btn-sm btn-outline-danger" 
-                        onclick="updateRefundStatus(${refund.refund_id}, 'rejected')">
-                    <i class="bx bx-x"></i>
-                </button>` : ''}
-            </td>
-        </tr>
-        `;
-    }).join('') || '<tr><td colspan="8" class="text-center">Không có hoàn tiền nào</td></tr>';
-}
-
-// Load bank accounts
-async function loadBankAccounts() {
-    try {
-        showLoading();
-        
-        const response = await fetch('/api/payments.php?action=list-bank-accounts');
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-            renderBankAccounts(data.data);
-            
-            // Cập nhật select box trong modal
-            const bankSelect = document.getElementById('bank_id');
-            bankSelect.innerHTML = '<option value="">Chọn ngân hàng</option>' + 
-                data.banks.map(bank => `<option value="${bank.bank_id}">${bank.name}</option>`).join('');
-        }
-    } catch (error) {
-        console.error('Error loading bank accounts:', error);
-        showAlert('error', 'Không thể tải danh sách tài khoản ngân hàng');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Render bank accounts table
-function renderBankAccounts(accounts) {
-    const tbody = document.getElementById('bankAccountsTable');
-    tbody.innerHTML = accounts.map((account, index) => {
-        return `
-        <tr>
-            <td>${index + 1}</td>
-            <td>
-                <img src="${account.bank_logo}" alt="${account.bank_name}" class="bank-logo">
-            </td>
-            <td>${account.bank_name}</td>
-            <td>${account.account_name}</td>
-            <td>${account.account_number}</td>
-            <td>${account.branch || 'N/A'}</td>
-            <td>
-                <span class="badge bg-${account.status === 'active' ? 'success' : 'secondary'}">
-                    ${account.status === 'active' ? 'Đang sử dụng' : 'Tạm ẩn'}
-                </span>
-            </td>
-            <td>
-                <button class="btn btn-sm btn-primary" 
-                        onclick="editBankAccount(${account.bank_account_id})">
-                    <i class="bx bx-edit"></i>
-                </button>
-                <button class="btn btn-sm ${account.status === 'active' ? 'btn-secondary' : 'btn-success'}" 
-                        onclick="toggleBankAccountStatus(${account.bank_account_id})">
-                    <i class="bx ${account.status === 'active' ? 'bx-x' : 'bx-check'}"></i>
-                </button>
-                <button class="btn btn-sm btn-danger" 
-                        onclick="deleteBankAccount(${account.bank_account_id})">
-                    <i class="bx bx-trash"></i>
-                </button>
-            </td>
-        </tr>
-        `;
-    }).join('') || '<tr><td colspan="8" class="text-center">Không có tài khoản ngân hàng nào</td></tr>';
-}
-
-// Load payment methods
-async function loadPaymentMethods() {
-    try {
-        showLoading();
-        
-        const response = await fetch('/api/payments.php?action=list-payment-methods');
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-            renderPaymentMethods(data.data);
-        }
-    } catch (error) {
-        console.error('Error loading payment methods:', error);
-        showAlert('error', 'Không thể tải danh sách phương thức thanh toán');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Render payment methods table
-function renderPaymentMethods(methods) {
-    const tbody = document.getElementById('paymentMethodsTable');
-    tbody.innerHTML = methods.map((method, index) => {
-        return `
-        <tr>
-            <td>${index + 1}</td>
-            <td>
-                <div class="d-flex align-items-center">
-                    ${method.icon ? `<img src="${method.icon}" alt="${method.name}" width="30" class="me-2">` : ''}
-                    <span>${method.name}</span>
+                <div class="d-flex flex-column">
+                    <span class="text-capitalize">${trans.provider || 'N/A'}</span>
+                    <small class="text-muted">${trans.payment_method || 'N/A'}</small>
                 </div>
             </td>
-            <td>${method.description || 'Không có mô tả'}</td>
-            <td>${method.fee ? method.fee + '%' : 'Miễn phí'}</td>
+            <td>${formatPrice(trans.amount)}</td>
             <td>
-                <span class="badge bg-${method.status === 'active' ? 'success' : 'secondary'}">
-                    ${method.status === 'active' ? 'Kích hoạt' : 'Vô hiệu'}
+                <span class="badge bg-${getStatusBadge(trans.status)} status-badge">
+                    ${getStatusText(trans.status)}
                 </span>
             </td>
-            <td>
-                <button class="btn btn-sm btn-primary" 
-                        onclick="editPaymentMethod(${method.payment_method_id})">
-                    <i class="bx bx-edit"></i>
-                </button>
-                <button class="btn btn-sm ${method.status === 'active' ? 'btn-secondary' : 'btn-success'}" 
-                        onclick="togglePaymentMethodStatus(${method.payment_method_id})">
-                    <i class="bx ${method.status === 'active' ? 'bx-x' : 'bx-check'}"></i>
-                </button>
-            </td>
+            <td>${formatDate(trans.transaction_date)}</td>
         </tr>
         `;
-    }).join('') || '<tr><td colspan="6" class="text-center">Không có phương thức thanh toán nào</td></tr>';
+    }).join('');
 }
 
-// View transaction detail
-async function viewTransactionDetail(transactionId) {
-    try {
-        showLoading();
-        
-        const response = await fetch(`/api/payments.php?action=get-transaction&id=${transactionId}`);
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-            const transaction = data.data;
-            let detailHTML = `
-                <div class="row">
-                    <div class="col-md-6">
-                        <p><strong>Mã giao dịch:</strong> ${transaction.transaction_code}</p>
-                        <p><strong>Đơn hàng:</strong> <a href="/views/admin/pages/orders/form.php?id=${transaction.order_id}">#${transaction.order_id}</a></p>
-                        <p><strong>Phương thức:</strong> ${getPaymentMethodText(transaction.payment_method)}</p>
-                        <p><strong>Số tiền:</strong> ${formatPrice(transaction.amount)}</p>
-                    </div>
-                    <div class="col-md-6">
-                        <p><strong>Trạng thái:</strong> 
-                            <span class="badge bg-${getTransactionStatusBadge(transaction.status)}">
-                                ${getTransactionStatusText(transaction.status)}
-                            </span>
-                        </p>
-                        <p><strong>Thời gian:</strong> ${formatDateTime(transaction.created_at)}</p>
-                        <p><strong>Cập nhật:</strong> ${formatDateTime(transaction.updated_at)}</p>
-                        <p><strong>Ghi chú:</strong> ${transaction.notes || 'Không có'}</p>
-                    </div>
-                </div>
-            `;
-            
-            // Thêm thông tin chi tiết theo phương thức thanh toán
-            if (transaction.payment_data) {
-                let paymentData;
-                try {
-                    paymentData = typeof transaction.payment_data === 'string' 
-                        ? JSON.parse(transaction.payment_data) 
-                        : transaction.payment_data;
-                    
-                    detailHTML += '<hr><h6>Thông tin thanh toán</h6><div class="table-responsive"><table class="table table-bordered">';
-                    
-                    for (const [key, value] of Object.entries(paymentData)) {
-                        if (value !== null && value !== undefined) {
-                            const formattedKey = key
-                                .replace(/_/g, ' ')
-                                .replace(/\b\w/g, l => l.toUpperCase());
-                            
-                            detailHTML += `<tr><td width="40%">${formattedKey}</td><td>${value}</td></tr>`;
-                        }
-                    }
-                    
-                    detailHTML += '</table></div>';
-                } catch (e) {
-                    detailHTML += `<hr><h6>Thông tin thanh toán</h6><p>${transaction.payment_data}</p>`;
-                }
-            }
-            
-            // Nếu đã có hoàn tiền, hiển thị thông tin
-            if (transaction.refunds && transaction.refunds.length > 0) {
-                detailHTML += '<hr><h6>Lịch sử hoàn tiền</h6><div class="table-responsive"><table class="table table-bordered">';
-                detailHTML += '<thead><tr><th>Mã hoàn tiền</th><th>Số tiền</th><th>Trạng thái</th><th>Thời gian</th></tr></thead>';
-                detailHTML += '<tbody>';
-                
-                transaction.refunds.forEach(refund => {
-                    detailHTML += `
-                        <tr>
-                            <td>${refund.refund_code}</td>
-                            <td>${formatPrice(refund.amount)}</td>
-                            <td>
-                                <span class="badge bg-${getRefundStatusBadge(refund.status)}">
-                                    ${getRefundStatusText(refund.status)}
-                                </span>
-                            </td>
-                            <td>${formatDateTime(refund.created_at)}</td>
-                        </tr>
-                    `;
-                });
-                
-                detailHTML += '</tbody></table></div>';
-            }
-            
-            document.getElementById('transactionDetail').innerHTML = detailHTML;
-            
-            // Hiển thị hoặc ẩn nút hoàn tiền dựa trên trạng thái
-            const createRefundBtn = document.getElementById('createRefundBtn');
-            createRefundBtn.style.display = transaction.status === 'completed' && !transaction.is_fully_refunded ? 'block' : 'none';
-            createRefundBtn.onclick = () => showRefundModal(transaction.transaction_id, transaction.order_id, transaction.refundable_amount);
-            
-            const modal = new bootstrap.Modal(document.getElementById('transactionDetailModal'));
-            modal.show();
-        }
-    } catch (error) {
-        console.error('Error loading transaction detail:', error);
-        showAlert('error', 'Không thể tải chi tiết giao dịch');
-    } finally {
-        hideLoading();
-    }
-}
-
-// View refund detail
-async function viewRefundDetail(refundId) {
-    try {
-        showLoading();
-        
-        const response = await fetch(`/api/payments.php?action=get-refund&id=${refundId}`);
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-            const refund = data.data;
-            let detailHTML = `
-                <div class="row">
-                    <div class="col-md-6">
-                        <p><strong>Mã hoàn tiền:</strong> ${refund.refund_code}</p>
-                        <p><strong>Đơn hàng:</strong> <a href="/views/admin/pages/orders/form.php?id=${refund.order_id}">#${refund.order_id}</a></p>
-                        <p><strong>Giao dịch gốc:</strong> ${refund.transaction_code}</p>
-                        <p><strong>Số tiền:</strong> ${formatPrice(refund.amount)}</p>
-                    </div>
-                    <div class="col-md-6">
-                        <p><strong>Trạng thái:</strong> 
-                            <span class="badge bg-${getRefundStatusBadge(refund.status)}">
-                                ${getRefundStatusText(refund.status)}
-                            </span>
-                        </p>
-                        <p><strong>Lý do:</strong> ${refund.reason}</p>
-                        <p><strong>Thời gian:</strong> ${formatDateTime(refund.created_at)}</p>
-                        <p><strong>Cập nhật:</strong> ${formatDateTime(refund.updated_at)}</p>
-                    </div>
-                </div>
-                
-                <hr>
-                <h6>Ghi chú</h6>
-                <p>${refund.notes || 'Không có ghi chú'}</p>
-            `;
-            
-            // Thêm lịch sử hoàn tiền
-            if (refund.history && refund.history.length > 0) {
-                detailHTML += '<hr><h6>Lịch sử cập nhật</h6><div class="table-responsive"><table class="table table-bordered">';
-                detailHTML += '<thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hành động</th><th>Ghi chú</th></tr></thead>';
-                detailHTML += '<tbody>';
-                
-                refund.history.forEach(item => {
-                    detailHTML += `
-                        <tr>
-                            <td>${formatDateTime(item.created_at)}</td>
-                            <td>${item.user_name}</td>
-                            <td>${item.action}</td>
-                            <td>${item.notes || ''}</td>
-                        </tr>
-                    `;
-                });
-                
-                detailHTML += '</tbody></table></div>';
-            }
-            
-            const modal = new bootstrap.Modal(document.getElementById('refundDetailModal'));
-            document.getElementById('refundDetail').innerHTML = detailHTML;
-            modal.show();
-        }
-    } catch (error) {
-        console.error('Error loading refund detail:', error);
-        showAlert('error', 'Không thể tải chi tiết hoàn tiền');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Show refund modal
-function showRefundModal(transactionId, orderId, maxAmount) {
-    document.getElementById('transaction_id').value = transactionId;
-    document.getElementById('order_id').value = orderId;
-    document.getElementById('maxRefundAmount').textContent = formatPrice(maxAmount);
-    document.getElementById('refund_amount').value = maxAmount;
-    
-    const modal = new bootstrap.Modal(document.getElementById('refundModal'));
-    modal.show();
-}
-
-// Process refund
-async function processRefund() {
-    try {
-        const form = document.getElementById('refundForm');
-        const formData = new FormData(form);
-        
-        showLoading();
-        
-        const response = await fetch('/api/payments.php?action=create-refund', {
-            method: 'POST',
-            body: formData
-        });
-        
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-            showAlert('success', data.message);
-            bootstrap.Modal.getInstance(document.getElementById('refundModal')).hide();
-            bootstrap.Modal.getInstance(document.getElementById('transactionDetailModal')).hide();
-            loadRefunds(1);
-            loadTransactions(getCurrentPage('transactions'));
-        } else {
-            throw new Error(data.message);
-        }
-    } catch (error) {
-        console.error('Error processing refund:', error);
-        showAlert('error', error.message || 'Không thể xử lý hoàn tiền');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Update refund status
-async function updateRefundStatus(refundId, status) {
-    try {
-        const confirmResult = await Swal.fire({
-            title: 'Xác nhận',
-            text: status === 'completed' ? 
-                'Xác nhận hoàn tiền thành công?' : 
-                'Xác nhận từ chối yêu cầu hoàn tiền?',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: status === 'completed' ? '#3085d6' : '#d33',
-            cancelButtonColor: '#6c757d',
-            confirmButtonText: 'Xác nhận',
-            cancelButtonText: 'Hủy'
-        });
-        
-        if (confirmResult.isConfirmed) {
-            showLoading();
-            
-            const response = await fetch('/api/payments.php?action=update-refund-status', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    refund_id: refundId,
-                    status: status
-                })
-            });
-            
-            const data = await response.json();
-            
-            if (data.status === 'success') {
-                showAlert('success', data.message);
-                loadRefunds(getCurrentPage('refunds'));
-            } else {
-                throw new Error(data.message);
-            }
-        }
-    } catch (error) {
-        console.error('Error updating refund status:', error);
-        showAlert('error', error.message || 'Không thể cập nhật trạng thái hoàn tiền');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Show bank account modal
-function showBankAccountModal(bankAccountId = null) {
-    const form = document.getElementById('bankAccountForm');
-    form.reset();
-    
-    document.getElementById('bankAccountModalTitle').textContent = 
-        bankAccountId ? 'Cập nhật tài khoản ngân hàng' : 'Thêm tài khoản ngân hàng';
-    
-    if (bankAccountId) {
-        // Load và điền thông tin tài khoản
-        loadBankAccountDetail(bankAccountId);
-    } else {
-        document.getElementById('bank_account_id').value = '';
-    }
-    
-    const modal = new bootstrap.Modal(document.getElementById('bankAccountModal'));
-    modal.show();
-}
-
-// Load bank account detail
-async function loadBankAccountDetail(bankAccountId) {
-    try {
-        showLoading();
-        
-        const response = await fetch(`/api/payments.php?action=get-bank-account&id=${bankAccountId}`);
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-            const account = data.data;
-            
-            document.getElementById('bank_account_id').value = account.bank_account_id;
-            document.getElementById('bank_id').value = account.bank_id;
-            document.getElementById('account_name').value = account.account_name;
-            document.getElementById('account_number').value = account.account_number;
-            document.getElementById('branch').value = account.branch || '';
-            document.getElementById('status').checked = account.status === 'active';
-        }
-    } catch (error) {
-        console.error('Error loading bank account:', error);
-        showAlert('error', 'Không thể tải thông tin tài khoản ngân hàng');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Save bank account
-async function saveBankAccount() {
-    try {
-        const form = document.getElementById('bankAccountForm');
-        
-        if (!form.checkValidity()) {
-            form.reportValidity();
-            return;
-        }
-        
-        const formData = new FormData(form);
-        formData.append('status', document.getElementById('status').checked ? 'active' : 'inactive');
-        
-        showLoading();
-        
-        const response = await fetch('/api/payments.php?action=save-bank-account', {
-            method: 'POST',
-            body: formData
-        });
-        
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-            showAlert('success', data.message);
-            bootstrap.Modal.getInstance(document.getElementById('bankAccountModal')).hide();
-            loadBankAccounts();
-        } else {
-            throw new Error(data.message);
-        }
-    } catch (error) {
-        console.error('Error saving bank account:', error);
-        showAlert('error', error.message || 'Không thể lưu tài khoản ngân hàng');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Edit bank account
-function editBankAccount(bankAccountId) {
-    showBankAccountModal(bankAccountId);
-}
-
-// Toggle bank account status
-async function toggleBankAccountStatus(bankAccountId) {
-    try {
-        showLoading();
-        
-        const response = await fetch('/api/payments.php?action=toggle-bank-account-status', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                bank_account_id: bankAccountId
-            })
-        });
-        
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-            showAlert('success', data.message);
-            loadBankAccounts();
-        } else {
-            throw new Error(data.message);
-        }
-    } catch (error) {
-        console.error('Error toggling bank account status:', error);
-        showAlert('error', error.message || 'Không thể cập nhật trạng thái tài khoản');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Delete bank account
-async function deleteBankAccount(bankAccountId) {
-    try {
-        const confirmResult = await Swal.fire({
-            title: 'Xác nhận xóa',
-            text: 'Bạn có chắc chắn muốn xóa tài khoản ngân hàng này?',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            cancelButtonColor: '#3085d6',
-            confirmButtonText: 'Xóa',
-            cancelButtonText: 'Hủy'
-        });
-        
-        if (confirmResult.isConfirmed) {
-            showLoading();
-            
-            const response = await fetch('/api/payments.php?action=delete-bank-account', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    bank_account_id: bankAccountId
-                })
-            });
-            
-            const data = await response.json();
-            
-            if (data.status === 'success') {
-                showAlert('success', data.message);
-                loadBankAccounts();
-            } else {
-                throw new Error(data.message);
-            }
-        }
-    } catch (error) {
-        console.error('Error deleting bank account:', error);
-        showAlert('error', error.message || 'Không thể xóa tài khoản ngân hàng');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Edit payment method
-async function editPaymentMethod(paymentMethodId) {
-    try {
-        showLoading();
-        
-        const response = await fetch(`/api/payments.php?action=get-payment-method&id=${paymentMethodId}`);
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-            const method = data.data;
-            
-            document.getElementById('payment_method_id').value = method.payment_method_id;
-            document.getElementById('method_name').value = method.name;
-            document.getElementById('description').value = method.description || '';
-            document.getElementById('fee').value = method.fee || 0;
-            document.getElementById('sort_order').value = method.sort_order || 0;
-            document.getElementById('method_status').checked = method.status === 'active';
-            
-            // Hiển thị các cài đặt phương thức thanh toán cụ thể
-            const settingsArea = document.getElementById('methodSettingsArea');
-            settingsArea.innerHTML = '';
-            
-            if (method.settings) {
-                let settings;
-                try {
-                    settings = typeof method.settings === 'string' 
-                        ? JSON.parse(method.settings) 
-                        : method.settings;
-                } catch (e) {
-                    settings = {};
-                }
-                
-                if (method.code === 'vnpay') {
-                    settingsArea.innerHTML = `
-                        <h6 class="mb-3 mt-4">Cài đặt VNPay</h6>
-                        <div class="mb-3">
-                            <label class="form-label">Terminal ID (TMN Code)</label>
-                            <input type="text" class="form-control" name="settings[tmn_code]" 
-                                   value="${settings.tmn_code || ''}">
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Secret Key</label>
-                            <input type="text" class="form-control" name="settings[secret_key]" 
-                                   value="${settings.secret_key || ''}">
-                        </div>
-                    `;
-                } else if (method.code === 'momo') {
-                    settingsArea.innerHTML = `
-                        <h6 class="mb-3 mt-4">Cài đặt MoMo</h6>
-                        <div class="mb-3">
-                            <label class="form-label">Partner Code</label>
-                            <input type="text" class="form-control" name="settings[partner_code]" 
-                                   value="${settings.partner_code || ''}">
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Access Key</label>
-                            <input type="text" class="form-control" name="settings[access_key]" 
-                                   value="${settings.access_key || ''}">
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Secret Key</label>
-                            <input type="text" class="form-control" name="settings[secret_key]" 
-                                   value="${settings.secret_key || ''}">
-                        </div>
-                    `;
-                }
-            }
-            
-            const modal = new bootstrap.Modal(document.getElementById('paymentMethodModal'));
-            modal.show();
-        }
-    } catch (error) {
-        console.error('Error loading payment method:', error);
-        showAlert('error', 'Không thể tải thông tin phương thức thanh toán');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Save payment method
-async function savePaymentMethod() {
-    try {
-        const form = document.getElementById('paymentMethodForm');
-        const formData = new FormData(form);
-        formData.append('status', document.getElementById('method_status').checked ? 'active' : 'inactive');
-        
-        showLoading();
-        
-        const response = await fetch('/api/payments.php?action=save-payment-method', {
-            method: 'POST',
-            body: formData
-        });
-        
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-            showAlert('success', data.message);
-            bootstrap.Modal.getInstance(document.getElementById('paymentMethodModal')).hide();
-            loadPaymentMethods();
-        } else {
-            throw new Error(data.message);
-        }
-    } catch (error) {
-        console.error('Error saving payment method:', error);
-        showAlert('error', error.message || 'Không thể lưu phương thức thanh toán');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Toggle payment method status
-async function togglePaymentMethodStatus(paymentMethodId) {
-    try {
-        showLoading();
-        
-        const response = await fetch('/api/payments.php?action=toggle-payment-method-status', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                payment_method_id: paymentMethodId
-            })
-        });
-        
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-            showAlert('success', data.message);
-            loadPaymentMethods();
-        } else {
-            throw new Error(data.message);
-        }
-    } catch (error) {
-        console.error('Error toggling payment method status:', error);
-        showAlert('error', error.message || 'Không thể cập nhật trạng thái phương thức thanh toán');
-    } finally {
-        hideLoading();
-    }
-}
-
-// Update pagination
-function updatePagination(pagination, prefix) {
+// Cập nhật phân trang cho giao dịch
+function updateTransactionPagination(pagination) {
     // Update info text
     const start = ((pagination.page - 1) * pagination.limit) + 1;
     const end = Math.min(start + pagination.limit - 1, pagination.total);
-    document.getElementById(`${prefix}-pagination-info`).textContent = 
-        `Hiển thị ${start} đến ${end} trong tổng số ${pagination.total} bản ghi`;
+    document.getElementById('transactions-pagination-info').textContent = 
+        `Hiển thị ${start} đến ${end} trong tổng số ${pagination.total} giao dịch`;
 
     // Update pagination controls
-    const paginationEl = document.getElementById(`${prefix}-pagination`);
+    const paginationEl = document.getElementById('transactions-pagination');
     let html = '';
 
     // Previous button
     html += `
         <li class="page-item ${pagination.page === 1 ? 'disabled' : ''}">
-            <a class="page-link" href="javascript:void(0);" onclick="load${prefix.charAt(0).toUpperCase() + prefix.slice(1)}(${pagination.page - 1})">
+            <a class="page-link" href="javascript:void(0);" onclick="loadTransactions(${pagination.page - 1})">
                 <i class="bx bx-chevrons-left"></i>
             </a>
         </li>
@@ -1449,7 +713,7 @@ function updatePagination(pagination, prefix) {
         ) {
             html += `
                 <li class="page-item ${i === pagination.page ? 'active' : ''}">
-                    <a class="page-link" href="javascript:void(0);" onclick="load${prefix.charAt(0).toUpperCase() + prefix.slice(1)}(${i})">${i}</a>
+                    <a class="page-link" href="javascript:void(0);" onclick="loadTransactions(${i})">${i}</a>
                 </li>
             `;
         } else if (i === pagination.page - 3 || i === pagination.page + 3) {
@@ -1460,7 +724,7 @@ function updatePagination(pagination, prefix) {
     // Next button
     html += `
         <li class="page-item ${pagination.page === pagination.total_pages ? 'disabled' : ''}">
-            <a class="page-link" href="javascript:void(0);" onclick="load${prefix.charAt(0).toUpperCase() + prefix.slice(1)}(${pagination.page + 1})">
+            <a class="page-link" href="javascript:void(0);" onclick="loadTransactions(${pagination.page + 1})">
                 <i class="bx bx-chevrons-right"></i>
             </a>
         </li>
@@ -1469,85 +733,1011 @@ function updatePagination(pagination, prefix) {
     paginationEl.innerHTML = html;
 }
 
-// Get current page from active pagination
-function getCurrentPage(prefix) {
-    const activePage = document.querySelector(`#${prefix}-pagination .active a`);
-    return activePage ? parseInt(activePage.textContent) : 1;
+// Hiển thị chi tiết giao dịch
+async function showTransactionDetail(transactionId) {
+    try {
+        showLoading();
+        
+        const response = await fetch(`/api/payments.php?action=get-transaction&id=${transactionId}`);
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            const transaction = data.data;
+            const customerName = transaction.first_name && transaction.last_name 
+                ? `${transaction.first_name} ${transaction.last_name}` 
+                : (transaction.username || 'Không xác định');
+                
+            const modalContent = document.getElementById('transactionDetailContent');
+            
+            modalContent.innerHTML = `
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <h6 class="mb-1">Thông tin giao dịch</h6>
+                        <div class="table-responsive">
+                            <table class="table table-bordered">
+                                <tr>
+                                    <th>Mã giao dịch</th>
+                                    <td>${transaction.transaction_id}</td>
+                                </tr>
+                                <tr>
+                                    <th>Nhà cung cấp</th>
+                                    <td class="text-capitalize">${transaction.provider || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Mã giao dịch đối tác</th>
+                                    <td>${transaction.provider_transaction_id || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Phương thức</th>
+                                    <td>${transaction.payment_method || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Ngân hàng</th>
+                                    <td>${transaction.bank_code || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Số tiền</th>
+                                    <td>${formatPrice(transaction.amount)}</td>
+                                </tr>
+                                <tr>
+                                    <th>Trạng thái</th>
+                                    <td>
+                                        <span class="badge bg-${getStatusBadge(transaction.status)} status-badge">
+                                            ${getStatusText(transaction.status)}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Thời gian</th>
+                                    <td>${formatDate(transaction.transaction_date)}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="mb-1">Thông tin đơn hàng & khách hàng</h6>
+                        <div class="table-responsive">
+                            <table class="table table-bordered">
+                                <tr>
+                                    <th>Mã đơn hàng</th>
+                                    <td>${transaction.order_code || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Trạng thái đơn</th>
+                                    <td>${transaction.order_status || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Tổng tiền đơn</th>
+                                    <td>${transaction.order_total ? formatPrice(transaction.order_total) : 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Khách hàng</th>
+                                    <td>${customerName}</td>
+                                </tr>
+                                <tr>
+                                    <th>Email</th>
+                                    <td>${transaction.email || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Tài khoản</th>
+                                    <td>${transaction.username || 'N/A'}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                ${
+                    transaction.response_message ? 
+                    `<div class="row">
+                        <div class="col-12">
+                            <h6 class="mb-1">Thông tin bổ sung</h6>
+                            <div class="alert alert-light">
+                                ${transaction.response_message}
+                            </div>
+                        </div>
+                     </div>` : ''
+                }
+                ${
+                    transaction.raw_response ? 
+                    `<div class="row">
+                        <div class="col-12">
+                            <h6 class="mb-1">Dữ liệu phản hồi từ cổng thanh toán</h6>
+                            <pre class="bg-light p-3 rounded" style="max-height: 200px; overflow: auto;">${transaction.raw_response}</pre>
+                        </div>
+                     </div>` : ''
+                }
+            `;
+            
+            // Show modal
+            const transactionModal = new bootstrap.Modal(document.getElementById('transactionDetailModal'));
+            transactionModal.show();
+        } else {
+            throw new Error(data.message);
+        }
+    } catch (error) {
+        showAlert('error', error.message || 'Không thể tải thông tin giao dịch');
+    } finally {
+        hideLoading();
+    }
 }
 
-// Initialize
+// Load danh sách xác nhận chuyển khoản
+async function loadBankTransfers(page = 1) {
+    try {
+        showLoading();
+        
+        const search = document.getElementById('transferSearchInput').value;
+        const status = document.getElementById('transferStatusFilter').value;
+        const dateFrom = document.getElementById('transferDateFrom').value;
+        const dateTo = document.getElementById('transferDateTo').value;
+        
+        const queryParams = new URLSearchParams({
+            action: 'list-bank-transfers',
+            page,
+            limit: 10,
+            search,
+            status,
+            date_from: dateFrom,
+            date_to: dateTo
+        });
+        
+        const response = await fetch(`/api/payments.php?${queryParams}`);
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            renderBankTransfers(data.data);
+            updateBankTransferPagination(data.pagination);
+        } else {
+            throw new Error(data.message);
+        }
+    } catch (error) {
+        showAlert('error', error.message || 'Không thể tải danh sách xác nhận chuyển khoản');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Render danh sách xác nhận chuyển khoản
+function renderBankTransfers(transfers) {
+    const tbody = document.getElementById('transfersTable');
+    
+    if (transfers.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center">Không có yêu cầu xác nhận chuyển khoản nào</td></tr>';
+        return;
+    }
+    
+    tbody.innerHTML = transfers.map(transfer => {
+        const customerName = transfer.first_name && transfer.last_name 
+            ? `${transfer.first_name} ${transfer.last_name}` 
+            : (transfer.username || 'Không xác định');
+            
+        // Determine action buttons based on status
+        let actionButtons = '';
+        if (transfer.status === 'pending') {
+            actionButtons = `
+                <button type="button" class="btn btn-sm btn-primary" onclick="showTransferDetail(${transfer.confirmation_id})">
+                    <i class="bx bx-check-double"></i> Xác nhận
+                </button>
+            `;
+        } else {
+            actionButtons = `
+                <button type="button" class="btn btn-sm btn-info" onclick="showTransferDetail(${transfer.confirmation_id}, true)">
+                    <i class="bx bx-info-circle"></i> Xem
+                </button>
+                <button type="button" class="btn btn-sm btn-warning" onclick="showTransferDetail(${transfer.confirmation_id}, false)">
+                    <i class="bx bx-edit"></i> Sửa
+                </button>
+            `;
+        }
+            
+        return `
+        <tr>
+            <td>${transfer.confirmation_id}</td>
+            <td>
+                <a href="/views/admin/pages/orders/detail.php?id=${transfer.order_id}" target="_blank">
+                    ${transfer.order_code || 'N/A'}
+                </a>
+            </td>
+            <td>
+                <div class="d-flex flex-column">
+                    <span>${customerName}</span>
+                    <small class="text-muted">${transfer.email || 'N/A'}</small>
+                </div>
+            </td>
+            <td>${transfer.bank_account || 'N/A'}</td>
+            <td>${formatPrice(transfer.transfer_amount)}</td>
+            <td>
+                <span class="badge bg-${getStatusBadge(transfer.status)} status-badge">
+                    ${getStatusText(transfer.status)}
+                </span>
+            </td>
+            <td>
+                ${actionButtons}
+            </td>
+        </tr>
+        `;
+    }).join('');
+}
+
+// Cập nhật phân trang cho bank transfers
+function updateBankTransferPagination(pagination) {
+    // Update info text
+    const start = ((pagination.page - 1) * pagination.limit) + 1;
+    const end = Math.min(start + pagination.limit - 1, pagination.total);
+    document.getElementById('transfers-pagination-info').textContent = 
+        `Hiển thị ${start} đến ${end} trong tổng số ${pagination.total} xác nhận chuyển khoản`;
+
+    // Update pagination controls
+    const paginationEl = document.getElementById('transfers-pagination');
+    let html = '';
+
+    // Previous button
+    html += `
+        <li class="page-item ${pagination.page === 1 ? 'disabled' : ''}">
+            <a class="page-link" href="javascript:void(0);" onclick="loadBankTransfers(${pagination.page - 1})">
+                <i class="bx bx-chevrons-left"></i>
+            </a>
+        </li>
+    `;
+
+    // Page numbers
+    for (let i = 1; i <= pagination.total_pages; i++) {
+        if (
+            i === 1 || 
+            i === pagination.total_pages || 
+            (i >= pagination.page - 2 && i <= pagination.page + 2)
+        ) {
+            html += `
+                <li class="page-item ${i === pagination.page ? 'active' : ''}">
+                    <a class="page-link" href="javascript:void(0);" onclick="loadBankTransfers(${i})">${i}</a>
+                </li>
+            `;
+        } else if (i === pagination.page - 3 || i === pagination.page + 3) {
+            html += `<li class="page-item disabled"><a class="page-link">...</a></li>`;
+        }
+    }
+
+    // Next button
+    html += `
+        <li class="page-item ${pagination.page === pagination.total_pages ? 'disabled' : ''}">
+            <a class="page-link" href="javascript:void(0);" onclick="loadBankTransfers(${pagination.page + 1})">
+                <i class="bx bx-chevrons-right"></i>
+            </a>
+        </li>
+    `;
+
+    paginationEl.innerHTML = html;
+}
+
+// Hiển thị chi tiết xác nhận chuyển khoản
+async function showTransferDetail(confirmationId, readOnly = false) {
+    try {
+        currentTransferId = confirmationId;
+        let currentOrderId = 0;
+        showLoading();
+        
+        // Lấy dữ liệu chi tiết từ API
+        const response = await fetch(`/api/payments.php?action=get-bank-transfer&id=${confirmationId}`);
+        const data = await response.json();
+        
+        if (data.status !== 'success') {
+            throw new Error(data.message || 'Không thể tải thông tin chuyển khoản');
+        }
+        
+        const transfer = data.data;
+        currentOrderId = transfer.order_id;
+        const customerName = transfer.first_name && transfer.last_name 
+            ? `${transfer.first_name} ${transfer.last_name}` 
+            : (transfer.username || 'Không xác định');
+        
+        // Lấy thông tin đơn hàng để hiển thị đầy đủ hơn
+        const orderResponse = await fetch(`/api/orders.php?action=detail&order_id=${transfer.order_id}`);
+        const orderData = await orderResponse.json();
+        const order = orderData.status === 'success' ? orderData.data : null;
+        
+        // Render nội dung modal
+        const modalContent = document.getElementById('transferDetailContent');
+        
+        modalContent.innerHTML = `
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card border mb-3">
+                        <div class="card-header bg-light">
+                            <h6 class="mb-0"><i class="bx bx-receipt text-primary me-1"></i> Thông tin chuyển khoản</h6>
+                        </div>
+                        <div class="card-body">
+                            <table class="table table-bordered mb-0">
+                                <tr>
+                                    <th width="40%">Mã xác nhận</th>
+                                    <td>${transfer.confirmation_id}</td>
+                                </tr>
+                                <tr>
+                                    <th>Mã đơn hàng</th>
+                                    <td>
+                                        <a href="/views/admin/pages/orders/detail.php?id=${transfer.order_id}" target="_blank" class="text-primary fw-bold">
+                                            ${transfer.order_code || 'N/A'}
+                                        </a>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Trạng thái đơn hàng</th>
+                                    <td>
+                                        <span class="badge bg-${getOrderStatusBadge(transfer.order_status)}">
+                                            ${getOrderStatusText(transfer.order_status)}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Trạng thái thanh toán</th>
+                                    <td>
+                                        <span class="badge bg-${getPaymentStatusBadge(transfer.payment_status)}">
+                                            ${getPaymentStatusText(transfer.payment_status)}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Số tiền đơn hàng</th>
+                                    <td>${formatPrice(transfer.order_total)}</td>
+                                </tr>
+                                <tr>
+                                    <th>Số tiền chuyển</th>
+                                    <td>${formatPrice(transfer.transfer_amount)}</td>
+                                </tr>
+                                <tr>
+                                    <th>Ngân hàng</th>
+                                    <td>${transfer.bank_account || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Trạng thái</th>
+                                    <td>
+                                        <span class="badge bg-${getStatusBadge(transfer.status)}">
+                                            ${getStatusText(transfer.status)}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Thời gian chuyển</th>
+                                    <td>${formatDate(transfer.transfer_date)}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card border mb-3">
+                        <div class="card-header bg-light">
+                            <h6 class="mb-0"><i class="bx bx-user text-primary me-1"></i> Thông tin khách hàng</h6>
+                        </div>
+                        <div class="card-body">
+                            <table class="table table-bordered mb-0">
+                                <tr>
+                                    <th width="40%">Tên khách hàng</th>
+                                    <td>${customerName}</td>
+                                </tr>
+                                <tr>
+                                    <th>Email</th>
+                                    <td>${transfer.email || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Số điện thoại</th>
+                                    <td>${transfer.customer_phone || order?.phone || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <th>Tài khoản</th>
+                                    <td>${transfer.username || 'N/A'}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-12">
+                    <div class="card border mb-3">
+                        <div class="card-header bg-light">
+                            <h6 class="mb-0"><i class="bx bx-image text-primary me-1"></i> Biên lai chuyển khoản</h6>
+                        </div>
+                        <div class="card-body text-center">
+                            ${transfer.receipt_image 
+                                ? `<img src="${transfer.receipt_image}" class="img-fluid" style="max-height: 300px;" alt="Biên lai chuyển khoản">`
+                                : `<div class="alert alert-warning">Không có biên lai chuyển khoản</div>`
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            ${transfer.admin_note && transfer.status !== 'pending' ? `
+            <div class="row">
+                <div class="col-12">
+                    <div class="alert alert-info">
+                        <h6 class="mb-1"><i class="bx bx-info-circle me-1"></i> Ghi chú của Admin</h6>
+                        <p class="mb-0">${transfer.admin_note}</p>
+                    </div>
+                </div>
+            </div>
+            ` : ''}
+        `;
+        
+        // Ẩn nút xác nhận/từ chối nếu đang ở chế độ chỉ đọc
+        const modal = document.getElementById('transferVerificationModal');
+        const approveBtn = modal.querySelector('.btn-success');
+        const rejectBtn = modal.querySelector('.btn-danger');
+        const cancelBtn = modal.querySelector('.btn-warning');
+        const statusContainer = modal.querySelector('.card.mt-3');
+        
+        // Cập nhật giá trị mặc định cho select box trạng thái đơn hàng và thanh toán
+        const orderStatusSelect = document.getElementById('orderStatusSelect');
+        const paymentStatusSelect = document.getElementById('paymentStatusSelect');
+        orderStatusSelect.value = "";
+        paymentStatusSelect.value = "";
+        
+        if (readOnly) {
+            approveBtn.style.display = 'none';
+            rejectBtn.style.display = 'none';
+            cancelBtn.style.display = 'none';
+            statusContainer.style.display = 'none';
+        } else {
+            approveBtn.style.display = 'inline-block';
+            rejectBtn.style.display = 'inline-block';
+            // Chỉ hiển thị nút Hủy xác nhận nếu trạng thái không phải là 'pending'
+            cancelBtn.style.display = transfer.status !== 'pending' ? 'inline-block' : 'none';
+            statusContainer.style.display = 'block';
+        }
+        
+        // Lưu trữ ID đơn hàng hiện tại vào data attribute
+        modal.setAttribute('data-order-id', currentOrderId);
+        modal.setAttribute('data-payment-status', transfer.payment_status || 'pending');
+        modal.setAttribute('data-order-status', transfer.order_status || 'pending');
+        
+        // Hiển thị modal
+        const transferModal = new bootstrap.Modal(document.getElementById('transferVerificationModal'));
+        transferModal.show();
+    } catch (error) {
+        showAlert('error', error.message || 'Không thể tải thông tin chuyển khoản');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Cập nhật trạng thái xác nhận chuyển khoản
+async function updateTransferStatus(status) {
+    try {
+        if (!currentTransferId) {
+            throw new Error('Không có thông tin xác nhận chuyển khoản');
+        }
+        
+        showLoading();
+        
+        const adminNote = document.getElementById('adminNote').value;
+        const modal = document.getElementById('transferVerificationModal');
+        const orderId = modal.getAttribute('data-order-id');
+        const orderStatus = document.getElementById('orderStatusSelect').value;
+        const paymentStatus = document.getElementById('paymentStatusSelect').value;
+        
+        // Cập nhật trạng thái chuyển khoản
+        const response = await fetch('/api/payments.php?action=update-bank-transfer', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                confirmation_id: currentTransferId,
+                status,
+                admin_note: adminNote,
+                order_status: orderStatus // Gửi trạng thái đơn hàng mới
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            // Nếu có cập nhật trạng thái thanh toán
+            if (paymentStatus && orderId) {
+                try {
+                    await updatePaymentStatus(orderId, paymentStatus);
+                } catch (error) {
+                    console.error('Lỗi khi cập nhật trạng thái thanh toán:', error);
+                }
+            }
+            
+            // Đóng modal
+            const transferModal = bootstrap.Modal.getInstance(document.getElementById('transferVerificationModal'));
+            transferModal.hide();
+            
+            // Hiển thị thông báo thành công
+            showAlert('success', data.message);
+            
+            // Tải lại danh sách
+            loadBankTransfers(1);
+        } else {
+            throw new Error(data.message);
+        }
+    } catch (error) {
+        showAlert('error', error.message || 'Không thể cập nhật trạng thái xác nhận chuyển khoản');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Cập nhật trạng thái thanh toán
+async function updatePaymentStatus(orderId, paymentStatus) {
+    if (!orderId || !paymentStatus) return;
+    
+    try {
+        const response = await fetch('/api/orders.php?action=update-payment-status', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                order_id: orderId,
+                payment_status: paymentStatus,
+                note: 'Cập nhật từ trang quản lý thanh toán',
+                update_order_status: true
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.status !== 'success') {
+            throw new Error(data.message || 'Không thể cập nhật trạng thái thanh toán đơn hàng');
+        }
+        
+        return true;
+    } catch (error) {
+        console.error('Lỗi cập nhật trạng thái thanh toán:', error);
+        throw error;
+    }
+}
+
+// Thêm các hàm hỗ trợ hiển thị trạng thái thanh toán
+function getPaymentStatusBadge(status) {
+    const badges = {
+        'pending': 'warning',
+        'paid': 'success',
+        'failed': 'danger',
+        'refunded': 'info'
+    };
+    return badges[status] || 'secondary';
+}
+
+function getPaymentStatusText(status) {
+    const texts = {
+        'pending': 'Chưa thanh toán',
+        'paid': 'Đã thanh toán',
+        'failed': 'Thanh toán thất bại',
+        'refunded': 'Đã hoàn tiền'
+    };
+    return texts[status] || status;
+}
+
+// Load tài khoản ngân hàng
+async function loadBankAccounts() {
+    try {
+        showLoading();
+        
+        const response = await fetch('/api/payments.php?action=list-bank-accounts');
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            renderBankAccounts(data.data);
+        } else {
+            throw new Error(data.message);
+        }
+    } catch (error) {
+        showAlert('error', error.message || 'Không thể tải danh sách tài khoản ngân hàng');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Render danh sách tài khoản ngân hàng
+function renderBankAccounts(accounts) {
+    const container = document.getElementById('bankAccountsContainer');
+    
+    if (accounts.length === 0) {
+        container.innerHTML = `
+            <div class="col-12">
+                <div class="alert alert-info">
+                    Chưa có tài khoản ngân hàng nào. Vui lòng thêm tài khoản mới.
+                </div>
+            </div>
+        `;
+        return;
+    }
+    
+    container.innerHTML = accounts.map(account => {
+        const isDefault = account.is_default == 1;
+        const isActive = account.status === 'active';
+        
+        return `
+        <div class="col-md-6 col-lg-4">
+            <div class="bank-account-card ${isDefault ? 'default' : ''}">
+                ${isDefault ? '<div class="default-badge">Mặc định</div>' : ''}
+                
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="mb-0">${account.bank_name}</h5>
+                    <span class="badge bg-${isActive ? 'success' : 'secondary'} status-badge">
+                        ${isActive ? 'Hoạt động' : 'Tạm khóa'}
+                    </span>
+                </div>
+                
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <small class="text-muted">Số tài khoản:</small>
+                        <strong>${account.account_number}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <small class="text-muted">Chủ tài khoản:</small>
+                        <span>${account.account_holder}</span>
+                    </div>
+                    ${account.branch ? `
+                    <div class="d-flex justify-content-between">
+                        <small class="text-muted">Chi nhánh:</small>
+                        <span>${account.branch}</span>
+                    </div>
+                    ` : ''}
+                </div>
+                
+                ${account.qr_image ? `
+                <div class="text-center mb-3">
+                    <img src="${account.qr_image}" class="qr-image" alt="QR Code">
+                </div>
+                ` : ''}
+                
+                <div class="btn-group w-100">
+                    <button type="button" class="btn btn-sm btn-primary" onclick="editBankAccount(${account.account_id})">
+                        <i class="bx bx-edit"></i> Sửa
+                    </button>
+                    
+                    ${!isDefault ? `
+                    <button type="button" class="btn btn-sm btn-danger" onclick="deleteBankAccount(${account.account_id})">
+                        <i class="bx bx-trash"></i> Xóa
+                    </button>
+                    ` : ''}
+                    
+                    ${!isDefault ? `
+                    <button type="button" class="btn btn-sm btn-info" onclick="setDefaultBankAccount(${account.account_id})">
+                        <i class="bx bx-check-double"></i> Đặt mặc định
+                    </button>
+                    ` : ''}
+                </div>
+            </div>
+        </div>
+        `;
+    }).join('');
+}
+
+// Hiển thị modal thêm/sửa tài khoản ngân hàng
+function showBankAccountModal(accountId = 0) {
+    // Reset form
+    document.getElementById('bankAccountForm').reset();
+    document.getElementById('accountId').value = 0;
+    document.getElementById('qrImagePreview').innerHTML = '';
+    qrImageBase64 = '';
+    
+    // Đổi tiêu đề modal
+    document.getElementById('bankAccountModalTitle').textContent = 
+        accountId ? 'Sửa tài khoản ngân hàng' : 'Thêm tài khoản ngân hàng';
+    
+    // Nếu là sửa, load dữ liệu tài khoản
+    if (accountId) {
+        try {
+            showLoading();
+            
+            fetch(`/api/payments.php?action=get-bank-account&id=${accountId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        const account = data.data;
+                        
+                        document.getElementById('accountId').value = account.account_id;
+                        document.getElementById('bankName').value = account.bank_name;
+                        document.getElementById('branch').value = account.branch || '';
+                        document.getElementById('accountNumber').value = account.account_number;
+                        document.getElementById('accountHolder').value = account.account_holder;
+                        document.getElementById('status').value = account.status;
+                        document.getElementById('isDefault').checked = account.is_default == 1;
+                        
+                        if (account.qr_image) {
+                            document.getElementById('qrImagePreview').innerHTML = `
+                                <img src="${account.qr_image}" class="img-thumbnail" style="max-height: 150px;" alt="QR Image">
+                            `;
+                            qrImageBase64 = account.qr_image;
+                        }
+                        hideLoading();
+                    } else {
+                        throw new Error(data.message);
+                    }
+                })
+                .catch(error => {
+                    hideLoading();
+                    showAlert('error', error.message || 'Không thể tải thông tin tài khoản ngân hàng');
+                });
+        } catch (error) {
+            hideLoading();
+            showAlert('error', error.message || 'Không thể tải thông tin tài khoản ngân hàng');
+        }
+    }
+    
+    // Hiển thị modal
+    const bankAccountModal = new bootstrap.Modal(document.getElementById('bankAccountModal'));
+    bankAccountModal.show();
+}
+
+// Sửa tài khoản ngân hàng
+function editBankAccount(accountId) {
+    showBankAccountModal(accountId);
+}
+
+// Xử lý upload hình ảnh QR
+document.getElementById('qrImage').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    if (!file.type.match('image.*')) {
+        showAlert('error', 'Vui lòng chọn file hình ảnh');
+        return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        document.getElementById('qrImagePreview').innerHTML = `
+            <img src="${e.target.result}" class="img-thumbnail" style="max-height: 150px;" alt="QR Image">
+        `;
+        qrImageBase64 = e.target.result;
+    };
+    reader.readAsDataURL(file);
+});
+
+// Lưu tài khoản ngân hàng
+async function saveBankAccount() {
+    try {
+        const form = document.getElementById('bankAccountForm');
+        
+        // Kiểm tra validate
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+        
+        showLoading();
+        
+        const accountId = document.getElementById('accountId').value;
+        const bankName = document.getElementById('bankName').value;
+        const branch = document.getElementById('branch').value;
+        const accountNumber = document.getElementById('accountNumber').value;
+        const accountHolder = document.getElementById('accountHolder').value;
+        const status = document.getElementById('status').value;
+        const isDefault = document.getElementById('isDefault').checked ? 1 : 0;
+        
+        const response = await fetch('/api/payments.php?action=save-bank-account', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                account_id: accountId,
+                bank_name: bankName,
+                branch: branch,
+                account_number: accountNumber,
+                account_holder: accountHolder,
+                qr_image: qrImageBase64,
+                status: status,
+                is_default: isDefault
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            // Đóng modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('bankAccountModal'));
+            modal.hide();
+            
+            // Hiển thị thông báo thành công
+            showAlert('success', data.message);
+            
+            // Tải lại danh sách
+            loadBankAccounts();
+        } else {
+            throw new Error(data.message);
+        }
+    } catch (error) {
+        showAlert('error', error.message || 'Không thể lưu tài khoản ngân hàng');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Xóa tài khoản ngân hàng
+async function deleteBankAccount(accountId) {
+    try {
+        const result = await Swal.fire({
+            title: 'Xác nhận xóa',
+            text: 'Bạn có chắc chắn muốn xóa tài khoản ngân hàng này?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Xóa',
+            cancelButtonText: 'Hủy'
+        });
+        
+        if (result.isConfirmed) {
+            showLoading();
+            
+            const response = await fetch('/api/payments.php?action=delete-bank-account', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    account_id: accountId
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.status === 'success') {
+                showAlert('success', data.message);
+                
+                // Tải lại danh sách
+                loadBankAccounts();
+            } else {
+                throw new Error(data.message);
+            }
+        }
+    } catch (error) {
+        showAlert('error', error.message || 'Không thể xóa tài khoản ngân hàng');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Đặt tài khoản mặc định
+async function setDefaultBankAccount(accountId) {
+    try {
+        showLoading();
+        
+        const response = await fetch('/api/payments.php?action=set-default-bank-account', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                account_id: accountId
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            showAlert('success', data.message);
+            
+            // Tải lại danh sách
+            loadBankAccounts();
+        } else {
+            throw new Error(data.message);
+        }
+    } catch (error) {
+        showAlert('error', error.message || 'Không thể đặt tài khoản mặc định');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Thêm hàm kiểm tra dữ liệu ban đầu khi không có bản ghi nào
+function initEmptyData() {
+    // Kiểm tra xem đã có dữ liệu tài khoản ngân hàng nào chưa
+    fetch('/api/payments.php?action=list-bank-accounts')
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success' && (!data.data || data.data.length === 0)) {
+                // Nếu chưa có tài khoản ngân hàng nào, tạo một tài khoản mặc định
+                fetch('/api/payments.php?action=save-bank-account', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        bank_name: 'Vietcombank',
+                        account_number: '1234567890',
+                        account_holder: 'CÔNG TY CP WEBSALER',
+                        branch: 'Chi nhánh Hà Nội',
+                        is_default: 1,
+                        status: 'active'
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        console.log('Đã tạo tài khoản ngân hàng mặc định');
+                        loadBankAccounts();
+                    }
+                })
+                .catch(error => console.error('Lỗi khi tạo tài khoản ngân hàng:', error));
+            }
+        })
+        .catch(error => console.error('Lỗi khi kiểm tra tài khoản ngân hàng:', error));
+}
+
+// Cập nhật hàm initialize để gọi hàm kiểm tra dữ liệu ban đầu
 document.addEventListener('DOMContentLoaded', function() {
-    // Tải dữ liệu ban đầu
+    // Kiểm tra và khởi tạo dữ liệu ban đầu nếu cần
+    initEmptyData();
+    
+    // Load dữ liệu tab mặc định (transactions)
     loadTransactions(1);
     
-    // Add event listeners for tabs
-    document.getElementById('transactions-tab').addEventListener('click', () => {
-        loadTransactions(1);
+    // Add event listeners cho tab
+    document.querySelectorAll('.nav-link').forEach(tab => {
+        tab.addEventListener('click', function(e) {
+            const target = this.getAttribute('data-bs-target');
+            
+            if (target === '#transactions') {
+                loadTransactions(1);
+            } else if (target === '#transfers') {
+                loadBankTransfers(1);
+            } else if (target === '#bank-accounts') {
+                loadBankAccounts();
+            }
+        });
     });
     
-    document.getElementById('refunds-tab').addEventListener('click', () => {
-        loadRefunds(1);
-    });
-    
-    document.getElementById('bank-accounts-tab').addEventListener('click', () => {
-        loadBankAccounts();
-    });
-    
-    document.getElementById('payment-methods-tab').addEventListener('click', () => {
-        loadPaymentMethods();
-    });
-    
-    // Debounce search input for transactions
+    // Add event listeners for search inputs
     document.getElementById('transactionSearchInput').addEventListener('input', 
         debounce(() => loadTransactions(1), 500)
     );
     
-    // Debounce search input for refunds
-    document.getElementById('refundSearchInput').addEventListener('input', 
-        debounce(() => loadRefunds(1), 500)
+    document.getElementById('transferSearchInput').addEventListener('input', 
+        debounce(() => loadBankTransfers(1), 500)
     );
     
-    // Add transaction filter listeners
-    ['transactionStatusFilter', 'paymentMethodFilter'].forEach(id => {
+    // Add filter change listeners for transactions
+    ['transactionStatusFilter', 'transactionProviderFilter', 'transactionDateFrom', 'transactionDateTo'].forEach(id => {
         document.getElementById(id).addEventListener('change', () => loadTransactions(1));
     });
     
-    // Add refund filter listeners
-    ['refundStatusFilter'].forEach(id => {
-        document.getElementById(id).addEventListener('change', () => loadRefunds(1));
+    // Add filter change listeners for transfers
+    ['transferStatusFilter', 'transferDateFrom', 'transferDateTo'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => loadBankTransfers(1));
     });
     
-    // Add date filter listeners for transactions
-    ['transactionStartDate', 'transactionEndDate'].forEach(id => {
-        document.getElementById(id).addEventListener('change', () => loadTransactions(1));
+    // Thêm sự kiện cho nút thêm tài khoản ngân hàng
+    document.querySelector('button.btn-primary').addEventListener('click', function() {
+        showBankAccountModal();
     });
-    
-    // Add date filter listeners for refunds
-    ['refundStartDate', 'refundEndDate'].forEach(id => {
-        document.getElementById(id).addEventListener('change', () => loadRefunds(1));
-    });
-    
-    // Format currency input for refund amount
-    const refundAmountInput = document.getElementById('refund_amount');
-    if (refundAmountInput) {
-        refundAmountInput.addEventListener('input', function(e) {
-            // Xóa tất cả các ký tự không phải số
-            let value = this.value.replace(/[^\d]/g, '');
-            
-            // Định dạng số có dấu phân cách hàng nghìn
-            if (value.length > 0) {
-                value = parseInt(value).toLocaleString('vi-VN');
-            }
-            
-            this.value = value;
+});
+
+// Cập nhật trạng thái đơn hàng
+async function updateOrderStatus(orderId, status) {
+    try {
+        if (!orderId || !status) return;
+        
+        const response = await fetch('/api/orders.php?action=update-status', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                order_id: orderId,
+                status: status
+            })
         });
         
-        // Khi submit, convert về số nguyên
-        document.getElementById('refundForm').addEventListener('submit', function(e) {
-            e.preventDefault();
-            const value = refundAmountInput.value.replace(/[^\d]/g, '');
-            refundAmountInput.value = value;
-        });
+        const data = await response.json();
+        
+        if (data.status !== 'success') {
+            throw new Error(data.message || 'Không thể cập nhật trạng thái đơn hàng');
+        }
+        
+        // Không hiển thị thông báo riêng vì chúng ta sẽ hiển thị thông báo chung sau khi xác nhận chuyển khoản
+    } catch (error) {
+        console.error('Lỗi cập nhật trạng thái đơn hàng:', error);
+        // Ghi log lỗi nhưng không hiện thông báo để tránh nhầm lẫn với thông báo chính
     }
-});
+}
 </script>

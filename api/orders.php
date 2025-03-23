@@ -1163,6 +1163,10 @@ try {
             exit;
             break;
 
+        case 'update-payment-status':
+            updatePaymentStatus();
+            break;
+
         default:
             throw new Exception('Invalid action: ' . $action);
     }
@@ -1174,4 +1178,76 @@ try {
         'status' => 'error',
         'message' => $e->getMessage()
     ]);
+}
+
+// Hàm cập nhật trạng thái thanh toán
+function updatePaymentStatus() {
+    global $pdo;
+    
+    // Nhận dữ liệu từ request
+    $data = json_decode(file_get_contents('php://input'), true);
+    
+    if (!isset($data['order_id']) || !isset($data['payment_status'])) {
+        echo json_encode(['status' => 'error', 'message' => 'Missing required parameters']);
+        return;
+    }
+    
+    $orderId = (int)$data['order_id'];
+    $paymentStatus = $data['payment_status'];
+    $note = isset($data['note']) ? $data['note'] : '';
+    $updateOrderStatus = isset($data['update_order_status']) ? (bool)$data['update_order_status'] : false;
+    
+    // Validate payment status
+    if (!in_array($paymentStatus, ['pending', 'paid', 'failed', 'refunded'])) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid payment status']);
+        return;
+    }
+    
+    try {
+        $pdo->beginTransaction();
+        
+        // Lấy thông tin đơn hàng hiện tại
+        $stmt = $pdo->prepare("SELECT * FROM Orders WHERE order_id = ?");
+        $stmt->execute([$orderId]);
+        $order = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if (!$order) {
+            echo json_encode(['status' => 'error', 'message' => 'Order not found']);
+            return;
+        }
+        
+        // Cập nhật trạng thái thanh toán
+        $stmt = $pdo->prepare("UPDATE Orders SET payment_status = ?, updated_at = NOW() WHERE order_id = ?");
+        $stmt->execute([$paymentStatus, $orderId]);
+        
+        // Thêm vào lịch sử đơn hàng
+        $stmt = $pdo->prepare("INSERT INTO Order_History (order_id, user_id, status, note) 
+                               VALUES (?, ?, ?, ?)");
+        $stmt->execute([
+            $orderId,
+            $_SESSION['admin_user_id'],
+            'payment_' . $paymentStatus,
+            'Cập nhật trạng thái thanh toán: ' . $note
+        ]);
+        
+        // Nếu yêu cầu cập nhật trạng thái đơn hàng khi thanh toán thành công
+        if ($updateOrderStatus && $paymentStatus === 'paid' && $order['status'] === 'pending') {
+            $stmt = $pdo->prepare("UPDATE Orders SET status = 'processing', updated_at = NOW() WHERE order_id = ?");
+            $stmt->execute([$orderId]);
+            
+            // Thêm vào lịch sử đơn hàng
+            $stmt = $pdo->prepare("INSERT INTO Order_History (order_id, user_id, status, note) 
+                                   VALUES (?, ?, 'processing', 'Tự động chuyển sang trạng thái đang xử lý sau khi thanh toán thành công')");
+            $stmt->execute([
+                $orderId,
+                $_SESSION['admin_user_id']
+            ]);
+        }
+        
+        $pdo->commit();
+        echo json_encode(['status' => 'success', 'message' => 'Payment status updated successfully']);
+    } catch (PDOException $e) {
+        $pdo->rollBack();
+        echo json_encode(['status' => 'error', 'message' => 'Database error: ' . $e->getMessage()]);
+    }
 }
