@@ -866,6 +866,13 @@ function handleProductVariants($pdo, $productId, $variants) {
             foreach ($variants['name'] as $key => $name) {
                 if (empty($name)) continue; // Skip empty variants
                 
+                // Xử lý SKU
+                $sku = null;
+                if (isset($variants['sku'][$key])) {
+                    $sku = trim($variants['sku'][$key]); // Đảm bảo loại bỏ khoảng trắng
+                    $sku = !empty($sku) ? $sku : null; // Nếu rỗng thì gán null
+                }
+                
                 // Tạo object thuộc tính
                 $attributesObj = [];
                 
@@ -928,7 +935,7 @@ function handleProductVariants($pdo, $productId, $variants) {
                 $stmt->execute([
                     $productId,
                     $name,
-                    isset($variants['sku'][$key]) ? $variants['sku'][$key] : null,
+                    $sku, // SKU đã được xử lý
                     isset($variants['price'][$key]) ? floatval($variants['price'][$key]) : 0,
                     isset($variants['sale_price'][$key]) && !empty($variants['sale_price'][$key]) ? 
                         floatval($variants['sale_price'][$key]) : null,
@@ -940,6 +947,13 @@ function handleProductVariants($pdo, $productId, $variants) {
             // Format: [{name: '...', sku: '...', ...}, {...}]
             foreach ($variants as $variant) {
                 if (!is_array($variant) || empty($variant['name'])) continue;
+                
+                // Xử lý SKU
+                $sku = null;
+                if (isset($variant['sku'])) {
+                    $sku = trim($variant['sku']); // Đảm bảo loại bỏ khoảng trắng
+                    $sku = !empty($sku) ? $sku : null; // Nếu rỗng thì gán null
+                }
                 
                 // Tạo object thuộc tính
                 $attributesObj = [];
@@ -1007,7 +1021,7 @@ function handleProductVariants($pdo, $productId, $variants) {
                 $stmt->execute([
                     $productId,
                     $variant['name'],
-                    $variant['sku'] ?? null,
+                    $sku, // SKU đã được xử lý
                     isset($variant['price']) ? floatval($variant['price']) : 0,
                     isset($variant['sale_price']) && !empty($variant['sale_price']) ? 
                         floatval($variant['sale_price']) : null,
