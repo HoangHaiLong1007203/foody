@@ -964,17 +964,7 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                     </div>
                                 </label>
                                 
-                                <!-- Momo -->
-                                <label class="payment-method-card" for="payment_momo">
-                                    <input type="radio" name="payment_method" id="payment_momo" class="payment-method-radio" value="momo">
-                                    <div class="payment-method-icon">
-                                        <img src="/assets/img/payment/momo.png" alt="MoMo">
-                                    </div>
-                                    <div class="payment-method-content">
-                                        <div class="payment-method-title">Thanh toán với Ví MoMo</div>
-                                        <div class="payment-method-description">Quét mã QR để thanh toán nhanh chóng</div>
-                                    </div>
-                                </label>
+                                
                             </div>
                         </div>
                     </div>
