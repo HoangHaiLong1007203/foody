@@ -32,7 +32,7 @@ try {
 }
 
 // Thiết lập tiêu đề trang
-$pageTitle = "Wistron - Mua sắm trực tuyến";
+$pageTitle = "Mua sắm trực tuyến";
 $pageJS = "/assets/js/pages/home.js";
 
 // Load header
@@ -72,9 +72,9 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
         --transition-normal: 0.3s;
         
         /* Typography */
-        --font-heading: 'Poppins', sans-serif;
-        --font-body: 'Roboto', sans-serif;
-        --font-alt: 'Montserrat', sans-serif;
+        --font-heading: 'Inter', 'SF Pro Display', -apple-system, sans-serif;
+        --font-body: 'SF Pro Text', 'Inter', -apple-system, sans-serif;
+        --font-alt: 'Plus Jakarta Sans', 'Inter', sans-serif;
         
         /* Border radius */
         --radius-sm: 6px;
@@ -1278,6 +1278,33 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
     .dark-theme .blog-meta,
     .dark-theme .feature-desc {
         color: #aaa;
+    }
+
+    /* Cải thiện font chữ cho các phần banner, promo, hero và section-title */
+    .promo-title, .promo-text, .promo-badge,
+    .section-title, .section-subtitle,
+    .hero-title, .hero-subtitle, .banner-title, .banner-subtitle {
+        font-family: 'Quicksand', 'Nunito', sans-serif;
+        letter-spacing: -0.2px;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+    
+    .promo-title, .section-title, .hero-title, .banner-title {
+        font-weight: 600; /* Giảm từ 700 xuống 600 để mềm mại hơn */
+        line-height: 1.4;
+    }
+    
+    .promo-text, .section-subtitle, .hero-subtitle, .banner-subtitle {
+        font-weight: 400;
+        line-height: 1.7; /* Tăng line-height để thoáng hơn */
+        opacity: 0.92; /* Tạo hiệu ứng mờ nhẹ cho text phụ */
+    }
+    
+    .promo-badge {
+        font-weight: 500; /* Giảm từ 600 xuống 500 */
+        text-transform: uppercase;
+        letter-spacing: 1px;
     }
 </style>
 

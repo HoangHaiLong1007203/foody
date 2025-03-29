@@ -4,7 +4,7 @@
         <nav class="navbar navbar-expand-lg py-2">
             <div class="container-fluid px-0">
                 <!-- Logo -->
-                <a class="navbar-brand" href="/">
+                <a class="navbar-brand brand-logo" href="/">
                     <?php 
                     // Get site settings from database
                     $siteName = "Wistron"; // Default site name
@@ -28,8 +28,15 @@
                         // Silently fail - use defaults
                     }
                     ?>
-                    <img src="<?php echo htmlspecialchars($siteLogoPath); ?>" alt="<?php echo htmlspecialchars($siteName); ?> Logo" height="40" class="d-inline-block align-text-top me-2">
-                    <span class="fw-bold text-primary"><?php echo htmlspecialchars($siteName); ?></span>
+                    <div class="logo-container">
+                        <div class="logo-image">
+                            <img src="<?php echo htmlspecialchars($siteLogoPath); ?>" alt="<?php echo htmlspecialchars($siteName); ?> Logo" class="img-fluid">
+                        </div>
+                        <div class="logo-text">
+                            <span class="logo-title"><?php echo htmlspecialchars($siteName); ?></span>
+                            <span class="logo-tagline">Tech Components</span>
+                        </div>
+                    </div>
                 </a>
                 
                 <!-- Mobile Toggle -->
@@ -583,6 +590,126 @@
     
     .dropdown-item.admin-link:hover {
         background-color: rgba(255, 193, 7, 0.1);
+    }
+    
+    /* Logo hiện đại hơn */
+    .brand-logo {
+        display: flex;
+        align-items: center;
+        padding: 0;
+        transition: all 0.3s ease;
+    }
+    
+    .brand-logo:hover {
+        transform: translateY(-2px);
+    }
+    
+    .logo-container {
+        display: flex;
+        align-items: center;
+    }
+    
+    .logo-image {
+        position: relative;
+        width: 42px;
+        height: 42px;
+        overflow: hidden;
+        margin-right: 12px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.2), rgba(var(--primary-rgb), 0.05));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 3px 10px rgba(var(--primary-rgb), 0.15);
+    }
+    
+    .logo-image img {
+        max-width: 85%;
+        max-height: 85%;
+        object-fit: contain;
+        transition: transform 0.4s;
+    }
+    
+    .brand-logo:hover .logo-image img {
+        transform: scale(1.1);
+    }
+    
+    /* Hiệu ứng đổ bóng cho logo */
+    .logo-image::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0));
+        z-index: 2;
+    }
+    
+    .logo-text {
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .logo-title {
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: #1a237e;
+        background: linear-gradient(45deg, #1a237e, #3949ab);
+        background-clip: text;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        letter-spacing: -0.5px;
+        line-height: 1.1;
+    }
+    
+    .logo-tagline {
+        font-size: 0.7rem;
+        color: #666;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        font-weight: 400;
+        opacity: 0.8;
+    }
+    
+    /* Responsive */
+    @media (max-width: 767.98px) {
+        .logo-image {
+            width: 36px;
+            height: 36px;
+        }
+        
+        .logo-title {
+            font-size: 1.1rem;
+        }
+        
+        .logo-tagline {
+            font-size: 0.6rem;
+        }
+    }
+    
+    @media (max-width: 374.98px) {
+        .logo-tagline {
+            display: none;
+        }
+    }
+    
+    /* Animation nền logo */
+    @keyframes gradientShift {
+        0% {
+            background-position: 0% 50%;
+        }
+        50% {
+            background-position: 100% 50%;
+        }
+        100% {
+            background-position: 0% 50%;
+        }
+    }
+    
+    .logo-image {
+        background-size: 200% 200%;
+        animation: gradientShift 3s ease infinite;
     }
 </style>
 
