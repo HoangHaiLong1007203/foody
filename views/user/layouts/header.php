@@ -326,7 +326,7 @@
 <body>
     <!-- Enhanced Preloader -->
 
-    <div class="preloader">
+    <!-- <div class="preloader">
         <div class="preloader-content">
             <div class="spinner-wave">
                 <div></div>
@@ -352,7 +352,7 @@
                 </div>
             </div>
         </div>
-    </div>
+    </div> -->
 
     <!-- Main content wrapper -->
     <div class="main-wrapper">
