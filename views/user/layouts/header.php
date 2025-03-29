@@ -31,7 +31,7 @@
     
     <title><?php echo htmlspecialchars($pageTitle); ?> | <?php echo htmlspecialchars($siteName); ?></title>
     
-    <!-- Favicon -->
+    <!-- Favicon - Sử dụng cùng logo từ SQL -->
     <link rel="icon" type="image/x-icon" href="<?php echo htmlspecialchars($siteLogoPath); ?>">
     <link rel="shortcut icon" href="<?php echo htmlspecialchars($siteLogoPath); ?>">
     <link rel="apple-touch-icon" href="<?php echo htmlspecialchars($siteLogoPath); ?>">
@@ -46,7 +46,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&family=Nunito:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -96,15 +96,29 @@
         }
         
         body {
-            font-family: 'Roboto', sans-serif;
+            font-family: 'Quicksand', sans-serif;
             background-color: var(--body-bg);
             color: var(--body-color);
             overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            letter-spacing: -0.1px;
         }
         
-        h1, h2, h3, h4, h5, h6 {
-            font-family: 'Poppins', sans-serif;
+        h1, h2, h3, h4, h5, h6, .section-title, .hero-title, .promo-title, .banner-title {
+            font-family: 'Nunito', sans-serif;
             font-weight: 600;
+            letter-spacing: -0.3px;
+            line-height: 1.4;
+        }
+        
+        /* Font mượt mà cho tất cả các tiêu đề và văn bản */
+        .promo-title, .promo-text, .promo-badge,
+        .section-title, .section-subtitle,
+        .hero-title, .hero-subtitle, .banner-title, .banner-subtitle {
+            font-family: 'Quicksand', 'Nunito', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
         
         .btn {
@@ -112,6 +126,8 @@
             padding: 0.5rem 1.25rem;
             border-radius: 0.375rem;
             transition: all 0.3s ease;
+            font-family: 'Quicksand', sans-serif;
+            letter-spacing: 0;
         }
         
         .btn-primary {
@@ -218,11 +234,98 @@
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
             z-index: 2;
         }
+        
+        /* CSS cho Font mượt mà */
+        .section-title, .promo-title, .hero-title, .banner-title {
+            font-weight: 600;
+            line-height: 1.3;
+            margin-bottom: 0.5rem;
+            position: relative;
+        }
+        
+        .section-subtitle, .promo-text, .hero-subtitle, .banner-subtitle {
+            font-weight: 400;
+            line-height: 1.7;
+            opacity: 0.9;
+            font-size: 1.05rem;
+        }
+        
+        /* Hiệu ứng smooth cho các element */
+        .btn, .card, .nav-link, .dropdown-item {
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        
+        /* Cải thiện navbar brand */
+        .navbar-brand {
+            font-family: 'Nunito', sans-serif;
+            font-weight: 700;
+            font-size: 1.6rem;
+            letter-spacing: -0.5px;
+        }
+        
+        /* Kích thước logo được tối ưu */
+        .preloader-logo {
+            height: 60px;
+            width: auto;
+            max-width: 180px;
+            object-fit: contain;
+            margin: 0 auto;
+            border-radius: 8px;
+            background-color: rgba(255,255,255,0.9);
+            padding: 5px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        /* Logo trong preloader */
+        .logo-preloader {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* Ảnh logo trong navbar */
+        .logo-image img {
+            width: auto;
+            height: 36px;
+            object-fit: contain;
+            vertical-align: middle;
+        }
+        
+        /* Responsive logo size */
+        @media (max-width: 576px) {
+            .preloader-logo {
+                height: 50px;
+                max-width: 150px;
+            }
+            
+            .logo-image img {
+                height: 30px;
+            }
+        }
+        
+        @media (min-width: 992px) {
+            .logo-image img {
+                height: 40px;
+            }
+        }
+        
+        /* Hiệu ứng nổi cho logo */
+        .logo-image img, .preloader-logo {
+            transition: all 0.3s ease;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+        }
+        
+        .logo-image:hover img {
+            transform: translateY(-2px);
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15));
+        }
     </style>
 </head>
 
 <body>
     <!-- Enhanced Preloader -->
+
     <div class="preloader">
         <div class="preloader-content">
             <div class="spinner-wave">
@@ -233,7 +336,7 @@
                 <div></div>
             </div>
             <div class="logo-preloader mt-4">
-                <img src="/assets/img/logo.png" alt="WebSaler Logo" height="40">
+                <img src="<?php echo htmlspecialchars($siteLogoPath); ?>" alt="<?php echo htmlspecialchars($siteName); ?> Logo" class="preloader-logo">
                 <div class="loading-text mt-2">
                     <span>Đ</span>
                     <span>a</span>

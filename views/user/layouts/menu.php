@@ -61,9 +61,9 @@
                                         echo '</div>';
                                         
                                         // Nút xem tất cả ở dưới cùng
-                                        echo '<div class="view-all-categories">';
-                                        echo '<a href="/views/user/pages/products.php" class="btn-view-all">Xem tất cả danh mục <i class="bx bx-right-arrow-alt"></i></a>';
-                                        echo '</div>';
+                                        // echo '<div class="view-all-categories">';
+                                        // echo '<a href="/views/user/pages/products.php" class="btn-view-all">Xem tất cả danh mục <i class="bx bx-right-arrow-alt"></i></a>';
+                                        // echo '</div>';
                                         
                                     } catch (Exception $e) {
                                         echo '<div class="text-center py-4">Không thể tải danh mục. Vui lòng thử lại sau.</div>';
@@ -700,15 +700,15 @@ document.addEventListener('DOMContentLoaded', function() {
     
     /* Danh mục đặc biệt */
     .mega-item-sale .mega-link {
-        color: #f44336;
+        /* color:rgb(13, 13, 13); */
     }
     
     .mega-item-new .mega-link {
-        color: #4caf50;
+        /* color: #4caf50; */
     }
     
     .mega-item-blog .mega-link {
-        color: #ff9800;
+        /* color: #ff9800; */
     }
     
     /* Danh mục con trong dropdown */
