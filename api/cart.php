@@ -93,10 +93,23 @@ try {
                 ");
                 $stmt->execute([$newQuantity, $existingItem['cart_id']]);
                 
+                // Lấy tổng số sản phẩm trong giỏ hàng
+                $stmt = $pdo->prepare("
+                    SELECT COUNT(*) as item_count, SUM(quantity) as total_quantity 
+                    FROM Cart 
+                    WHERE user_id = ?
+                ");
+                $stmt->execute([$userId]);
+                $cartInfo = $stmt->fetch(PDO::FETCH_ASSOC);
+                
                 echo json_encode([
                     'success' => true,
                     'message' => 'Đã cập nhật số lượng sản phẩm trong giỏ hàng',
-                    'quantity' => $newQuantity
+                    'quantity' => $newQuantity,
+                    'cart_id' => $existingItem['cart_id'],
+                    'is_new_item' => false,
+                    'cart_count' => (int)$cartInfo['item_count'] ?: 0,
+                    'total_quantity' => (int)$cartInfo['total_quantity'] ?: 0
                 ]);
             } else {
                 // Thêm mới vào giỏ hàng
@@ -113,11 +126,23 @@ try {
                 
                 $cartId = $pdo->lastInsertId();
                 
+                // Lấy tổng số sản phẩm trong giỏ hàng
+                $stmt = $pdo->prepare("
+                    SELECT COUNT(*) as item_count, SUM(quantity) as total_quantity 
+                    FROM Cart 
+                    WHERE user_id = ?
+                ");
+                $stmt->execute([$userId]);
+                $cartInfo = $stmt->fetch(PDO::FETCH_ASSOC);
+                
                 echo json_encode([
                     'success' => true,
                     'message' => 'Đã thêm sản phẩm vào giỏ hàng',
                     'cart_id' => $cartId,
-                    'quantity' => $quantity
+                    'quantity' => $quantity,
+                    'is_new_item' => true,
+                    'cart_count' => (int)$cartInfo['item_count'] ?: 0,
+                    'total_quantity' => (int)$cartInfo['total_quantity'] ?: 0
                 ]);
             }
         } else if ($action === 'update') {

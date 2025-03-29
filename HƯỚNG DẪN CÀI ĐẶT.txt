@@ -1,0 +1,7 @@
+Tải xampp 8.2.12
+trong C:/xampp , xóa và thay đổi các file trong htdocs cũ thành các file mới tải
+cài file sql 
+
+
+tài khoản admin: admin
+mật khẩu :password

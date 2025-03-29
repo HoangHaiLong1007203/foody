@@ -41,7 +41,7 @@ try {
     
     // Lấy thông tin giỏ hàng với trọng lượng sản phẩm
     $stmt = $pdo->prepare("
-        SELECT 
+        SELECT DISTINCT
             c.cart_id,
             c.product_id,
             c.variant_id,
@@ -1019,7 +1019,7 @@ if (isset($_SESSION['payment_failed']) && $_SESSION['payment_failed']) {
                                                         <input type="hidden" name="product_id" value="<?php echo $item['product_id']; ?>">
                                                         <button type="submit" class="btn-save-for-later">
                                                             <i class="bx bx-bookmark"></i> Lưu vào yêu thích
-                                                    </button>
+                                                        </button>
                                                     </form>
                                                 </td>
                                                 
@@ -1644,7 +1644,50 @@ document.addEventListener('DOMContentLoaded', function() {
         if (icon) icon.style.transform = 'scale(1)';
     });
     
-    // Cập nhật tổng tiền (client-side)
+    // Kiểm tra và xử lý trùng lặp sản phẩm trong giỏ hàng
+    function removeDuplicateCartItems() {
+        // Sử dụng cart_id làm định danh duy nhất thay vì dựa vào tên sản phẩm
+        const seenCartIds = new Set();
+        const cartItems = document.querySelectorAll('.cart-item');
+        
+        cartItems.forEach(item => {
+            // Lấy cart_id từ input hidden trong form
+            const cartIdInput = item.querySelector('input[name="cart_id"]');
+            if (cartIdInput) {
+                const cartId = cartIdInput.value;
+                
+                if (seenCartIds.has(cartId)) {
+                    // Đây là bản sao, xóa nó
+                    item.remove();
+                } else {
+                    // Lần xuất hiện đầu tiên, giữ lại
+                    seenCartIds.add(cartId);
+                }
+            }
+        });
+        
+        // Cập nhật số lượng sản phẩm trong giỏ hàng sau khi xóa trùng lặp
+        const remainingItems = document.querySelectorAll('.cart-item').length;
+        const totalQuantity = Array.from(document.querySelectorAll('.cart-item .quantity-input'))
+            .reduce((sum, input) => sum + parseInt(input.value || 0), 0);
+            
+        // Cập nhật tiêu đề giỏ hàng
+        const cartHeader = document.querySelector('.cart-header h5');
+        if (cartHeader) {
+            cartHeader.innerHTML = `<i class="bx bx-cart me-2"></i> Sản phẩm (${totalQuantity})`;
+        }
+        
+        // Cập nhật tổng số lượng trong phần tóm tắt
+        const subtotalLabel = document.querySelector('.card-body .d-flex:first-child span:first-child');
+        if (subtotalLabel) {
+            subtotalLabel.textContent = `Tạm tính (${totalQuantity} sản phẩm):`;
+        }
+        
+        // Ghi log để kiểm tra
+        console.log(`Removed duplicates. Remaining items: ${remainingItems}, Total quantity: ${totalQuantity}`);
+    }
+    
+    // Cải thiện hàm cập nhật tổng giỏ hàng
     function updateCartTotal() {
         const cartItems = document.querySelectorAll('.cart-item:not(.removing)');
         let subtotal = 0;
@@ -1698,6 +1741,8 @@ document.addEventListener('DOMContentLoaded', function() {
         
         // Cập nhật số lượng trong navbar
         updateCartBadge(totalItems);
+        
+        console.log(`Updated cart totals. Subtotal: ${subtotal}, Total: ${total}, Items: ${totalItems}`);
     }
     
     // Cập nhật badge số lượng sản phẩm trong giỏ hàng trên navbar
@@ -1749,6 +1794,12 @@ document.addEventListener('DOMContentLoaded', function() {
         item.style.animation = 'fadeIn 0.3s ease-out forwards';
         item.style.animationDelay = `${index * 0.05}s`;
     });
+    
+    // Kiểm tra và xử lý trùng lặp sản phẩm trong giỏ hàng
+    removeDuplicateCartItems();
+    
+    // Update cart totals after removing duplicates
+    updateCartTotal();
 });
 </script>
 
