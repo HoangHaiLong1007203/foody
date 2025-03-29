@@ -3,6 +3,82 @@ session_start();
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
+// Thêm endpoint xử lý Ajax
+if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
+    try {
+        $pdo = require_once __DIR__ . '/../../../config/database.php';
+        
+        // Xử lý xóa sản phẩm qua Ajax
+        if (isset($_POST['action']) && $_POST['action'] === 'remove_item') {
+            $cartId = isset($_POST['cart_id']) ? intval($_POST['cart_id']) : 0;
+            $userId = $_SESSION['user_id'] ?? 0;
+            
+            // Kiểm tra xem cart_id và user_id có hợp lệ không
+            if ($cartId <= 0 || $userId <= 0) {
+                echo json_encode(['success' => false, 'message' => 'ID giỏ hàng không hợp lệ']);
+                exit;
+            }
+            
+            // Thực hiện xóa sản phẩm
+            $stmt = $pdo->prepare("DELETE FROM Cart WHERE cart_id = ? AND user_id = ?");
+            $result = $stmt->execute([$cartId, $userId]);
+            
+            if ($result) {
+                // Cập nhật số lượng sản phẩm trong session
+                $stmt = $pdo->prepare("SELECT COUNT(*) as count, SUM(quantity) as total FROM Cart WHERE user_id = ?");
+                $stmt->execute([$userId]);
+                $cart = $stmt->fetch(PDO::FETCH_ASSOC);
+                
+                $_SESSION['cart_count'] = $cart['total'] ?? 0;
+                
+                // Tính lại tổng giỏ hàng
+                $stmt = $pdo->prepare("
+                    SELECT 
+                        SUM(CASE
+                            WHEN c.variant_id IS NOT NULL THEN 
+                                IF(pv.sale_price > 0, pv.sale_price, pv.price) * c.quantity
+                            ELSE
+                                IF(p.sale_price > 0, p.sale_price, p.price) * c.quantity
+                        END) as subtotal
+                    FROM Cart c
+                    JOIN Products p ON c.product_id = p.product_id
+                    LEFT JOIN Product_Variants pv ON c.variant_id = pv.variant_id
+                    WHERE c.user_id = ?
+                ");
+                $stmt->execute([$userId]);
+                $result = $stmt->fetch(PDO::FETCH_ASSOC);
+                
+                $subtotal = $result['subtotal'] ?? 0;
+                $shippingFee = $_SESSION['shipping_fee'] ?? 0;
+                $couponDiscount = $_SESSION['coupon_discount'] ?? 0;
+                $total = $subtotal + $shippingFee - $couponDiscount;
+                
+                $_SESSION['cart_subtotal'] = $subtotal;
+                $_SESSION['cart_total'] = $total;
+                
+                echo json_encode([
+                    'success' => true, 
+                    'message' => 'Đã xóa sản phẩm khỏi giỏ hàng',
+                    'cart_count' => $_SESSION['cart_count'],
+                    'subtotal' => $subtotal,
+                    'shipping_fee' => $shippingFee,
+                    'discount' => $couponDiscount,
+                    'total' => $total
+                ]);
+            } else {
+                echo json_encode(['success' => false, 'message' => 'Không thể xóa sản phẩm']);
+            }
+            exit;
+        }
+        
+        // Endpoint Ajax khác có thể thêm ở đây...
+        
+    } catch (PDOException $e) {
+        echo json_encode(['success' => false, 'message' => 'Lỗi server: ' . $e->getMessage()]);
+        exit;
+    }
+}
+
 try {
     $pdo = require_once __DIR__ . '/../../../config/database.php';
     
@@ -1367,31 +1443,129 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
     
-    // Thêm hiệu ứng và xử lý xóa sản phẩm
+    // Thay thế hàm removeCartItem để sử dụng Ajax
     function removeCartItem(form, cartId) {
         const cartItem = document.getElementById(`cart-item-${cartId}`);
         
-        // Thêm hiệu ứng xóa
+        // Hiệu ứng xóa (vẫn giữ lại hiệu ứng UI nhưng không submit form)
         if (cartItem) {
             cartItem.classList.add('removing');
             
             // Hiệu ứng fade out
             cartItem.style.transition = 'all 0.3s ease';
             cartItem.style.opacity = '0';
+            cartItem.style.height = cartItem.offsetHeight + 'px';
+            setTimeout(() => {
             cartItem.style.height = '0';
+                cartItem.style.padding = '0';
+                cartItem.style.margin = '0';
             cartItem.style.overflow = 'hidden';
-            
-            // Cập nhật tổng tiền ngay lập tức (client-side)
-            updateCartTotal();
-            
-            // Hiển thị thông báo
-            showToast('Sản phẩm đã được xóa khỏi giỏ hàng', 'success');
+            }, 300);
         }
         
-        // Vẫn gửi form để xử lý phía server
-        return true;
+        // Tạo object FormData từ form
+        const formData = new FormData();
+        formData.append('action', 'remove_item');
+        formData.append('cart_id', cartId);
+        
+        // Gửi Ajax request
+        fetch(window.location.href, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Xóa hoàn toàn phần tử sau khi hiệu ứng kết thúc
+                setTimeout(() => {
+                    if (cartItem) cartItem.remove();
+                    
+                    // Cập nhật UI
+                    updateCartUIFromResponse(data);
+                    
+                    // Kiểm tra nếu giỏ hàng trống
+                    if (data.cart_count <= 0) {
+                        // Chuyển hướng để hiển thị giỏ hàng trống
+        setTimeout(() => {
+                            window.location.reload();
+                        }, 500);
+                    }
+                    
+                    // Hiển thị thông báo thành công
+                    showToast(data.message, 'success');
+                }, 500);
+                } else {
+                // Khôi phục phần tử nếu có lỗi
+                if (cartItem) {
+                    cartItem.classList.remove('removing');
+                    cartItem.style.opacity = '1';
+                    cartItem.style.height = 'auto';
+                }
+                showToast(data.message || 'Không thể xóa sản phẩm', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            // Khôi phục phần tử nếu có lỗi
+            if (cartItem) {
+                cartItem.classList.remove('removing');
+                cartItem.style.opacity = '1';
+                cartItem.style.height = 'auto';
+            }
+            showToast('Lỗi kết nối, vui lòng thử lại', 'error');
+        });
+        
+        // Chặn hành vi mặc định của form
+        return false;
     }
     window.removeCartItem = removeCartItem;
+    
+    // Hàm mới để cập nhật UI từ phản hồi Ajax
+    function updateCartUIFromResponse(data) {
+        // Cập nhật số lượng sản phẩm trong badge
+        updateCartBadge(data.cart_count);
+        
+        // Cập nhật tạm tính
+        const subtotalElement = document.querySelector('.card-body .d-flex:first-child .fw-semibold');
+        if (subtotalElement) {
+            subtotalElement.innerHTML = `${formatCurrency(data.subtotal)}₫`;
+            
+            // Cập nhật label với số lượng sản phẩm
+            const subtotalLabelElement = subtotalElement.closest('.d-flex').querySelector('span:first-child');
+            if (subtotalLabelElement) {
+                subtotalLabelElement.textContent = `Tạm tính (${data.cart_count} sản phẩm):`;
+            }
+        }
+        
+        // Cập nhật phí vận chuyển
+        const shippingFeeElement = document.querySelector('.d-flex:nth-child(2) .fw-semibold');
+        if (shippingFeeElement) {
+            shippingFeeElement.textContent = `${formatCurrency(data.shipping_fee)}₫`;
+        }
+        
+        // Cập nhật giảm giá nếu có
+        if (data.discount > 0) {
+        const discountElement = document.querySelector('.d-flex.text-danger span:last-child');
+        if (discountElement) {
+                discountElement.textContent = `-${formatCurrency(data.discount)}₫`;
+            }
+        }
+        
+        // Cập nhật tổng cộng
+        const totalElement = document.querySelector('.fw-bold.pt-3 .h5');
+        if (totalElement) {
+            totalElement.textContent = `${formatCurrency(data.total)}₫`;
+        }
+        
+        // Cập nhật tiêu đề giỏ hàng
+        const cartHeader = document.querySelector('.cart-header h5');
+        if (cartHeader) {
+            cartHeader.innerHTML = `<i class="bx bx-cart me-2"></i> Sản phẩm (${data.cart_count})`;
+        }
+    }
     
     // Hàm để xử lý animation khi submit form
     function submitWithAnimation(form, cartId) {
@@ -1406,7 +1580,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 itemTotalElement.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i>';
                 
                 // Cập nhật lại sau một thời gian nếu server không phản hồi
-                setTimeout(() => {
+            setTimeout(() => {
                     if (cartItem.classList.contains('updating')) {
                         itemTotalElement.innerHTML = currentText;
                         cartItem.classList.remove('updating');
@@ -1678,9 +1852,9 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         
         // Cập nhật tổng số lượng trong phần tóm tắt
-        const subtotalLabel = document.querySelector('.card-body .d-flex:first-child span:first-child');
-        if (subtotalLabel) {
-            subtotalLabel.textContent = `Tạm tính (${totalQuantity} sản phẩm):`;
+        const subtotalLabelElement = document.querySelector('.card-body .d-flex:first-child span:first-child');
+        if (subtotalLabelElement) {
+            subtotalLabelElement.textContent = `Tạm tính (${totalQuantity} sản phẩm):`;
         }
         
         // Ghi log để kiểm tra
