@@ -42,9 +42,18 @@ try {
         SELECT oi.*, 
                p.slug as product_slug,
                (SELECT pi.image_url FROM Product_Images pi 
-                WHERE pi.product_id = oi.product_id AND
-                      (oi.variant_id IS NULL OR pi.variant_id = oi.variant_id) AND
-                      pi.is_primary = 1
+                WHERE pi.product_id = oi.product_id AND 
+                      (
+                        (oi.variant_id IS NOT NULL AND pi.variant_id = oi.variant_id) OR 
+                        (oi.variant_id IS NULL AND pi.is_primary = 1) OR
+                        (pi.is_primary = 1)
+                      )
+                ORDER BY 
+                    CASE 
+                        WHEN oi.variant_id IS NOT NULL AND pi.variant_id = oi.variant_id THEN 1
+                        WHEN pi.is_primary = 1 THEN 2
+                        ELSE 3
+                    END
                 LIMIT 1) as image_url
         FROM Order_Items oi
         LEFT JOIN Products p ON oi.product_id = p.product_id
@@ -928,7 +937,9 @@ $paymentStatusInfo = getPaymentStatusLabel($order['payment_status']);
                                     <td>
                                         <div class="item-img">
                                             <?php if (!empty($item['image_url'])): ?>
-                                                <img src="<?php echo htmlspecialchars($item['image_url']); ?>" alt="<?php echo htmlspecialchars($item['product_name']); ?>">
+                                                <img src="<?php echo htmlspecialchars($item['image_url']); ?>" 
+                                                     alt="<?php echo htmlspecialchars($item['product_name']); ?>"
+                                                     onerror="this.onerror=null; this.src='/assets/img/no-image.png';">
                                             <?php else: ?>
                                                 <div class="d-flex align-items-center justify-content-center h-100 bg-light">
                                                     <i class="bx bx-image text-muted" style="font-size: 1.5rem;"></i>
