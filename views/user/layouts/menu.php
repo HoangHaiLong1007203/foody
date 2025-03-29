@@ -15,345 +15,71 @@
                     <!-- Tất cả danh mục linh kiện -->
                     <li class="mega-item has-dropdown">
                         <a href="/views/user/pages/products.php" class="mega-link">
-                            <i class="bx bx-chip"></i>
+                            <i class="bx bx-category"></i>
                             <span>Danh mục</span>
                             <i class="bx bx-chevron-down dropdown-icon"></i>
                         </a>
                         
                         <div class="mega-dropdown mega-dropdown-large">
                             <div class="mega-dropdown-inner">
-                                <div class="mega-featured">
-                                    <h4>Linh kiện Wistron</h4>
-                                    <p>Khám phá toàn bộ linh kiện chất lượng cao</p>
-                                    <a href="/views/user/pages/products.php" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>
-                                </div>
-                                
-                                <div class="mega-categories-grid">
-                                    <div class="row g-3">
-                                        <!-- CPU -->
-                                        <div class="col-md-3 col-sm-6">
-                                            <div class="category-card">
-                                                <div class="category-img">
-                                                    <div class="category-icon"><i class="bx bx-microchip"></i></div>
-                                                </div>
-                                                <div class="category-info">
-                                                    <h5>CPU</h5>
-                                                    <ul class="category-subs">
-                                                        <li><a href="/views/user/pages/products.php?category=cpu-intel">Intel</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=cpu-amd">AMD</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=cpu-server">Server</a></li>
-                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=cpu">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
-                                                    </ul>
-                                                </div>
-                                                <a href="/views/user/pages/products.php?category=cpu" class="category-link"></a>
-                                            </div>
-                                        </div>
-
-                                        <!-- Mainboard -->
-                                        <div class="col-md-3 col-sm-6">
-                                            <div class="category-card">
-                                                <div class="category-img">
-                                                    <div class="category-icon"><i class="bx bx-desktop"></i></div>
-                                                </div>
-                                                <div class="category-info">
-                                                    <h5>Mainboard</h5>
-                                                    <ul class="category-subs">
-                                                        <li><a href="/views/user/pages/products.php?category=mainboard-intel">Socket Intel</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=mainboard-amd">Socket AMD</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=mainboard-server">Server</a></li>
-                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=mainboard">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
-                                                    </ul>
-                                                </div>
-                                                <a href="/views/user/pages/products.php?category=mainboard" class="category-link"></a>
-                                            </div>
-                                        </div>
-
-                                        <!-- RAM -->
-                                        <div class="col-md-3 col-sm-6">
-                                            <div class="category-card">
-                                                <div class="category-img">
-                                                    <div class="category-icon"><i class="bx bx-memory-card"></i></div>
-                                                </div>
-                                                <div class="category-info">
-                                                    <h5>RAM</h5>
-                                                    <ul class="category-subs">
-                                                        <li><a href="/views/user/pages/products.php?category=ram-ddr4">DDR4</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=ram-ddr5">DDR5</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=ram-server">Server</a></li>
-                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=ram">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
-                                                    </ul>
-                                                </div>
-                                                <a href="/views/user/pages/products.php?category=ram" class="category-link"></a>
-                                            </div>
-                                        </div>
-
-                                        <!-- GPU -->
-                                        <div class="col-md-3 col-sm-6">
-                                            <div class="category-card">
-                                                <div class="category-img">
-                                                    <div class="category-icon"><i class="bx bx-card"></i></div>
-                                                </div>
-                                                <div class="category-info">
-                                                    <h5>GPU</h5>
-                                                    <ul class="category-subs">
-                                                        <li><a href="/views/user/pages/products.php?category=gpu-nvidia">NVIDIA</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=gpu-amd">AMD</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=gpu-workstation">Workstation</a></li>
-                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=gpu">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
-                                                    </ul>
-                                                </div>
-                                                <a href="/views/user/pages/products.php?category=gpu" class="category-link"></a>
-                                            </div>
-                                        </div>
-
-                                        <!-- Lưu trữ -->
-                                        <div class="col-md-3 col-sm-6">
-                                            <div class="category-card">
-                                                <div class="category-img">
-                                                    <div class="category-icon"><i class="bx bx-hdd"></i></div>
-                                                </div>
-                                                <div class="category-info">
-                                                    <h5>Lưu trữ</h5>
-                                                    <ul class="category-subs">
-                                                        <li><a href="/views/user/pages/products.php?category=ssd-nvme">SSD NVMe</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=ssd-sata">SSD SATA</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=hdd">HDD</a></li>
-                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=storage">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
-                                                    </ul>
-                                                </div>
-                                                <a href="/views/user/pages/products.php?category=storage" class="category-link"></a>
-                                            </div>
-                                        </div>
-
-                                        <!-- Server -->
-                                        <div class="col-md-3 col-sm-6">
-                                            <div class="category-card">
-                                                <div class="category-img">
-                                                    <div class="category-icon"><i class="bx bx-server"></i></div>
-                                                </div>
-                                                <div class="category-info">
-                                                    <h5>Server</h5>
-                                                    <ul class="category-subs">
-                                                        <li><a href="/views/user/pages/products.php?category=server-cpu">CPU Server</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=server-ram">RAM Server</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=server-storage">Lưu trữ Server</a></li>
-                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=server-parts">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
-                                                    </ul>
-                                                </div>
-                                                <a href="/views/user/pages/products.php?category=server-parts" class="category-link"></a>
-                                            </div>
-                                        </div>
-
-                                        <!-- Cooling -->
-                                        <div class="col-md-3 col-sm-6">
-                                            <div class="category-card">
-                                                <div class="category-img">
-                                                    <div class="category-icon"><i class="bx bx-wind"></i></div>
-                                                </div>
-                                                <div class="category-info">
-                                                    <h5>Tản nhiệt</h5>
-                                                    <ul class="category-subs">
-                                                        <li><a href="/views/user/pages/products.php?category=air-cooling">Tản khí</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=liquid-cooling">Tản nước</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=cooling-fans">Quạt tản nhiệt</a></li>
-                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=cooling">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
-                                                    </ul>
-                                                </div>
-                                                <a href="/views/user/pages/products.php?category=cooling" class="category-link"></a>
-                                            </div>
-                                        </div>
-
-                                        <!-- PSU -->
-                                        <div class="col-md-3 col-sm-6">
-                                            <div class="category-card">
-                                                <div class="category-img">
-                                                    <div class="category-icon"><i class="bx bx-power-off"></i></div>
-                                                </div>
-                                                <div class="category-info">
-                                                    <h5>Nguồn máy tính</h5>
-                                                    <ul class="category-subs">
-                                                        <li><a href="/views/user/pages/products.php?category=psu-modular">Full Modular</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=psu-semi">Semi Modular</a></li>
-                                                        <li><a href="/views/user/pages/products.php?category=psu-server">Server</a></li>
-                                                        <li class="more-link"><a href="/views/user/pages/products.php?category=psu">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a></li>
-                                                    </ul>
-                                                </div>
-                                                <a href="/views/user/pages/products.php?category=psu" class="category-link"></a>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                                <?php
+                                // Kết nối đến cơ sở dữ liệu - giả sử $pdo đã được khởi tạo
+                                if (isset($pdo) && $pdo) {
+                                    try {
+                                        // Lấy các danh mục chính (parent_id IS NULL)
+                                        $stmt = $pdo->prepare("
+                                            SELECT category_id, name, slug, image_url 
+                                            FROM Categories 
+                                            WHERE status = 'active' AND parent_id IS NULL AND deleted_at IS NULL 
+                                            ORDER BY position ASC, name ASC
+                                            LIMIT 16
+                                        ");
+                                        $stmt->execute();
+                                        $mainCategories = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                                        
+                                        echo '<div class="compact-category-grid">';
+                                        
+                                        // Hiển thị từng danh mục với thiết kế tối giản
+                                        foreach ($mainCategories as $category) {
+                                            echo '<a href="/views/user/pages/products.php?category=' . htmlspecialchars($category['slug']) . '" class="compact-category-item">';
+                                            
+                                            // Hiển thị icon hoặc hình ảnh
+                                            if (!empty($category['image_url'])) {
+                                                echo '<div class="compact-category-icon has-image">';
+                                                echo '<img src="' . htmlspecialchars($category['image_url']) . '" alt="' . htmlspecialchars($category['name']) . '" loading="lazy">';
+                                                echo '</div>';
+                                            } else {
+                                                echo '<div class="compact-category-icon">';
+                                                echo '<i class="bx bx-category-alt"></i>';
+                                                echo '</div>';
+                                            }
+                                            
+                                            echo '<span>' . htmlspecialchars($category['name']) . '</span>';
+                                            echo '</a>';
+                                        }
+                                        
+                                        echo '</div>';
+                                        
+                                        // Nút xem tất cả ở dưới cùng
+                                        echo '<div class="view-all-categories">';
+                                        echo '<a href="/views/user/pages/products.php" class="btn-view-all">Xem tất cả danh mục <i class="bx bx-right-arrow-alt"></i></a>';
+                                        echo '</div>';
+                                        
+                                    } catch (Exception $e) {
+                                        echo '<div class="text-center py-4">Không thể tải danh mục. Vui lòng thử lại sau.</div>';
+                                    }
+                                } else {
+                                    echo '<div class="text-center py-4">Không thể kết nối đến cơ sở dữ liệu.</div>';
+                                }
+                                ?>
                             </div>
                         </div>
                     </li>
                     
-                    <!-- Linh kiện cho Intel -->
-                    <li class="mega-item has-dropdown">
-                        <a href="/views/user/pages/products.php?category=intel-components" class="mega-link">
-                            <span>Intel</span>
-                            <i class="bx bx-chevron-down dropdown-icon"></i>
-                        </a>
-                        
-                        <div class="mega-dropdown">
-                            <div class="mega-dropdown-inner">
-                                <div class="mega-featured">
-                                    <h4>Linh kiện Intel</h4>
-                                    <p>Các linh kiện tương thích với hệ sinh thái Intel</p>
-                                    <a href="/views/user/pages/products.php?category=intel-components" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>
-                                </div>
-                                
-                                <div class="mega-subcategories">
-                                    <div class="row g-3">
-                                        <div class="col-md-4">
-                                            <a href="/views/user/pages/products.php?category=cpu-intel" class="mega-subcat-item">
-                                                <div class="mega-subcat-icon">
-                                                    <i class="bx bx-microchip"></i>
-                                                </div>
-                                                <div class="mega-subcat-info">
-                                                    <h5>CPU Intel</h5>
-                                                    <span>Core i3/i5/i7/i9</span>
-                                                </div>
-                                            </a>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <a href="/views/user/pages/products.php?category=mainboard-intel" class="mega-subcat-item">
-                                                <div class="mega-subcat-icon">
-                                                    <i class="bx bx-desktop"></i>
-                                                </div>
-                                                <div class="mega-subcat-info">
-                                                    <h5>Mainboard Intel</h5>
-                                                    <span>LGA 1700/1200/1151</span>
-                                                </div>
-                                            </a>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <a href="/views/user/pages/products.php?category=intel-server" class="mega-subcat-item">
-                                                <div class="mega-subcat-icon">
-                                                    <i class="bx bx-server"></i>
-                                                </div>
-                                                <div class="mega-subcat-info">
-                                                    <h5>Server Intel</h5>
-                                                    <span>Xeon Processors</span>
-                                                </div>
-                                            </a>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </li>
+                   
                     
-                    <!-- Linh kiện cho AMD -->
-                    <li class="mega-item has-dropdown">
-                        <a href="/views/user/pages/products.php?category=amd-components" class="mega-link">
-                            <span>AMD</span>
-                            <i class="bx bx-chevron-down dropdown-icon"></i>
-                        </a>
-                        
-                        <div class="mega-dropdown">
-                            <div class="mega-dropdown-inner">
-                                <div class="mega-featured">
-                                    <h4>Linh kiện AMD</h4>
-                                    <p>Các linh kiện tương thích với hệ sinh thái AMD</p>
-                                    <a href="/views/user/pages/products.php?category=amd-components" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>
-                                </div>
-                                
-                                <div class="mega-subcategories">
-                                    <div class="row g-3">
-                                        <div class="col-md-4">
-                                            <a href="/views/user/pages/products.php?category=cpu-amd" class="mega-subcat-item">
-                                                <div class="mega-subcat-icon">
-                                                    <i class="bx bx-microchip"></i>
-                                                </div>
-                                                <div class="mega-subcat-info">
-                                                    <h5>CPU AMD</h5>
-                                                    <span>Ryzen 5/7/9</span>
-                                                </div>
-                                            </a>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <a href="/views/user/pages/products.php?category=mainboard-amd" class="mega-subcat-item">
-                                                <div class="mega-subcat-icon">
-                                                    <i class="bx bx-desktop"></i>
-                                                </div>
-                                                <div class="mega-subcat-info">
-                                                    <h5>Mainboard AMD</h5>
-                                                    <span>AM4/AM5</span>
-                                                </div>
-                                            </a>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <a href="/views/user/pages/products.php?category=gpu-amd" class="mega-subcat-item">
-                                                <div class="mega-subcat-icon">
-                                                    <i class="bx bx-card"></i>
-                                                </div>
-                                                <div class="mega-subcat-info">
-                                                    <h5>GPU AMD</h5>
-                                                    <span>Radeon Series</span>
-                                                </div>
-                                            </a>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </li>
                     
-                    <!-- Enterprise -->
-                    <li class="mega-item has-dropdown">
-                        <a href="/views/user/pages/products.php?category=enterprise" class="mega-link">
-                            <span>Enterprise</span>
-                            <i class="bx bx-chevron-down dropdown-icon"></i>
-                        </a>
-                        
-                        <div class="mega-dropdown">
-                            <div class="mega-dropdown-inner">
-                                <div class="mega-featured">
-                                    <h4>Giải pháp doanh nghiệp</h4>
-                                    <p>Linh kiện chuyên dụng cho máy chủ và doanh nghiệp</p>
-                                    <a href="/views/user/pages/products.php?category=enterprise" class="btn btn-sm btn-gradient mt-2">Xem tất cả</a>
-                                </div>
-                                
-                                <div class="mega-subcategories">
-                                    <div class="row g-3">
-                                        <div class="col-md-4">
-                                            <a href="/views/user/pages/products.php?category=server-cpu" class="mega-subcat-item">
-                                                <div class="mega-subcat-icon">
-                                                    <i class="bx bx-server"></i>
-                                                </div>
-                                                <div class="mega-subcat-info">
-                                                    <h5>CPU Server</h5>
-                                                    <span>Xeon & EPYC</span>
-                                                </div>
-                                            </a>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <a href="/views/user/pages/products.php?category=server-storage" class="mega-subcat-item">
-                                                <div class="mega-subcat-icon">
-                                                    <i class="bx bx-hdd"></i>
-                                                </div>
-                                                <div class="mega-subcat-info">
-                                                    <h5>Lưu trữ Server</h5>
-                                                    <span>SSD & HDD Enterprise</span>
-                                                </div>
-                                            </a>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <a href="/views/user/pages/products.php?category=server-parts" class="mega-subcat-item">
-                                                <div class="mega-subcat-icon">
-                                                    <i class="bx bx-cabinet"></i>
-                                                </div>
-                                                <div class="mega-subcat-info">
-                                                    <h5>Phụ kiện Server</h5>
-                                                    <span>Linh kiện khác</span>
-                                                </div>
-                                            </a>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </li>
+                   
                             
                     <!-- Special links -->
                     <li class="mega-item mega-item-sale">
@@ -457,36 +183,49 @@
                 
                 <div id="collapseAllCategories" class="collapse" aria-labelledby="headingAllCategories" data-bs-parent="#mobileCategoriesAccordion">
                     <div class="mobile-subcategories">
-                    <?php
-                    if (isset($pdo) && $pdo) {
-                        try {
-                            $stmt = $pdo->prepare("
-                                SELECT c.category_id, c.name, c.slug, c.image_url 
-                                FROM Categories c
-                                WHERE c.status = 'active' AND c.parent_id IS NULL AND c.deleted_at IS NULL
-                                ORDER BY c.position ASC, c.name ASC
-                            ");
-                            $stmt->execute();
-                            $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
-                            
-                            echo '<div class="mobile-categories-grid">';
-                            foreach($categories as $category) {
-                                echo '<a href="/views/user/pages/products.php?category=' . htmlspecialchars($category['slug']) . '" 
-                                        class="mobile-category-card">';
+                        <?php
+                        if (isset($pdo) && $pdo) {
+                            try {
+                                $stmt = $pdo->prepare("
+                                    SELECT c.category_id, c.name, c.slug, c.image_url
+                                    FROM Categories c
+                                    WHERE c.status = 'active' AND c.parent_id IS NULL AND c.deleted_at IS NULL
+                                    ORDER BY c.position ASC, c.name ASC
+                                    LIMIT 16
+                                ");
+                                $stmt->execute();
+                                $mobileCategories = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 
-                                echo '<div class="mobile-category-icon">';
-                                echo '<i class="bx bx-category-alt"></i>';
+                                echo '<div class="mobile-categories-grid">';
+                                foreach($mobileCategories as $category) {
+                                    echo '<a href="/views/user/pages/products.php?category=' . htmlspecialchars($category['slug']) . '" 
+                                            class="mobile-category-card">';
+                                    
+                                    echo '<div class="mobile-category-icon">';
+                                    if (!empty($category['image_url'])) {
+                                        echo '<img src="' . htmlspecialchars($category['image_url']) . '" 
+                                                  alt="' . htmlspecialchars($category['name']) . '" 
+                                                  loading="lazy">';
+                                    } else {
+                                        echo '<i class="bx bx-category-alt"></i>';
+                                    }
+                                    echo '</div>';
+                                    
+                                    echo '<span class="mobile-category-name">' . htmlspecialchars($category['name']) . '</span>';
+                                    echo '</a>';
+                                }
                                 echo '</div>';
                                 
-                                echo '<span class="mobile-category-name">' . htmlspecialchars($category['name']) . '</span>';
-                                echo '</a>';
+                                // Nút xem tất cả ở dưới
+                                echo '<div class="text-center mt-2 mb-3">';
+                                echo '<a href="/views/user/pages/products.php" class="btn btn-sm btn-light w-75">Xem tất cả <i class="bx bx-right-arrow-alt"></i></a>';
+                                echo '</div>';
+                                
+                            } catch(Exception $e) {
+                                echo '<div class="p-3 text-danger">Lỗi kết nối danh mục</div>';
                             }
-                            echo '</div>';
-                        } catch(Exception $e) {
-                            echo '<div class="p-3 text-danger">Lỗi kết nối danh mục</div>';
                         }
-                    }
-                    ?>
+                        ?>
                     </div>
                 </div>
             </div>
@@ -607,6 +346,34 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
     
+    // Xử lý lỗi tải hình ảnh
+    const categoryImages = document.querySelectorAll('.category-img img, .mobile-category-icon img');
+    categoryImages.forEach(img => {
+        img.addEventListener('error', function() {
+            // Nếu hình ảnh không tải được, thay thế bằng icon
+            const categoryIcon = document.createElement('div');
+            categoryIcon.className = this.parentElement.classList.contains('mobile-category-icon') ? 
+                                    'category-icon mobile-fallback' : 'category-icon';
+            categoryIcon.innerHTML = '<i class="bx bx-category-alt"></i>';
+            
+            this.parentElement.replaceChild(categoryIcon, this);
+        });
+        
+        // Thêm hiệu ứng fade-in khi hình ảnh đã tải xong
+        img.style.opacity = '0';
+        img.addEventListener('load', function() {
+            // Hiệu ứng fade-in
+            let opacity = 0;
+            const fadeIn = setInterval(() => {
+                if (opacity >= 1) {
+                    clearInterval(fadeIn);
+                }
+                img.style.opacity = opacity;
+                opacity += 0.1;
+            }, 20);
+        });
+    });
+    
     // Tính toán màu RGB từ CSS var
     function getRgbFromVar(varName) {
         const color = getComputedStyle(document.documentElement).getPropertyValue(varName);
@@ -705,9 +472,10 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     .mega-dropdown-large {
-        width: 850px;
+        width: 740px;
         left: 50%;
         transform: translateX(-50%) translateY(10px);
+        padding: 5px;
     }
     
     .mega-item:hover .mega-dropdown,
@@ -718,8 +486,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     .mega-dropdown-inner {
-        display: flex;
-        padding: 20px;
+        padding: 20px 10px;
     }
     
     /* Cải thiện danh mục tổng */
@@ -756,7 +523,7 @@ document.addEventListener('DOMContentLoaded', function() {
         position: relative;
         transition: all 0.3s ease;
         overflow: hidden;
-        padding: 15px;
+        padding: 16px;
         border: 1px solid rgba(0,0,0,0.03);
     }
     
@@ -766,10 +533,11 @@ document.addEventListener('DOMContentLoaded', function() {
         border-color: rgba(var(--primary-rgb), 0.2);
     }
     
+    /* Cải thiện kích thước và hiển thị hình ảnh danh mục */
     .category-img {
-        width: 42px;
-        height: 42px;
-        border-radius: 8px;
+        width: 56px;
+        height: 56px;
+        border-radius: 10px;
         background-color: #f8f9fa;
         margin-bottom: 12px;
         overflow: hidden;
@@ -777,12 +545,37 @@ document.addEventListener('DOMContentLoaded', function() {
         align-items: center;
         justify-content: center;
         border: 1px solid rgba(0,0,0,0.05);
+        position: relative;
     }
     
     .category-img img {
         width: 100%;
         height: 100%;
         object-fit: cover;
+        border-radius: 8px;
+        transition: transform 0.3s ease;
+    }
+    
+    .category-card:hover .category-img img {
+        transform: scale(1.08);
+    }
+    
+    /* Overlay cho hình ảnh khi hover */
+    .category-img::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(var(--primary-rgb), 0.05);
+        opacity: 0;
+        transition: opacity 0.3s;
+        border-radius: 8px;
+    }
+    
+    .category-card:hover .category-img::after {
+        opacity: 1;
     }
     
     .category-icon {
@@ -995,35 +788,39 @@ document.addEventListener('DOMContentLoaded', function() {
     /* Mobile */
     .mobile-categories-grid {
         display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 10px;
-        padding: 15px;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        padding: 12px;
     }
     
     .mobile-category-card {
-        background-color: #f8f9fa;
-        border-radius: 8px;
-        padding: 12px;
         display: flex;
+        flex-direction: column;
         align-items: center;
+        padding: 10px 5px;
+        background-color: #f9f9f9;
+        border-radius: 8px;
         text-decoration: none;
         color: #333;
-        transition: all 0.2s;
+        box-shadow: none;
     }
     
     .mobile-category-card:hover {
         background-color: #f0f0f0;
     }
     
+    /* Mobile category icon improvements */
     .mobile-category-icon {
         width: 36px;
         height: 36px;
-        border-radius: 8px;
-        background: rgba(var(--primary-rgb), 0.1);
+        border-radius: 50%;
+        margin-bottom: 6px;
+        margin-right: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        margin-right: 10px;
+        background-color: rgba(var(--primary-rgb), 0.1);
+        overflow: hidden;
     }
     
     .mobile-category-icon i {
@@ -1031,79 +828,216 @@ document.addEventListener('DOMContentLoaded', function() {
         color: var(--primary-color);
     }
     
+    .mobile-category-icon img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    
     .mobile-category-name {
-        font-size: 0.85rem;
-        font-weight: 500;
-    }
-    
-    /* Cải thiện mobile menu */
-    .mobile-subcategories-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 8px;
-        padding: 10px 15px;
-    }
-    
-    .mobile-subcategories-grid a {
-        background-color: #f5f5f5;
-        border-radius: 6px;
-        padding: 8px 10px;
-        text-decoration: none;
-        color: #444;
-        font-size: 0.8rem;
+        font-size: 0.7rem;
         text-align: center;
+        font-weight: 500;
+        margin-top: 2px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        transition: all 0.2s;
-        border: 1px solid rgba(0,0,0,0.03);
+        max-width: 100%;
     }
     
-    .mobile-subcategories-grid a:hover {
-        background-color: rgba(var(--primary-rgb), 0.05);
-        color: var(--primary-color);
+    @media (max-width: 374.98px) {
+        .mobile-categories-grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
     }
     
-    /* Special links mobile */
-    .mobile-special-links {
-        display: flex;
-        padding: 10px 15px;
-        justify-content: space-between;
-        border-top: 1px solid rgba(0,0,0,0.05);
-        margin-top: 10px;
+    /* Thiết kế danh mục gọn gàng */
+    .compact-category-grid {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 5px;
+        width: 100%;
     }
     
-    .mobile-special-link {
+    .compact-category-item {
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
-        text-decoration: none;
-        color: #555;
-        padding: 8px 5px;
+        padding: 12px 5px;
         border-radius: 8px;
-        transition: all 0.2s;
-        width: 30%;
+        background-color: #fff;
+        text-decoration: none;
+        color: #333;
+        transition: all 0.2s ease;
+        text-align: center;
     }
     
-    .mobile-special-link i {
+    .compact-category-item:hover {
+        background-color: rgba(var(--primary-rgb), 0.05);
+        transform: translateY(-3px);
+        color: var(--primary-color);
+    }
+    
+    .compact-category-icon {
+        width: 40px;
+        height: 40px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin-bottom: 8px;
+        border-radius: 50%;
+        background-color: rgba(var(--primary-rgb), 0.08);
+        color: var(--primary-color);
+        transition: all 0.3s;
+    }
+    
+    .compact-category-icon.has-image {
+        overflow: hidden;
+        background-color: #f5f5f5;
+        border: 1px solid rgba(0,0,0,0.05);
+    }
+    
+    .compact-category-icon i {
         font-size: 20px;
-        margin-bottom: 5px;
     }
     
-    .mobile-special-link span {
-        font-size: 0.75rem;
+    .compact-category-icon img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.3s;
+    }
+    
+    .compact-category-item:hover .compact-category-icon {
+        box-shadow: 0 4px 10px rgba(var(--primary-rgb), 0.15);
+        transform: scale(1.05);
+    }
+    
+    .compact-category-item:hover .compact-category-icon img {
+        transform: scale(1.15);
+    }
+    
+    .compact-category-item span {
+        font-size: 0.7rem;
         font-weight: 500;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 1.2;
+        margin-top: 2px;
     }
     
-    .mobile-special-link-sale {
-        color: #f44336;
+    .view-all-categories {
+        text-align: center;
+        margin-top: 15px;
+        padding-top: 10px;
+        border-top: 1px solid rgba(0,0,0,0.05);
     }
     
-    .mobile-special-link-new {
-        color: #4caf50;
+    .btn-view-all {
+        display: inline-flex;
+        align-items: center;
+        font-size: 0.85rem;
+        color: var(--primary-color);
+        font-weight: 500;
+        text-decoration: none;
+        padding: 5px 12px;
+        border-radius: 20px;
+        background-color: rgba(var(--primary-rgb), 0.08);
+        transition: all 0.2s;
     }
     
-    .mobile-special-link:hover {
-        background-color: rgba(0,0,0,0.03);
+    .btn-view-all i {
+        font-size: 0.75rem;
+        margin-left: 5px;
+        transition: transform 0.2s;
+    }
+    
+    .btn-view-all:hover {
+        background-color: rgba(var(--primary-rgb), 0.12);
+    }
+    
+    .btn-view-all:hover i {
+        transform: translateX(3px);
+    }
+    
+    /* Responsive adjustment */
+    @media (max-width: 1199.98px) {
+        .compact-category-grid {
+            grid-template-columns: repeat(6, 1fr);
+        }
+    }
+    
+    @media (max-width: 991.98px) {
+        .mega-dropdown-large {
+            width: 600px;
+        }
+        
+        .compact-category-grid {
+            grid-template-columns: repeat(4, 1fr);
+        }
+    }
+    
+    /* Thiết kế mobile menu gọn hơn */
+    .mobile-categories-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        padding: 12px;
+    }
+    
+    .mobile-category-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 10px 5px;
+        background-color: #f9f9f9;
+        border-radius: 8px;
+        text-decoration: none;
+        color: #333;
+        box-shadow: none;
+    }
+    
+    .mobile-category-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        margin-bottom: 6px;
+        margin-right: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: rgba(var(--primary-rgb), 0.1);
+        overflow: hidden;
+    }
+    
+    .mobile-category-icon i {
+        font-size: 18px;
+        color: var(--primary-color);
+    }
+    
+    .mobile-category-icon img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    
+    .mobile-category-name {
+        font-size: 0.7rem;
+        text-align: center;
+        font-weight: 500;
+        margin-top: 2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 100%;
+    }
+    
+    @media (max-width: 374.98px) {
+        .mobile-categories-grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
     }
 </style> 

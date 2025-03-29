@@ -254,16 +254,19 @@
             </a>
           </li>
           <li><div class="dropdown-divider"></div></li>
-          <li>
-            <a class="dropdown-item" href="/views/admin/pages/profile.php">
-              <i class="bx bx-user me-2"></i>
-              <span class="align-middle">Hồ sơ</span>
-            </a>
-          </li>
+          
           <li>
             <a class="dropdown-item" href="/views/admin/settings.php">
               <i class="bx bx-cog me-2"></i>
               <span class="align-middle">Cài đặt</span>
+            </a>
+          </li>
+          <li><div class="dropdown-divider"></div></li>
+          <li>
+            <a class="dropdown-item text-primary fw-semibold" href="/index.php">
+              <i class="bx bx-user me-2"></i>
+              <span class="align-middle">Trang người dùng</span>
+              <i class="bx bx-right-arrow-alt ms-2"></i>
             </a>
           </li>
           <li><div class="dropdown-divider"></div></li>

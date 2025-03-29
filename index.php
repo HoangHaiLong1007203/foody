@@ -1377,15 +1377,15 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
     </section>
 
     <!-- Danh mục nổi bật đã được thiết kế lại -->
-    <section class="featured-categories py-5 bg-white">
+    <!-- <section class="featured-categories py-5 bg-white">
         <div class="container">
             <div class="section-heading text-center mb-5" data-aos="fade-up">
                 <h2 class="section-title">Danh Mục Linh Kiện</h2>
                 <p class="section-subtitle">Khám phá các linh kiện cao cấp của Wistron</p>
-            </div>
+            </div> -->
             
-            <!-- Sử dụng danh mục cố định cho Wistron -->
-            <div class="row g-4" data-aos="fade-up">
+            
+            <!-- <div class="row g-4" data-aos="fade-up">
                 <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="100">
                     <a href="/views/user/pages/products.php?category=cpu" class="category-card">
                         <div class="category-img">
@@ -1442,7 +1442,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                 </div>
             </div>
         </div>
-    </section>
+    </section> -->
 
     <!-- Sản phẩm nổi bật -->
     <section class="featured-products py-5 bg-light">
