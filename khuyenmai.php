@@ -1,29 +1,17 @@
 <?php
-// Kết nối đến CSDL và truy vấn dữ liệu
+// Sử dụng kết nối từ config/database.php
 try {
-    // Thiết lập kết nối PDO
-    $host = 'localhost';
-    $db = 'websaler';
-    $user = 'root';
-    $pass = '';
-    $charset = 'utf8mb4';
-
-    $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
-    $options = [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES => false,
-    ];
-
-    $pdo = new PDO($dsn, $user, $pass, $options);
+    require_once 'config/database.php';
+    // $pdo đã được khởi tạo từ file database.php
     
-    // Query được tối ưu để phù hợp với cấu trúc bảng trong websaler.sql
+    // Query được tối ưu dựa trên cấu trúc trong websaler.sql
     $sql = "SELECT 
                 p.product_id, 
                 p.name, 
                 p.price, 
                 p.sale_price, 
                 p.short_description,
+                p.slug,
                 IFNULL(pi.image_url, 'assets/img/products/default.jpg') as image_url,
                 ROUND(((p.price - p.sale_price) / p.price) * 100) as discount_percent
             FROM 
@@ -32,15 +20,16 @@ try {
                 (SELECT product_id, image_url 
                  FROM Product_Images 
                  WHERE is_primary = 1 
-                 GROUP BY product_id 
-                 LIMIT 1) pi ON p.product_id = pi.product_id
+                 GROUP BY product_id) pi ON p.product_id = pi.product_id
             WHERE 
                 p.sale_price IS NOT NULL 
                 AND p.sale_price > 0 
                 AND p.sale_price < p.price
                 AND p.status = 'active'
+                AND (p.sale_end_date IS NULL OR p.sale_end_date > NOW())
+                AND (p.sale_start_date IS NULL OR p.sale_start_date <= NOW())
             ORDER BY 
-                discount_percent DESC
+                discount_percent DESC, p.sale_start_date DESC
             LIMIT 10";
 
     $stmt = $pdo->query($sql);
@@ -57,6 +46,7 @@ try {
                 p.price, 
                 p.price as sale_price,
                 p.short_description,
+                p.slug,
                 IFNULL(pi.image_url, 'assets/img/products/default.jpg') as image_url,
                 0 as discount_percent
             FROM 
@@ -65,10 +55,10 @@ try {
                 (SELECT product_id, image_url 
                  FROM Product_Images 
                  WHERE is_primary = 1 
-                 GROUP BY product_id 
-                 LIMIT 1) pi ON p.product_id = pi.product_id
+                 GROUP BY product_id) pi ON p.product_id = pi.product_id
             WHERE 
                 p.status = 'active'
+            ORDER BY p.is_featured DESC, p.created_at DESC
             LIMIT 10";
         
         $fallbackStmt = $pdo->query($fallbackSql);
@@ -147,8 +137,8 @@ if (empty($promoProducts)) {
                                     <?php endif; ?>
                                 </div>
                                 <div class="product-actions">
-                                    <a href="product-detail.php?id=<?php echo $product['product_id']; ?>" class="view-btn">
-                                        <i class="fas fa-eye"></i> THÊM VÀO GIỎ
+                                    <a href="/views/user/pages/product.php?slug=<?php echo htmlspecialchars($product['slug']); ?>" class="view-btn">
+                                        <i class="fas fa-eye"></i> Xem chi tiết
                                     </a>
                                 </div>
                             </div>
@@ -160,7 +150,7 @@ if (empty($promoProducts)) {
         </div>
         
         <div class="khuyenmai-footer">
-            <a href="promotion.php" class="view-all-link">
+            <a href="/views/user/pages/products.php?filter=sale" class="view-all-link">
                 Xem tất cả <i class="fas fa-angle-right"></i> KHUYẾN MÃI SHOCK NHẤT 🔥
             </a>
         </div>
