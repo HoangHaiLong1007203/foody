@@ -1403,73 +1403,8 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
         </div>
     </section>
 
-    <!-- Danh mục nổi bật đã được thiết kế lại -->
-    <!-- <section class="featured-categories py-5 bg-white">
-        <div class="container">
-            <div class="section-heading text-center mb-5" data-aos="fade-up">
-                <h2 class="section-title">Danh Mục Linh Kiện</h2>
-                <p class="section-subtitle">Khám phá các linh kiện cao cấp của Wistron</p>
-            </div> -->
-            
-            
-            <!-- <div class="row g-4" data-aos="fade-up">
-                <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="100">
-                    <a href="/views/user/pages/products.php?category=cpu" class="category-card">
-                        <div class="category-img">
-                            <div class="category-icon"><i class="bx bx-microchip"></i></div>
-                        </div>
-                        <h3 class="category-name">CPU</h3>
-                        <p class="category-description">Bộ vi xử lý mạnh mẽ từ Intel và AMD</p>
-                    </a>
-                </div>
-                <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="200">
-                    <a href="/views/user/pages/products.php?category=mainboard" class="category-card">
-                        <div class="category-img">
-                            <div class="category-icon"><i class="bx bx-desktop"></i></div>
-                        </div>
-                        <h3 class="category-name">Mainboard</h3>
-                        <p class="category-description">Bo mạch chủ chất lượng cao</p>
-                    </a>
-                </div>
-                <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="300">
-                    <a href="/views/user/pages/products.php?category=ram" class="category-card">
-                        <div class="category-img">
-                            <div class="category-icon"><i class="bx bx-memory-card"></i></div>
-                        </div>
-                        <h3 class="category-name">RAM</h3>
-                        <p class="category-description">Bộ nhớ DDR4 và DDR5 hiệu năng cao</p>
-                    </a>
-                </div>
-                <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="400">
-                    <a href="/views/user/pages/products.php?category=gpu" class="category-card">
-                        <div class="category-img">
-                            <div class="category-icon"><i class="bx bx-card"></i></div>
-                        </div>
-                        <h3 class="category-name">GPU</h3>
-                        <p class="category-description">Card đồ họa NVIDIA và AMD</p>
-                    </a>
-                </div>
-                <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="500">
-                    <a href="/views/user/pages/products.php?category=storage" class="category-card">
-                        <div class="category-img">
-                            <div class="category-icon"><i class="bx bx-hdd"></i></div>
-                        </div>
-                        <h3 class="category-name">Lưu trữ</h3>
-                        <p class="category-description">SSD NVMe và HDD dung lượng cao</p>
-                    </a>
-                </div>
-                <div class="col-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="600">
-                    <a href="/views/user/pages/products.php?category=server-parts" class="category-card">
-                        <div class="category-img">
-                            <div class="category-icon"><i class="bx bx-server"></i></div>
-                        </div>
-                        <h3 class="category-name">Server</h3>
-                        <p class="category-description">Linh kiện máy chủ chuyên dụng</p>
-                    </a>
-                </div>
-            </div>
-        </div>
-    </section> -->
+    <!-- Thêm vùng khuyến mãi "SHOCK NHẤT" -->
+    <?php include 'khuyenmai.php'; ?>
 
     <!-- Sản phẩm nổi bật -->
     <section class="featured-products py-5 bg-light">
