@@ -1035,10 +1035,10 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                 <div class="order-summary-value"><?php echo number_format($shippingFee, 0, ',', '.'); ?>₫</div>
                             </div>
                             
-                            <div class="order-summary-row">
+                            <!-- <div class="order-summary-row">
                                 <div class="order-summary-label">Phương thức vận chuyển</div>
                                 <div class="order-summary-value"><?php echo htmlspecialchars($shippingMethodName); ?></div>
-                            </div>
+                            </div> -->
                             
                             <div class="order-summary-row order-total">
                                 <div class="order-total-label">Tổng cộng</div>

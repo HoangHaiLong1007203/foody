@@ -206,11 +206,13 @@ CREATE TABLE IF NOT EXISTS Orders (
     cancelled_by INT NULL COMMENT 'ID người dùng hủy đơn',
     cancelled_at DATETIME NULL COMMENT 'Thời gian hủy đơn',
     is_refunded TINYINT(1) DEFAULT 0 COMMENT 'Đánh dấu đã hoàn tiền (1) hoặc chưa (0)',
+    shipper_id INT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE SET NULL,
     FOREIGN KEY (coupon_id) REFERENCES Coupons(coupon_id) ON DELETE SET NULL,
-    FOREIGN KEY (shipping_method_id) REFERENCES Shipping_Methods(shipping_method_id) ON DELETE SET NULL
+    FOREIGN KEY (shipping_method_id) REFERENCES Shipping_Methods(shipping_method_id) ON DELETE SET NULL,
+    FOREIGN KEY (shipper_id) REFERENCES Users(user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS Order_Items (
