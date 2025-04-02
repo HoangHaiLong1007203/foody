@@ -1306,10 +1306,630 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
         text-transform: uppercase;
         letter-spacing: 1px;
     }
+
+    /* Style cho block-slider */
+    .block-slider {
+        margin-bottom: 30px;
+        margin-top: 20px;
+    }
+
+    /* Style cho slider bên trái */
+    .left-slider {
+        padding-right: 0;
+    }
+
+    .home-slider {
+        position: relative;
+        overflow: hidden;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .slider-item {
+        position: relative;
+    }
+
+    .slide--image img {
+        width: 100%;
+        height: auto;
+        display: block;
+        border-radius: 8px;
+        transition: transform 0.3s ease;
+    }
+
+    .slide--image:hover img {
+        transform: scale(1.02);
+    }
+
+    /* Style cho banner bên phải */
+    .right-banner {
+        padding-left: 15px;
+    }
+
+    #group-banner-right {
+        display: flex;
+        flex-direction: column;
+        gap: 13px;
+        height: 100%;
+    }
+
+    .box-banner {
+        flex: 1;
+        overflow: hidden;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        position: relative;
+    }
+
+    .box-banner img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 8px;
+        transition: transform 0.5s ease;
+    }
+
+    /* Hiệu ứng shine khi hover */
+    .effect-shine {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .effect-shine::before {
+        position: absolute;
+        top: 0;
+        left: -75%;
+        z-index: 2;
+        display: block;
+        content: '';
+        width: 50%;
+        height: 100%;
+        background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.3) 100%);
+        transform: skewX(-25deg);
+        transition: all 0.75s;
+    }
+
+    .effect-shine:hover::before {
+        animation: shine 0.75s;
+    }
+
+    .effect-shine:hover img {
+        transform: scale(1.05);
+    }
+
+    @keyframes shine {
+        100% {
+            left: 125%;
+        }
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 991px) {
+        .right-banner {
+            padding-left: 0;
+            margin-top: 15px;
+        }
+        
+        #group-banner-right {
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .box-banner {
+            flex: 1 1 calc(33.333% - 10px);
+            min-width: calc(33.333% - 10px);
+        }
+    }
+
+    @media (max-width: 767px) {
+        .box-banner {
+            flex: 1 1 100%;
+            margin-bottom: 10px;
+        }
+        
+        #group-banner-right {
+            flex-direction: column;
+        }
+    }
+
+    /* Owl Carousel custom styles */
+    .owl-nav {
+        position: absolute;
+        top: 50%;
+        width: 100%;
+        transform: translateY(-50%);
+        display: flex;
+        justify-content: space-between;
+        padding: 0 10px;
+        pointer-events: none;
+    }
+
+    .owl-prev, .owl-next {
+        width: 40px;
+        height: 40px;
+        border-radius: 50% !important;
+        background-color: rgba(255, 255, 255, 0.7) !important;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        cursor: pointer;
+        pointer-events: auto;
+        transition: all 0.3s ease;
+    }
+
+    .owl-prev:hover, .owl-next:hover {
+        background-color: #fff !important;
+        transform: scale(1.1);
+    }
+
+    .owl-prev::before {
+        content: '\f104';
+        font-family: 'FontAwesome';
+        font-size: 20px;
+        color: #333;
+    }
+
+    .owl-next::before {
+        content: '\f105';
+        font-family: 'FontAwesome';
+        font-size: 20px;
+        color: #333;
+    }
+
+    .owl-dots {
+        position: absolute;
+        bottom: 10px;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        gap: 5px;
+    }
+
+    .owl-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background-color: rgba(255, 255, 255, 0.5) !important;
+        transition: all 0.3s ease;
+    }
+
+    .owl-dot.active {
+        background-color: #fff !important;
+        transform: scale(1.2);
+    }
+
+    .owl-dot span {
+        display: none;
+    }
+
+    /* Style cho phần danh mục sản phẩm */
+    .home-category {
+        padding: 30px 0;
+        background-color: #f8f9fa;
+    }
+
+    .home-category .list-item {
+        display: flex;
+        flex-wrap: wrap;
+        margin: 0 -10px;
+    }
+
+    .category-item {
+        padding: 0 10px;
+        margin-bottom: 20px;
+    }
+
+    .category-item--inner {
+        background-color: #fff;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        transition: all 0.3s ease;
+    }
+
+    .category-item--inner:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+    }
+
+    .category-item--image {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .category-item--image img {
+        width: 100%;
+        height: auto;
+        display: block;
+        transition: transform 0.5s ease;
+    }
+
+    .category-item--image:hover img {
+        transform: scale(1.05);
+    }
+
+    .category-item--title {
+        padding: 10px 15px;
+        text-align: center;
+        font-weight: 600;
+        font-size: 14px;
+        color: #333;
+    }
+
+    /* Responsive */
+    @media (max-width: 991px) {
+        .home-category .list-item {
+            margin: 0 -5px;
+        }
+        
+        .category-item {
+            padding: 0 5px;
+            margin-bottom: 15px;
+        }
+    }
+
+    @media (max-width: 767px) {
+        .home-category {
+            padding: 20px 0;
+        }
+    }
+
+    /* Style cho multi-slide */
+    .multi-slide-wrapper {
+        display: flex;
+        gap: 15px;
+        width: 100%;
+    }
+
+    .multi-slide-wrapper .slider-item {
+        flex: 1;
+        max-width: calc(50% - 7.5px);
+        position: relative;
+    }
+
+    .slider-item .slide--image {
+        position: relative;
+        overflow: hidden;
+        border-radius: 8px;
+    }
+
+    .slider-item .slide--image img {
+        width: 100%;
+        height: auto;
+        display: block;
+        transition: transform 0.3s ease;
+    }
+
+    .slider-item .slide--image:hover img {
+        transform: scale(1.05);
+    }
+
+    /* Đảm bảo hình ảnh đúng tỷ lệ */
+    .slide--image::before {
+        content: "";
+        display: block;
+        padding-top: 56.25%; /* Tỷ lệ 16:9 */
+    }
+
+    .slide--image a {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+    }
+
+    .slide--image picture, 
+    .slide--image img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    /* Điều chỉnh responsive */
+    @media (max-width: 767px) {
+        .multi-slide-wrapper {
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .multi-slide-wrapper .slider-item {
+            max-width: 100%;
+        }
+    }
+
+    /* Style cho slider đơn lẻ */
+    .slider-item {
+        width: 100%;
+        position: relative;
+    }
+
+    .slide--image {
+        position: relative;
+        overflow: hidden;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
+    .slide--image img {
+        width: 100%;
+        height: auto;
+        display: block;
+        transition: transform 0.4s ease;
+    }
+
+    .slide--image:hover img {
+        transform: scale(1.05);
+    }
+
+    /* Đảm bảo hình ảnh đúng tỷ lệ */
+    .slide--image::before {
+        content: "";
+        display: block;
+        padding-top: 40%; /* Tỷ lệ cho banner (5:2) */
+    }
+
+    .slide--image a {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+    }
+
+    .slide--image picture, 
+    .slide--image img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    /* Style cho nút điều hướng */
+    .owl-nav {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        transform: translateY(-50%);
+        display: flex;
+        justify-content: space-between;
+        pointer-events: none;
+        padding: 0 15px;
+    }
+
+    .owl-prev, 
+    .owl-next {
+        width: 44px;
+        height: 44px;
+        border-radius: 50% !important;
+        background-color: rgba(255, 255, 255, 0.7) !important;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px !important;
+        color: #333 !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        transition: all 0.3s ease;
+        pointer-events: auto;
+    }
+
+    .owl-prev:hover, 
+    .owl-next:hover {
+        background-color: #fff !important;
+        transform: scale(1.1);
+    }
+
+    /* Style cho dots */
+    .owl-dots {
+        position: absolute;
+        bottom: 15px;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+    }
+
+    .owl-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background-color: rgba(255, 255, 255, 0.5) !important;
+        transition: all 0.3s ease;
+    }
+
+    .owl-dot.active {
+        background-color: #fff !important;
+        transform: scale(1.2);
+    }
+
+    /* Hiệu ứng fade cho slider */
+    .owl-carousel .owl-item {
+        opacity: 0;
+        transition: opacity 0.5s ease;
+    }
+
+    .owl-carousel .owl-item.active {
+        opacity: 1;
+    }
+
+    /* Responsive */
+    @media (max-width: 767px) {
+        .slide--image::before {
+            padding-top: 60%; /* Tỷ lệ cho mobile (5:3) */
+        }
+        
+        .owl-prev, 
+        .owl-next {
+            width: 36px;
+            height: 36px;
+            font-size: 18px !important;
+        }
+        
+        .owl-dots {
+            bottom: 10px;
+        }
+    }
 </style>
 
 <!-- Nội dung trang chủ -->
 <main class="home-page">
+
+<div class="col-lg block-slider">
+        <div class="row">
+            <div class="col-lg-8 col-md-12 col-12 p-0 left-slider" id="left-slider">
+                <div class="home-slider" id="home-slider">
+                    <div class="slider-owl owl-carousel">
+                        <!-- Banner 1 -->
+                        <div class="slider-item">
+                            <div class="slide--image">
+                                <a href="/views/user/pages/products.php?category=gaming-pc" title="PC Gaming Sale">
+                                    <picture>
+                                        <source media="(max-width: 767px)" srcset="uploads/categories/slide_1_mb.jpg">
+                                        <source media="(min-width: 768px)" srcset="uploads/categories/slide_1_img.jpg">
+                                        <img src="uploads/categories/slide_1_img.jpg" alt="PC Gaming Sale">
+                                    </picture>
+                                </a>
+                            </div>
+                        </div>
+                        
+                        <!-- Banner 2 -->
+                        <div class="slider-item">
+                            <div class="slide--image">
+                                <a href="/views/user/pages/products.php?category=top-game" title="Top Game">
+                                    <picture>
+                                        <source media="(max-width: 767px)" srcset="uploads/categories/slide_2_mb.jpg">
+                                        <source media="(min-width: 768px)" srcset="uploads/categories/slide_2_img.jpg">
+                                        <img src="uploads/categories/slide_2_img.jpg" alt="Top Game">
+                                    </picture>
+                                </a>
+                            </div>
+                        </div>
+                        
+                        <!-- Banner 3 -->
+                        <div class="slider-item">
+                            <div class="slide--image">
+                                <a href="/views/user/pages/products.php?category=laptop-gaming" title="Laptop Gaming">
+                                    <picture>
+                                        <source media="(max-width: 767px)" srcset="uploads/categories/slide_3_mb.jpg">
+                                        <source media="(min-width: 768px)" srcset="uploads/categories/slide_3_img.jpg">
+                                        <img src="uploads/categories/slide_3_img.jpg" alt="Laptop Gaming">
+                                    </picture>
+                                </a>
+                            </div>
+                        </div>
+                        
+                        <!-- Banner 4 -->
+                        <div class="slider-item">
+                            <div class="slide--image">
+                                <a href="/views/user/pages/products.php?category=gear" title="Gaming Gear">
+                                    <picture>
+                                        <source media="(max-width: 767px)" srcset="uploads/categories/slide_4_mb.jpg">
+                                        <source media="(min-width: 768px)" srcset="uploads/categories/slide_4_img.jpg">
+                                        <img src="uploads/categories/slide_4_img.jpg" alt="Gaming Gear">
+                                    </picture>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-4 col-md-12 col-12 right-banner">
+                <div id="group-banner-right">
+                    <!-- Banner nhỏ 1 -->
+                    <div class="box-banner effect-shine">
+                        <a href="/views/user/pages/products.php?category=pc-gaming" aria-label="PC GAMING">
+                            <picture>
+                                <source media="(max-width: 991px)" srcset="uploads/categories/banner_top_1_img.jpg">
+                                <source media="(min-width: 992px)" srcset="uploads/categories/banner_top_1_img_large.jpg">
+                                <img src="uploads/categories/banner_top_1_img_large.jpg" alt="PC GAMING">
+                            </picture>
+                        </a>
+                    </div>
+                    
+                    <!-- Banner nhỏ 2 -->
+                    <div class="box-banner effect-shine">
+                        <a href="/views/user/pages/products.php?category=pc-amd" aria-label="PC AMD GAMING">
+                            <picture>
+                                <source media="(max-width: 991px)" srcset="uploads/categories/banner_top_2_img.jpg">
+                                <source media="(min-width: 992px)" srcset="uploads/categories/banner_top_2_img_large.jpg">
+                                <img src="uploads/categories/banner_top_2_img_large.jpg" alt="PC AMD GAMING">
+                            </picture>
+                        </a>
+                    </div>
+                    
+                    <!-- Banner nhỏ 3 -->
+                    <div class="box-banner effect-shine">
+                        <a href="/views/user/pages/products.php?category=pc-workstation" aria-label="PC WORKSTATION">
+                            <picture>
+                                <source media="(max-width: 991px)" srcset="uploads/categories/banner_top_3_img.jpg">
+                                <source media="(min-width: 992px)" srcset="uploads/categories/banner_top_3_img_large.jpg">
+                                <img src="uploads/categories/banner_top_3_img_large.jpg" alt="PC WORKSTATION">
+                            </picture>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- 4 ảnh bên dưới -->
+    <section class="home-category">
+        <div class="container">
+            <div class="list-item">
+                <div class="category-item col-lg col-md-6 col-6">
+                    <div class="category-item--inner">
+                        <div class="category-item--image">
+                            <a href="/views/user/pages/build-pc.php" aria-label="Tư vấn build PC">
+                                <img class="lazyload" data-src="uploads/categories/categorybanner_1_img.jpg" src="uploads/categories/categorybanner_1_img.jpg" alt="Tư vấn build PC">
+                            </a>
+                        </div>
+                        
+                    </div>
+                </div>
+                <div class="category-item col-lg col-md-6 col-6">
+                    <div class="category-item--inner">
+                        <div class="category-item--image">
+                            <a href="/views/user/pages/products.php?category=pc-graphics" aria-label="PC đồ họa">
+                                <img class="lazyload" data-src="uploads/categories/categorybanner_2_img.jpg" src="uploads/categories/categorybanner_2_img.jpg" alt="PC đồ họa">
+                            </a>
+                        </div>
+                        
+                    </div>
+                </div>
+                <div class="category-item col-lg col-md-6 col-6">
+                    <div class="category-item--inner">
+                        <div class="category-item--image">
+                            <a href="/views/user/pages/products.php?category=pc-office" aria-label="PC văn phòng">
+                                <img class="lazyload" data-src="uploads/categories/categorybanner_3_img.jpg" src="uploads/categories/categorybanner_3_img.jpg" alt="PC văn phòng">
+                            </a>
+                        </div>
+                       
+                    </div>
+                </div>
+                <div class="category-item col-lg col-md-6 col-6">
+                    <div class="category-item--inner">
+                        <div class="category-item--image">
+                            <a href="/views/user/pages/products.php?category=monitors" aria-label="Màn hình máy tính">
+                                <img class="lazyload" data-src="uploads/categories/categorybanner_4_img.jpg" src="uploads/categories/categorybanner_4_img.jpg" alt="Màn hình máy tính">
+                            </a>
+                        </div>
+                        
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
     <!-- Banner chính cải tiến -->
     <section class="hero-section">
         <div class="container-fluid p-0">
@@ -1891,6 +2511,8 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
             </div>
         </div>
     </section>
+
+    
 </main>
 
 <!-- Floating buttons cải tiến -->
@@ -2373,6 +2995,49 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initial counts refresh
     refreshCartCount();
     refreshWishlistCount();
+});
+</script>
+
+<!-- JavaScript cập nhật để điều chỉnh Owl Carousel -->
+<script>
+$(document).ready(function(){
+    $('.slider-owl').owlCarousel({
+        items: 1,
+        loop: true,
+        margin: 0,
+        nav: true,
+        dots: true,
+        autoplay: true,
+        autoplayTimeout: 5000,
+        autoplayHoverPause: true,
+        navText: ['<i class="fas fa-chevron-left"></i>', '<i class="fas fa-chevron-right"></i>'],
+        responsive: {
+            0: {
+                items: 1
+            }
+        },
+        lazyLoad: true,
+        smartSpeed: 800,
+        animateOut: 'fadeOut',
+        animateIn: 'fadeIn'
+    });
+    
+    // Tạo hiệu ứng fade in cho slide đầu tiên
+    setTimeout(function() {
+        $('.slider-owl .owl-item.active').addClass('animated');
+    }, 100);
+    
+    // Xử lý khi thay đổi slide
+    $('.slider-owl').on('changed.owl.carousel', function(event) {
+        setTimeout(function() {
+            $('.slider-owl .owl-item.active').addClass('animated');
+        }, 100);
+    });
+    
+    // Đảm bảo tính responsive khi thay đổi kích thước màn hình
+    $(window).resize(function() {
+        $('.slider-owl').trigger('refresh.owl.carousel');
+    });
 });
 </script>
 </rewritten_file>

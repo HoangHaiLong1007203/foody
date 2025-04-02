@@ -147,6 +147,21 @@ if (empty($promoProducts)) {
                     <?php endforeach; ?>
                 <?php endif; ?>
             </div>
+            
+            <!-- Thêm các nút chỉ báo vị trí slide (pagination indicators) -->
+            <?php if (!empty($promoProducts) && count($promoProducts) > getSlidesToShow()): ?>
+            <div class="khuyenmai-indicators">
+                <?php 
+                $totalIndicators = ceil(count($promoProducts) / getSlidesToShow());
+                for ($i = 0; $i < $totalIndicators; $i++): 
+                ?>
+                    <button class="indicator-dot <?php echo ($i === 0) ? 'active' : ''; ?>" 
+                            data-index="<?php echo $i; ?>" 
+                            aria-label="Go to slide <?php echo $i + 1; ?>">
+                    </button>
+                <?php endfor; ?>
+            </div>
+            <?php endif; ?>
         </div>
         
         <div class="khuyenmai-footer">
@@ -156,6 +171,15 @@ if (empty($promoProducts)) {
         </div>
     </div>
 </section>
+
+<div class="khuyenmai-navigation slider-navigation">
+    <button class="nav-btn prev-btn" aria-label="Previous slide">
+        <i class="fas fa-chevron-left"></i>
+    </button>
+    <button class="nav-btn next-btn" aria-label="Next slide">
+        <i class="fas fa-chevron-right"></i>
+    </button>
+</div>
 
 <style>
 .khuyenmai-shock-section {
@@ -181,24 +205,58 @@ if (empty($promoProducts)) {
 
 .khuyenmai-navigation {
     display: flex;
-    gap: 10px;
+    gap: 12px;
 }
 
 .nav-btn {
     background-color: rgba(255, 255, 255, 0.3);
     border: none;
-    width: 30px;
-    height: 30px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     color: #fff;
+    font-size: 16px;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    position: relative;
+    overflow: hidden;
+}
+
+.nav-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(255, 255, 255, 0.1);
+    border-radius: 50%;
+    transform: scale(0);
+    transition: transform 0.3s ease-out;
 }
 
 .nav-btn:hover {
     background-color: rgba(255, 255, 255, 0.5);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.nav-btn:hover::before {
+    transform: scale(1);
+}
+
+.nav-btn:active {
+    transform: translateY(1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.nav-btn i {
+    position: relative;
+    z-index: 2;
 }
 
 .khuyenmai-slider {
@@ -385,20 +443,191 @@ if (empty($promoProducts)) {
         flex: 0 0 calc(100% - 15px); /* 1 item per row */
     }
 }
+
+/* Thêm vùng điều khiển lớn hơn trên thiết bị di động */
+@media (max-width: 768px) {
+    .khuyenmai-slider {
+        position: relative;
+    }
+    
+    .khuyenmai-navigation {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        transform: translateY(-50%);
+        justify-content: space-between;
+        padding: 0 10px;
+        pointer-events: none;
+        z-index: 10;
+    }
+    
+    .nav-btn {
+        width: 48px;
+        height: 48px;
+        opacity: 0.9;
+        pointer-events: auto;
+    }
+    
+    .prev-btn {
+        margin-left: -5px;
+    }
+    
+    .next-btn {
+        margin-right: -5px;
+    }
+}
+
+/* Thêm nút điều hướng chính giữa hai bên */
+@media (min-width: 768px) {
+    .khuyenmai-slider {
+        position: relative;
+    }
+    
+    .khuyenmai-navigation {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        transform: translateY(-50%);
+        justify-content: space-between;
+        padding: 0 5px;
+        pointer-events: none;
+        z-index: 10;
+    }
+    
+    .nav-btn {
+        width: 44px;
+        height: 44px;
+        pointer-events: auto;
+        margin: 0 -5px;
+    }
+    
+    .khuyenmai-header .khuyenmai-navigation {
+        display: none; /* Ẩn nút điều hướng ở header */
+    }
+}
+
+/* Thêm hiệu ứng gợn sóng khi click */
+.ripple-effect {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.4);
+    border-radius: 50%;
+    transform: scale(0);
+    animation: ripple 0.6s linear;
+    pointer-events: none;
+}
+
+@keyframes ripple {
+    to {
+        transform: scale(4);
+        opacity: 0;
+    }
+}
+
+/* Style cho nút điều hướng slider */
+.slider-navigation {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    transform: translateY(-50%);
+    justify-content: space-between;
+    padding: 0 10px;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.slider-navigation .nav-btn {
+    pointer-events: auto;
+}
+
+/* Style cho các nút chỉ báo vị trí slide */
+.khuyenmai-indicators {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+.indicator-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.4);
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+}
+
+.indicator-dot:hover {
+    background-color: rgba(255, 255, 255, 0.7);
+}
+
+.indicator-dot.active {
+    background-color: white;
+    transform: scale(1.2);
+}
+
+/* Hiệu ứng pulse cho nút active */
+.indicator-dot.active::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(255, 255, 255, 0.5);
+    border-radius: 50%;
+    z-index: -1;
+    transform: translate(-50%, -50%);
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 0.8;
+    }
+    70% {
+        transform: translate(-50%, -50%) scale(1.5);
+        opacity: 0;
+    }
+    100% {
+        transform: translate(-50%, -50%) scale(1.5);
+        opacity: 0;
+    }
+}
+
+/* Làm cho khuyenmai-indicators responsive */
+@media (max-width: 576px) {
+    .khuyenmai-indicators {
+        gap: 10px;
+    }
+    
+    .indicator-dot {
+        width: 12px;
+        height: 12px;
+    }
+}
 </style>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const track = document.querySelector('.khuyenmai-track');
     const items = document.querySelectorAll('.khuyenmai-item');
-    const prevBtn = document.querySelector('.prev-btn');
-    const nextBtn = document.querySelector('.next-btn');
+    const prevBtns = document.querySelectorAll('.prev-btn');
+    const nextBtns = document.querySelectorAll('.next-btn');
+    const indicatorDots = document.querySelectorAll('.indicator-dot');
     
     if (!track || items.length === 0) return;
     
     let itemWidth = items[0].offsetWidth + 15; // Item width + gap
     let position = 0;
     let slidesToShow = getSlidesToShow();
+    let currentSlideIndex = 0; // Thêm biến theo dõi vị trí slide hiện tại
     
     function getSlidesToShow() {
         if (window.innerWidth > 1200) return 5;
@@ -412,23 +641,83 @@ document.addEventListener('DOMContentLoaded', function() {
         track.style.transform = `translateX(${position}px)`;
     }
     
+    function updateIndicators() {
+        // Cập nhật trạng thái active cho các nút chỉ báo
+        indicatorDots.forEach((dot, index) => {
+            if (index === currentSlideIndex) {
+                dot.classList.add('active');
+            } else {
+                dot.classList.remove('active');
+            }
+        });
+    }
+    
     function moveNext() {
         slidesToShow = getSlidesToShow();
         if (Math.abs(position) < (items.length - slidesToShow) * itemWidth) {
             position -= itemWidth;
+            currentSlideIndex = Math.floor(Math.abs(position) / itemWidth);
             updateSliderPosition();
+            updateIndicators();
         }
     }
     
     function movePrev() {
         if (position < 0) {
             position += itemWidth;
+            currentSlideIndex = Math.floor(Math.abs(position) / itemWidth);
             updateSliderPosition();
+            updateIndicators();
         }
     }
     
-    nextBtn.addEventListener('click', moveNext);
-    prevBtn.addEventListener('click', movePrev);
+    function moveToSlide(index) {
+        // Di chuyển đến slide cụ thể dựa trên chỉ số
+        slidesToShow = getSlidesToShow();
+        // Đảm bảo không vượt quá giới hạn
+        const maxPosition = (items.length - slidesToShow) * itemWidth;
+        const targetPosition = -1 * index * itemWidth;
+        
+        // Giới hạn vị trí target không vượt quá maxPosition
+        position = Math.max(-maxPosition, Math.min(0, targetPosition));
+        currentSlideIndex = index;
+        
+        updateSliderPosition();
+        updateIndicators();
+    }
+    
+    // Gắn sự kiện cho tất cả các nút (cả header và bên cạnh slider)
+    prevBtns.forEach(btn => btn.addEventListener('click', movePrev));
+    nextBtns.forEach(btn => btn.addEventListener('click', moveNext));
+    
+    // Gắn sự kiện cho các nút chỉ báo
+    indicatorDots.forEach((dot, index) => {
+        dot.addEventListener('click', () => moveToSlide(index));
+    });
+    
+    // Thêm hiệu ứng ripple khi click
+    const allButtons = [...document.querySelectorAll('.nav-btn'), ...document.querySelectorAll('.indicator-dot')];
+    allButtons.forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            if (!this.classList.contains('indicator-dot')) {
+                const ripple = document.createElement('span');
+                ripple.classList.add('ripple-effect');
+                
+                const rect = this.getBoundingClientRect();
+                const size = Math.max(rect.width, rect.height);
+                
+                ripple.style.width = ripple.style.height = `${size}px`;
+                ripple.style.left = `${e.clientX - rect.left - size/2}px`;
+                ripple.style.top = `${e.clientY - rect.top - size/2}px`;
+                
+                this.appendChild(ripple);
+                
+                setTimeout(() => {
+                    ripple.remove();
+                }, 600);
+            }
+        });
+    });
     
     // Update item width on window resize
     window.addEventListener('resize', function() {
@@ -436,16 +725,57 @@ document.addEventListener('DOMContentLoaded', function() {
         itemWidth = items[0].offsetWidth + 15;
         // Reset position when resizing to avoid empty spaces
         position = 0;
+        currentSlideIndex = 0;
         updateSliderPosition();
+        updateIndicators();
     });
     
     // Auto slide every 5 seconds
-    setInterval(function() {
+    let autoSlideInterval = setInterval(function() {
+        slidesToShow = getSlidesToShow();
         if (Math.abs(position) >= (items.length - slidesToShow) * itemWidth) {
-            position = 0; // Reset to beginning
+            position = 0;
+            currentSlideIndex = 0;
         } else {
-            moveNext();
+            position -= itemWidth;
+            currentSlideIndex = Math.min(
+                Math.floor(Math.abs(position) / itemWidth), 
+                Math.ceil(items.length / slidesToShow) - 1
+            );
         }
+        updateSliderPosition();
+        updateIndicators();
     }, 5000);
+    
+    // Dừng tự động trượt khi người dùng tương tác
+    const interactiveElements = [...navBtns, ...indicatorDots];
+    interactiveElements.forEach(el => {
+        el.addEventListener('mouseenter', () => clearInterval(autoSlideInterval));
+        el.addEventListener('mouseleave', () => {
+            autoSlideInterval = setInterval(function() {
+                slidesToShow = getSlidesToShow();
+                if (Math.abs(position) >= (items.length - slidesToShow) * itemWidth) {
+                    position = 0;
+                    currentSlideIndex = 0;
+                } else {
+                    position -= itemWidth;
+                    currentSlideIndex = Math.min(
+                        Math.floor(Math.abs(position) / itemWidth), 
+                        Math.ceil(items.length / slidesToShow) - 1
+                    );
+                }
+                updateSliderPosition();
+                updateIndicators();
+            }, 5000);
+        });
+    });
 });
 </script>
+
+<!-- Thêm hàm PHP để tính số slide hiển thị dựa trên kích thước màn hình -->
+<?php
+function getSlidesToShow() {
+    // Giá trị mặc định (desktop)
+    return 5;
+}
+?>
