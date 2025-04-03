@@ -792,7 +792,7 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                         </div>
                                         
                                         <div class="cart-item-details">
-                                            <a href="/views/user/pages/product.php?slug=<?php echo htmlspecialchars($item['product_slug']); ?>" 
+                                            <a href="/views/user/pages/product-detail.php?slug=<?php echo htmlspecialchars($item['product_slug']); ?>" 
                                                class="cart-item-name text-decoration-none">
                                                 <?php echo htmlspecialchars($item['product_name']); ?>
                                             </a>
