@@ -123,7 +123,7 @@ try {
                     }
                     
                     // Tạo mã đơn hàng
-                    $orderCode = 'WS' . date('YmdHis') . rand(100, 999);
+                    $orderCode = 'FD' . date('YmdHis') . rand(100, 999);
                     
                     // Thêm vào bảng Orders
                     $stmt = $pdo->prepare("
@@ -327,70 +327,6 @@ try {
     die("Lỗi kết nối cơ sở dữ liệu: " . $e->getMessage());
 }
 
-// Hàm tạo URL thanh toán VNPay
-function createVnPayUrl($orderCode, $amount) {
-    // Thông tin cấu hình VNPay Sandbox
-    $vnp_TmnCode = "YOUR_MERCHANT_CODE"; // Mã website tại VNPay
-    $vnp_HashSecret = "YOUR_SECRET_KEY"; // Chuỗi bí mật
-    $vnp_Url = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
-    $vnp_Returnurl = "http://" . $_SERVER['HTTP_HOST'] . "/views/user/pages/vnpay-return.php";
-    
-    // Tạo tham số thanh toán
-    $vnp_TxnRef = $orderCode; // Mã đơn hàng
-    $vnp_OrderInfo = "Thanh toan don hang " . $orderCode; // Thông tin đơn hàng
-    $vnp_OrderType = "billpayment"; // Loại hình thanh toán
-    $vnp_Amount = $amount * 100; // Số tiền * 100 (VNPay tính theo đơn vị xu)
-    $vnp_Locale = "vn"; // Ngôn ngữ
-    $vnp_BankCode = "NCB"; // Mã ngân hàng (có thể để trống để người dùng chọn)
-    $vnp_IpAddr = $_SERVER['REMOTE_ADDR']; // IP của khách hàng
-    
-    // Tạo mảng dữ liệu gửi đi
-    $inputData = array(
-        "vnp_Version" => "2.1.0",
-        "vnp_TmnCode" => $vnp_TmnCode,
-        "vnp_Amount" => $vnp_Amount,
-        "vnp_Command" => "pay",
-        "vnp_CreateDate" => date('YmdHis'),
-        "vnp_CurrCode" => "VND",
-        "vnp_IpAddr" => $vnp_IpAddr,
-        "vnp_Locale" => $vnp_Locale,
-        "vnp_OrderInfo" => $vnp_OrderInfo,
-        "vnp_OrderType" => $vnp_OrderType,
-        "vnp_ReturnUrl" => $vnp_Returnurl,
-        "vnp_TxnRef" => $vnp_TxnRef
-    );
-    
-    if (isset($vnp_BankCode) && $vnp_BankCode != "") {
-        $inputData['vnp_BankCode'] = $vnp_BankCode;
-    }
-    
-    // Sắp xếp theo key
-    ksort($inputData);
-    $query = "";
-    $i = 0;
-    $hashdata = "";
-    
-    foreach ($inputData as $key => $value) {
-        if ($i == 1) {
-            $hashdata .= '&' . urlencode($key) . "=" . urlencode($value);
-        } else {
-            $hashdata .= urlencode($key) . "=" . urlencode($value);
-            $i = 1;
-        }
-        $query .= urlencode($key) . "=" . urlencode($value) . '&';
-    }
-    
-    $vnp_Url = $vnp_Url . "?" . $query;
-    
-    // Thêm hash key vào URL
-    if (isset($vnp_HashSecret)) {
-        $vnpSecureHash = hash_hmac('sha512', $hashdata, $vnp_HashSecret);
-        $vnp_Url .= 'vnp_SecureHash=' . $vnpSecureHash;
-    }
-    
-    return $vnp_Url;
-}
-
 // Thêm hàm gửi email xác nhận đơn hàng
 function sendOrderConfirmationEmail($email, $orderId, $orderCode, $cartItems, $subtotal, $shippingFee, $discount, $total, $address, $paymentMethod, $shippingMethodName) {
     // Các phương thức thanh toán hiển thị người dùng thân thiện
@@ -466,7 +402,7 @@ function sendOrderConfirmationEmail($email, $orderId, $orderCode, $cartItems, $s
         htmlspecialchars($address['province']) . '</p>';
     
     // Tạo nội dung email
-    $subject = 'Xác nhận đơn hàng #' . $orderCode . ' - WebSaler';
+    $subject = 'Xác nhận đơn hàng #' . $orderCode . ' - Foody';
     
     $message = '<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 5px;">
         <div style="text-align: center; margin-bottom: 20px;">
@@ -493,8 +429,8 @@ function sendOrderConfirmationEmail($email, $orderId, $orderCode, $cartItems, $s
         </div>
         
         <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; text-align: center; color: #666; font-size: 14px;">
-            <p>Nếu bạn có bất kỳ câu hỏi nào về đơn hàng, vui lòng liên hệ với chúng tôi qua email support@websaler.com hoặc gọi số (123) 456-7890.</p>
-            <p>Trân trọng,<br>Đội ngũ WebSaler</p>
+            <p>Nếu bạn có bất kỳ câu hỏi nào về đơn hàng, vui lòng liên hệ với chúng tôi qua email support@Foody.com hoặc gọi số (123) 456-7890.</p>
+            <p>Trân trọng,<br>Đội ngũ Foody</p>
         </div>
     </div>';
     
@@ -504,8 +440,8 @@ function sendOrderConfirmationEmail($email, $orderId, $orderCode, $cartItems, $s
 }
 
 // Thiết lập tiêu đề trang
-$pageTitle = "Thanh toán - WebSaler";
-$pageMetaDescription = "Hoàn tất đơn hàng của bạn tại WebSaler";
+$pageTitle = "Thanh toán - Foody";
+$pageMetaDescription = "Hoàn tất đơn hàng của bạn tại Foody";
 
 // Load header
 include_once __DIR__ . '/../layouts/header.php';

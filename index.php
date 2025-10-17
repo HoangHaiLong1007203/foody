@@ -32,7 +32,7 @@ try {
 }
 
 // Thiết lập tiêu đề trang
-$pageTitle = "Mua sắm trực tuyến";
+$pageTitle = "Thiên đường ẩm thực";
 $pageJS = "/assets/js/pages/home.js";
 
 // Load header
@@ -1343,27 +1343,30 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
             // Default banner values if not found in database
             $defaultBanners = [
                 'hero_banner_1_image' => '/assets/img/banners/hero-1.jpg',
-                'hero_banner_1_title' => 'Linh kiện máy tính <br>chất lượng cao',
-                'hero_banner_1_subtitle' => 'Khám phá các linh kiện máy tính cao cấp với hiệu suất vượt trội và độ bền cao',
-                'hero_banner_1_badge' => 'Wistron 2025',
+                'hero_banner_1_title' => 'Món ăn nhanh <br>ngon khó cưỡng',
+                'hero_banner_1_subtitle' => 'Khám phá thực đơn đa dạng với những món ăn nhanh thơm ngon, nóng hổi',
+                'hero_banner_1_badge' => 'DoAnViet 2025',
+
                 'hero_banner_2_image' => '/assets/img/banners/hero-2.jpg',
-                'hero_banner_2_title' => 'Nâng cấp Gaming <br>tối ưu hiệu suất',
-                'hero_banner_2_subtitle' => 'Linh kiện cao cấp dành cho game thủ với hiệu năng xử lý mạnh mẽ và làm mát hiệu quả',
+                'hero_banner_2_title' => 'Burger & Pizza <br>siêu hấp dẫn',
+                'hero_banner_2_subtitle' => 'Thưởng thức burger, pizza, gà rán và nhiều món ngon chỉ với vài cú click',
                 'hero_banner_2_badge' => 'Ưu đãi đặc biệt',
+
                 'hero_banner_3_image' => '/assets/img/banners/hero-3.jpg',
-                'hero_banner_3_title' => 'Linh kiện mới nhất <br>công nghệ hàng đầu',
-                'hero_banner_3_subtitle' => 'Trải nghiệm hiệu suất vượt trội với các linh kiện thế hệ mới nhất',
+                'hero_banner_3_title' => 'Giao hàng siêu tốc <br>đồ ăn nóng hổi',
+                'hero_banner_3_subtitle' => 'Giao hàng nhanh, đồ ăn nóng sốt – Đặt món ngay để cảm nhận sự khác biệt',
                 'hero_banner_3_badge' => 'Mới ra mắt',
+
                 'hero_banner_4_image' => '/assets/img/banners/hero-default.jpg',
-                'hero_banner_4_title' => 'Phụ kiện gaming <br>chuyên nghiệp',
-                'hero_banner_4_subtitle' => 'Nâng cao trải nghiệm game với phụ kiện được thiết kế cho game thủ',
-                'hero_banner_4_badge' => 'Gaming Gear',
+                'hero_banner_4_title' => 'Combo tiết kiệm <br>cho mọi bữa ăn',
+                'hero_banner_4_subtitle' => 'Combo siêu tiện lợi cho bữa trưa hoặc tối – ngon, nhanh, tiết kiệm',
+                'hero_banner_4_badge' => 'Combo tiết kiệm',
+
                 'hero_banner_5_image' => '/assets/img/banners/hero-default.jpg',
-                'hero_banner_5_title' => 'Khuyến mãi <br>Giá sốc',
-                'hero_banner_5_subtitle' => 'Chương trình giảm giá đặc biệt cho các sản phẩm công nghệ hàng đầu',
+                'hero_banner_5_title' => 'Giảm giá cực sốc <br>cho tín đồ ăn nhanh',
+                'hero_banner_5_subtitle' => 'Giảm giá đến 50% cho các món ăn yêu thích – chỉ có hôm nay!',
                 'hero_banner_5_badge' => 'Sale Off 50%'
             ];
-
             // Merge defaults with actual settings
             foreach ($defaultBanners as $key => $value) {
                 if (!isset($bannerSettings[$key])) {
@@ -1404,14 +1407,14 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
     </section>
 
     <!-- Thêm vùng khuyến mãi "SHOCK NHẤT" -->
-    <?php include 'khuyenmai.php'; ?>
+    <?php include 'view/user/pages/khuyenmai.php'; ?>
 
     <!-- Sản phẩm nổi bật -->
     <section class="featured-products py-5 bg-light">
         <div class="container">
             <div class="section-heading text-center mb-4" data-aos="fade-up">
                 <h2 class="section-title">Sản Phẩm Nổi Bật</h2>
-                <p class="section-subtitle">Linh kiện chất lượng cao từ Wistron</p>
+                <!-- <p class="section-subtitle">Linh kiện chất lượng cao từ Wistron</p> -->
             </div>
             
             <div class="row g-4">
@@ -1535,47 +1538,14 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
     </section>
 
     <!-- Banner quảng cáo với thiết kế hiện đại -->
-    <section class="promo-banner py-5">
-        <div class="container">
-            <div class="row g-4">
-                <div class="col-12 col-md-6" data-aos="fade-right">
-                    <div class="promo-item" style="background-image: url('/assets/img/banners/promo-1.jpg');">
-                        <div class="promo-overlay"></div>
-                        <div class="promo-content">
-                            <span class="promo-badge">Enterprise Solutions</span>
-                            <h3 class="promo-title">Giải pháp Server</h3>
-                            <p class="promo-text">Linh kiện chuyên dụng cho máy chủ và trung tâm dữ liệu</p>
-                            <a href="/views/user/pages/products.php?category=server-parts" class="btn btn-outline-light btn-hover-white">
-                                <span>Khám phá ngay</span>
-                                <i class="bx bx-right-arrow-alt ms-2"></i>
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-12 col-md-6" data-aos="fade-left">
-                    <div class="promo-item" style="background-image: url('/assets/img/banners/promo-2.jpg');">
-                        <div class="promo-overlay"></div>
-                        <div class="promo-content">
-                            <span class="promo-badge">Gaming</span>
-                            <h3 class="promo-title">Hiệu năng Gaming</h3>
-                            <p class="promo-text">Card đồ họa và CPU cao cấp cho trải nghiệm chơi game tuyệt vời</p>
-                            <a href="/views/user/pages/products.php?category=gpu" class="btn btn-outline-light btn-hover-white">
-                                <span>Nâng cấp ngay</span>
-                                <i class="bx bx-right-arrow-alt ms-2"></i>
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
+    
 
     <!-- Sản phẩm mới -->
     <section class="new-arrivals py-5">
         <div class="container">
             <div class="section-heading text-center mb-4" data-aos="fade-up">
                 <h2 class="section-title">Sản Phẩm Mới</h2>
-                <p class="section-subtitle">Linh kiện mới nhất từ Wistron và các thương hiệu hàng đầu</p>
+                <!-- <p class="section-subtitle">Đồ ăn ngon từ các thương hiệu hàng đầu</p> -->
             </div>
             
             <div class="swiper new-products-slider" data-aos="fade-up">
@@ -1700,11 +1670,11 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
     </section>
 
     <!-- Thương hiệu -->
-    <section class="brands-section py-5 bg-light">
+    <!-- <section class="brands-section py-5 bg-light">
         <div class="container">
             <div class="section-heading text-center mb-4" data-aos="fade-up">
                 <h2 class="section-title">Đối Tác Của Chúng Tôi</h2>
-                <p class="section-subtitle">Wistron hợp tác với các thương hiệu hàng đầu</p>
+                <p class="section-subtitle">DoAnViet hợp tác với các thương hiệu hàng đầu</p>
             </div>
             
             <div class="swiper brands-slider" data-aos="fade-up">
@@ -1740,13 +1710,13 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                 <div class="swiper-pagination"></div>
             </div>
         </div>
-    </section>
+    </section> -->
 
     <!-- Bài viết mới nhất -->
-    <section class="blog-section py-5">
+    <!-- <section class="blog-section py-5">
         <div class="container">
             <div class="section-heading text-center mb-4" data-aos="fade-up">
-                <h2 class="section-title">Bài Viết Công Nghệ</h2>
+                <h2 class="section-title">Bài Viết Đồ Ăn</h2>
                 <p class="section-subtitle">Tin tức, đánh giá và mẹo về công nghệ và linh kiện máy tính</p>
             </div>
             
@@ -1813,10 +1783,10 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                 <a href="/views/user/pages/articles.php" class="btn btn-outline-primary btn-hover-fill">Xem tất cả bài viết</a>
             </div>
         </div>
-    </section>
+    </section> -->
 
     <!-- Dịch vụ & Lợi ích -->
-    <section class="features-section py-5 bg-light">
+    <!-- <section class="features-section py-5 bg-light">
         <div class="container">
             <div class="row g-4">
                 <div class="col-12 col-md-6 col-lg-3" data-aos="fade-up" data-aos-delay="100">
@@ -1857,10 +1827,10 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                 </div>
             </div>
         </div>
-    </section>
+    </section> -->
 
     <!-- Newsletter Section -->
-    <section class="newsletter-section py-5 bg-light">
+    <!-- <section class="newsletter-section py-5 bg-light">
         <div class="container">
             <div class="newsletter-container" data-aos="fade-up">
                 <div class="row g-0">
@@ -1890,7 +1860,7 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
                 </div>
             </div>
         </div>
-    </section>
+    </section> -->
 </main>
 
 <!-- Floating buttons cải tiến -->
@@ -1898,16 +1868,20 @@ include_once __DIR__ . '/views/user/layouts/menu.php';
     <a href="#" id="back-to-top" class="btn-float" title="Lên đầu trang">
         <i class="bx bx-chevron-up"></i>
     </a>
-    <a href="https://m.me/websaler" target="_blank" class="btn-float btn-messenger" title="Chat Messenger">
+    <a href="https://www.m.me/long.hoang.266555" target="_blank" class="btn-float btn-messenger" title="Chat Messenger">
         <i class="bx bxl-messenger"></i>
     </a>
-    <a href="https://zalo.me/1234567890" target="_blank" class="btn-float btn-zalo" title="Chat Zalo">
-        <!-- Icon Zalo cải tiến -->
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12.49 10.2722H14.22C14.3867 10.2722 14.52 10.1389 14.52 9.9722V9.7722C14.52 9.6056 14.3867 9.4722 14.22 9.4722H12.79V8.5056C12.79 8.3389 12.6567 8.2056 12.49 8.2056H12.29C12.1233 8.2056 11.99 8.3389 11.99 8.5056V9.4722H10.31C10.1433 9.4722 10.01 9.6056 10.01 9.7722V9.9722C10.01 10.1389 10.1433 10.2722 10.31 10.2722H11.99V11.6056C11.99 11.7722 12.1233 11.9056 12.29 11.9056H12.49C12.6567 11.9056 12.79 11.7722 12.79 11.6056V10.2722ZM9.25 11.4722H9.05C8.88333 11.4722 8.75 11.6056 8.75 11.7722V12.9056C8.75 13.0722 8.88333 13.2056 9.05 13.2056H9.25C9.41667 13.2056 9.55 13.0722 9.55 12.9056V11.7722C9.55 11.6056 9.41667 11.4722 9.25 11.4722ZM16.51 11.4722H16.31C16.1433 11.4722 16.01 11.6056 16.01 11.7722V12.9056C16.01 13.0722 16.1433 13.2056 16.31 13.2056H16.51C16.6767 13.2056 16.81 13.0722 16.81 12.9056V11.7722C16.81 11.6056 16.6767 11.4722 16.51 11.4722ZM13.84 13.4722H12.16C11.9933 13.4722 11.86 13.6056 11.86 13.7722V13.9722C11.86 14.1389 11.9933 14.2722 12.16 14.2722H13.84C14.0067 14.2722 14.14 14.1389 14.14 13.9722V13.7722C14.14 13.6056 14.0067 13.4722 13.84 13.4722ZM12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM12 16.2722C7.66667 16.2722 4.75 13.9722 4.75 10.9722C4.75 7.9722 7.66667 5.6722 12 5.6722C16.3333 5.6722 19.25 7.9722 19.25 10.9722C19.25 13.9722 16.3333 16.2722 12 16.2722Z"/>
-        </svg>
+    <a href="https://zalo.me/0385496190" target="_blank" class="btn-float btn-zalo" title="Chat Zalo">
+        <img 
+            src="https://upload.wikimedia.org/wikipedia/commons/9/91/Icon_of_Zalo.svg" 
+            alt="Zalo" 
+            width="24" 
+            height="24"
+            style="display:block;"
+        >
     </a>
-    <a href="tel:0987654321" class="btn-float btn-phone" title="Gọi điện">
+
+    <a href="tel:0385496190" class="btn-float btn-phone" title="Gọi điện">
         <i class="bx bx-phone"></i>
     </a>
 </div>

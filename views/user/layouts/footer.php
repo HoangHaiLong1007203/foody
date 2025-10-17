@@ -9,7 +9,7 @@
                     <div class="row align-items-center" data-aos="fade-up">
                         <div class="col-lg-6 mb-4 mb-lg-0">
                             <h3 class="h4 fw-bold mb-2">Đăng ký nhận tin</h3>
-                            <p class="mb-0">Nhận thông tin khuyến mãi và sản phẩm mới nhất từ WebSaler</p>
+                            <p class="mb-0">Nhận thông tin khuyến mãi và sản phẩm mới nhất từ Foody</p>
                         </div>
                         <div class="col-lg-6">
                             <form id="newsletterForm" action="/api/newsletter.php" method="post" class="newsletter-form">
@@ -31,8 +31,8 @@
                     <div class="row g-4">
                         <div class="col-md-6 col-lg-3 mb-4 mb-lg-0" data-aos="fade-up" data-aos-delay="100">
                             <a href="/" class="footer-logo d-block mb-4">
-                                <img src="/assets/img/logo.png" alt="WebSaler Logo" height="40">
-                                <span class="ms-2 h4 fw-bold text-primary">Wis<span class="text-dark">Tron</span></span>
+                               
+                                
                             </a>
                             <p class="text-muted">Nền tảng mua sắm trực tuyến hàng đầu với đa dạng sản phẩm và dịch vụ chất lượng cao, mang đến trải nghiệm mua sắm tốt nhất cho bạn.</p>
                             <div class="social-links mt-3">
@@ -57,12 +57,12 @@
                         <div class="col-md-6 col-lg-3 mb-4 mb-lg-0" data-aos="fade-up" data-aos-delay="200">
                             <h5 class="footer-heading">Liên kết nhanh</h5>
                             <ul class="footer-links">
-                                <li><a href="/about.php">Về chúng tôi</a></li>
-                                <li><a href="/blog">Blog</a></li>
-                                <li><a href="/contact.php">Liên hệ</a></li>
-                                <li><a href="/faq.php">Câu hỏi thường gặp</a></li>
-                                <li><a href="/privacy-policy.php">Chính sách bảo mật</a></li>
-                                <li><a href="/terms-conditions.php">Điều khoản dịch vụ</a></li>
+                                <li><a href="#">Về chúng tôi</a></li>
+                                <li><a href="#">Blog</a></li>
+                                <li><a href="#">Liên hệ</a></li>
+                                <li><a href="#">Câu hỏi thường gặp</a></li>
+                                <li><a href="#">Chính sách bảo mật</a></li>
+                                <li><a href="#">Điều khoản dịch vụ</a></li>
                             </ul>
                         </div>
                         
@@ -100,15 +100,15 @@
                             <ul class="footer-links footer-contact">
                                 <li>
                                     <i class="bx bx-map"></i>
-                                    <span>Địa chỉ: 123 Đường ABC, Quận XYZ, TP Hà Nội</span>
+                                    <span>Địa chỉ: 235 Đường Hoàng Quốc Việt, Quận Bắc Từ Liêm, TP Hà Nội</span>
                                 </li>
                                 <li>
                                     <i class="bx bx-phone"></i>
-                                    <span>Điện thoại: <a href="tel:0987654321">0878836354</a></span>
+                                    <span>Điện thoại: <a href="tel:0987654321">0385496190</a></span>
                                 </li>
                                 <li>
                                     <i class="bx bx-envelope"></i>
-                                    <span>Email: <a href="mailto:convitcon12345678@gmail.com">convitcon12345678@gmail.com</a></span>
+                                    <span>Email: <a href="mailto:foody@gmail.com">Foody@gmail.com</a></span>
                                 </li>
                                 <li>
                                     <i class="bx bx-time"></i>
@@ -116,7 +116,7 @@
                                 </li>
                             </ul>
                             
-                            <div class="payment-methods mt-4">
+                            <div class="payment-methods mt-4"  style="display: none">
                                 <h6 class="fs-7 text-muted mb-2">Chấp nhận thanh toán</h6>
                                 <div class="payment-icons">
                                     <img src="/assets/img/payments/visa.svg" alt="Visa" height="30" class="me-2 mb-2">
@@ -136,9 +136,9 @@
                 <div class="container">
                     <div class="row align-items-center">
                         <div class="col-md-6 text-center text-md-start mb-2 mb-md-0">
-                            <p class="mb-0">&copy; <?php echo date('Y'); ?> Wistron. Tất cả quyền được bảo lưu.</p>
+                            <p class="mb-0">&copy; <?php echo date('Y'); ?> FOODY.</p>
                         </div>
-                        <div class="col-md-6 text-center text-md-end">
+                        <div class="col-md-6 text-center text-md-end" style="display: none">
                             <div class="app-badges">
                                 <a href="#" class="app-badge me-2">
                                     <img src="/assets/img/app-store.png" alt="App Store" height="32">

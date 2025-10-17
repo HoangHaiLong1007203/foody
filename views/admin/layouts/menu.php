@@ -5,7 +5,7 @@
       <span class="app-brand-logo demo">
         <!-- Your logo here -->
       </span>
-      <span class="app-brand-text demo menu-text fw-bolder ms-2"> System</span>
+      <span class="app-brand-text demo menu-text fw-bolder ms-2"> Admin</span>
     </a>
 
     <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto d-block d-xl-none">
@@ -20,7 +20,7 @@
     <li class="menu-item <?php echo ($_SERVER['PHP_SELF'] == '/views/admin/pages/dashboard/index.php') ? 'active' : ''; ?>">
       <a href="/views/admin/pages/dashboard/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-home-circle"></i>
-        <div>Dashboard</div>
+        <div>Thống kê</div>
       </a>
     </li>
 
@@ -48,12 +48,12 @@
     </li>
 
     <!-- Brands -->
-    <li class="menu-item">
+    <!-- <li class="menu-item">
       <a href="/views/admin/pages/brands/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-bookmark"></i>
         <div>Thương hiệu</div>
       </a>
-    </li>
+    </li> -->
 
     <!-- Sales -->
     <li class="menu-header small text-uppercase">
@@ -134,10 +134,10 @@
 
     <!-- Blog -->
     <li class="menu-item">
-      <a href="/views/admin/pages/posts/index.php" class="menu-link">
+      <!-- <a href="/views/admin/pages/posts/index.php" class="menu-link">
         <i class="menu-icon tf-icons bx bx-news"></i>
         <div>Bài viết</div>
-      </a>
+      </a> -->
       <!-- <ul class="menu-sub">
         <li class="menu-item">
           <a href="/views/admin/pages/posts/index.php" class="menu-link">

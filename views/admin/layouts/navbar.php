@@ -271,7 +271,8 @@
           </li>
           <li><div class="dropdown-divider"></div></li>
           <li>
-            <a class="dropdown-item" href="/views/admin/auth/logout.php">
+            <a class="dropdown-item" href="/views/user/pages/logout.php">
+            <!-- <a class="dropdown-item" href="/views/admin/auth/logout.php"> -->
               <i class="bx bx-power-off me-2"></i>
               <span class="align-middle">Đăng xuất</span>
             </a>

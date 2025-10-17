@@ -175,11 +175,12 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                                 </div>
                                 <div class="col-sm-5 text-center text-sm-left">
                                     <div class="card-body pb-0 px-0 px-md-4">
-                                        <img src="/assets/admin/img/illustrations/man-with-laptop-light.png" 
+                                        <img src="/assets/img/logo.png" 
                                              height="140" 
-                                             alt="Admin Dashboard" 
-                                             data-app-dark-img="illustrations/man-with-laptop-dark.png" 
-                                             data-app-light-img="illustrations/man-with-laptop-light.png">
+                                             alt="Admin Dashboard"
+                                              >
+                                              <!-- data-app-dark-img="illustrations/man-with-laptop-dark.png"  -->
+                                             <!-- data-app-light-img="illustrations/man-with-laptop-light.png" -->
                                     </div>
                                 </div>
                             </div>

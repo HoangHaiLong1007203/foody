@@ -6,9 +6,9 @@
     
     <?php 
     // Get site settings from database
-    $siteName = " Wistron "; // Default name
-    $siteLogoPath = "/assets/img/favicon.ico"; // Default favicon path
-    $pageTitle = isset($pageTitle) ? $pageTitle : 'Mua sắm trực tuyến';
+    $siteName = " Foody "; // Default name
+    $siteLogoPath = "/assets/img/logo.png"; // Default favicon path
+    $pageTitle = isset($pageTitle) ? $pageTitle : 'Thiên đường ẩm thực';
     
     // Fetch from database if available
     try {
@@ -326,7 +326,7 @@
 <body>
     <!-- Enhanced Preloader -->
 
-    <!-- <div class="preloader">
+    <div class="preloader">
         <div class="preloader-content">
             <div class="spinner-wave">
                 <div></div>
@@ -352,7 +352,7 @@
                 </div>
             </div>
         </div>
-    </div> -->
+    </div>
 
     <!-- Main content wrapper -->
     <div class="main-wrapper">

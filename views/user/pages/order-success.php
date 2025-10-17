@@ -56,13 +56,13 @@ try {
         $bankStmt->execute();
         $bankAccount = $bankStmt->fetch(PDO::FETCH_ASSOC);
     }
-    
+     
     // Tạo cấu trúc tương thích với code hiện tại
     $bankConfig = [
-        'bank_name' => $bankAccount ? $bankAccount['bank_name'] : 'Vietcombank',
-        'account_number' => $bankAccount ? $bankAccount['account_number'] : '1234567890',
-        'account_name' => $bankAccount ? $bankAccount['account_holder'] : 'CÔNG TY CỔ PHẦN WEBSALER',
-        'bank_branch' => $bankAccount ? $bankAccount['branch'] : 'Chi nhánh TP.HCM',
+        'bank_name' => $bankAccount ? $bankAccount['bank_name'] : 'MBBank',
+        'account_number' => $bankAccount ? $bankAccount['account_number'] : '0385496190',
+        'account_name' => $bankAccount ? $bankAccount['account_holder'] : 'HOANG HAI LONG',
+        'bank_branch' => $bankAccount ? $bankAccount['branch'] : 'Chi nhánh Yên Phong, Bắc Ninh',
         'qr_code' => $bankAccount && !empty($bankAccount['qr_image']) ? $bankAccount['qr_image'] : ''
     ];
     
@@ -304,22 +304,29 @@ $paymentStatus = getPaymentStatusInfo($order['payment_status']);
 function sendOrderStatusEmail($email, $orderId, $orderCode, $status, $note = '') {
     require_once __DIR__ . '/../../../utils/email_templates.php';
     require_once __DIR__ . '/../../../utils/mail_helper.php';
-    
+
     $emailTemplate = getOrderStatusEmailTemplate($email, $orderId, $orderCode, $status, $note);
     return sendEmail($email, $emailTemplate['subject'], $emailTemplate['message']);
 }
+
+
 ?>
 
 <!-- Giữ nguyên phần style đã có -->
 
 <main>
     <div class="payment-container">
+        <!-- QR Success Message -->
+        <div id="qr-success-message" class="alert alert-success" style="display: none;">
+            <i class="bx bx-check-circle me-2"></i> Thành công
+        </div>
+
         <?php if (!empty($errorMessage)): ?>
         <div class="alert alert-danger">
             <i class="bx bx-error-circle me-2"></i> <?php echo $errorMessage; ?>
         </div>
         <?php endif; ?>
-        
+
         <?php if (!empty($successMessage)): ?>
         <div class="alert alert-success">
             <i class="bx bx-check-circle me-2"></i> <?php echo $successMessage; ?>
@@ -348,6 +355,7 @@ function sendOrderStatusEmail($email, $orderId, $orderCode, $status, $note = '')
                 </div>
                 
                 <?php if ($order['payment_status'] == 'pending'): ?>
+
                 <div class="payment-info">
                     <div class="bank-details">
                         <h3 class="bank-title">
@@ -420,20 +428,29 @@ function sendOrderStatusEmail($email, $orderId, $orderCode, $status, $note = '')
                             </div>
                         </div>
                         
-                        <?php if (!empty($bankAccount['qr_image'])): ?>
                         <div class="qr-code-container">
                             <div class="qr-header">
                                 <i class='bx bx-qr-scan'></i>
                                 <span>Quét mã QR để thanh toán nhanh</span>
                             </div>
                             <div class="qr-image">
-                                <img src="<?php echo htmlspecialchars($bankAccount['qr_image']); ?>" alt="QR Code thanh toán" class="qr-img">
+                                <div id="qr-container" data-bank-name="<?php echo htmlspecialchars($bankAccount ? $bankAccount['bank_name'] : 'MBBank'); ?>" data-account-number="<?php echo htmlspecialchars($bankAccount ? $bankAccount['account_number'] : '0385496190'); ?>" data-account-name="<?php echo htmlspecialchars($bankAccount ? $bankAccount['account_holder'] : 'HOANG HAI LONG'); ?>" data-amount="<?php echo $order['total']; ?>" data-order-code="<?php echo htmlspecialchars($order['order_code']); ?>">
+                                    <?php if ($bankAccount && !empty($bankAccount['qr_image'])): ?>
+                                    <!-- Hiển thị QR từ database trước -->
+                                    <img src="<?php echo htmlspecialchars($bankAccount['qr_image']); ?>" alt="QR Code thanh toán" class="qr-img" style="max-width: 200px; height: auto;">
+                                    <?php else: ?>
+                                    <!-- Loading khi chưa có QR từ database -->
+                                    <div id="qr-loading" class="qr-loading">
+                                        <i class='bx bx-loader-alt bx-spin'></i>
+                                        <span>Đang tải mã QR...</span>
+                                    </div>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                             <div class="qr-instructions">
                                 <p>Sử dụng chức năng quét mã QR trong ứng dụng ngân hàng để thanh toán nhanh chóng và chính xác.</p>
                             </div>
                         </div>
-                        <?php endif; ?>
                         
                         <?php else: ?>
                         <!-- Hiển thị thông tin ngân hàng mặc định nếu không tìm thấy trong database -->
@@ -442,39 +459,39 @@ function sendOrderStatusEmail($email, $orderId, $orderCode, $status, $note = '')
                                 <div class="bank-logo-placeholder">
                                     <i class='bx bxs-bank'></i>
                                 </div>
-                                <span class="bank-name-badge">Vietcombank</span>
+                                <span class="bank-name-badge">MBBank</span>
                             </div>
-                            
+
                             <div class="bank-account-number">
                                 <span class="label">Số tài khoản</span>
                                 <div class="value-container">
-                                    <span class="value">1234567890</span>
-                                    <button class="copy-btn" data-copy="1234567890" title="Sao chép">
+                                    <span class="value">0385496190</span>
+                                    <button class="copy-btn" data-copy="0385496190" title="Sao chép">
                                         <i class='bx bx-copy'></i>
                                     </button>
                                 </div>
                             </div>
-                            
+
                             <div class="bank-account-name">
                                 <span class="label">Tên tài khoản</span>
                                 <div class="value-container">
-                                    <span class="value">CÔNG TY CỔ PHẦN WEBSALER</span>
-                                    <button class="copy-btn" data-copy="CÔNG TY CỔ PHẦN WEBSALER" title="Sao chép">
+                                    <span class="value">HOANG HAI LONG</span>
+                                    <button class="copy-btn" data-copy="HOANG HAI LONG" title="Sao chép">
                                         <i class='bx bx-copy'></i>
                                     </button>
                                 </div>
                             </div>
-                            
+
                             <div class="bank-branch">
                                 <span class="label">Chi nhánh</span>
                                 <div class="value-container">
-                                    <span class="value">Chi nhánh TP.HCM</span>
-                                    <button class="copy-btn" data-copy="Chi nhánh TP.HCM" title="Sao chép">
+                                    <span class="value">Chi nhánh Yên Phong, Bắc Ninh</span>
+                                    <button class="copy-btn" data-copy="Chi nhánh Yên Phong, Bắc Ninh" title="Sao chép">
                                         <i class='bx bx-copy'></i>
                                     </button>
                                 </div>
                             </div>
-                            
+
                             <div class="bank-transfer-content">
                                 <span class="label">Nội dung chuyển khoản</span>
                                 <div class="value-container">
@@ -484,7 +501,7 @@ function sendOrderStatusEmail($email, $orderId, $orderCode, $status, $note = '')
                                     </button>
                                 </div>
                             </div>
-                            
+
                             <div class="bank-transfer-amount">
                                 <span class="label">Số tiền cần chuyển</span>
                                 <div class="value-container">
@@ -493,6 +510,21 @@ function sendOrderStatusEmail($email, $orderId, $orderCode, $status, $note = '')
                                         <i class='bx bx-copy'></i>
                                     </button>
                                 </div>
+                            </div>
+                        </div>
+
+                        <div class="qr-code-container">
+                            <div class="qr-header">
+                                <i class='bx bx-qr-scan'></i>
+                                <span>Quét mã QR để thanh toán nhanh</span>
+                            </div>
+                            <div class="qr-image">
+                                <div id="qr-container">
+                                    <!-- QR code will be loaded here -->
+                                </div>
+                            </div>
+                            <div class="qr-instructions">
+                                <p>Sử dụng chức năng quét mã QR trong ứng dụng ngân hàng để thanh toán nhanh chóng và chính xác.</p>
                             </div>
                         </div>
                         <?php endif; ?>
@@ -720,7 +752,7 @@ function sendOrderStatusEmail($email, $orderId, $orderCode, $status, $note = '')
                 <div class="payment-note">
                     <div class="alert alert-info">
                         <i class='bx bx-info-circle me-2'></i>
-                        <strong>Lưu ý:</strong> Việc xác nhận thanh toán sẽ mất từ 5-15 phút trong giờ hành chính. Vui lòng kiểm tra lại sau.
+                        <strong>Lưu ý:</strong> Việc xác nhận thanh toán sẽ mất từ 5-15 phút trong khung giờ 6h-23h hàng ngày.
                     </div>
                 </div>
                 <?php endif; ?>
@@ -1986,15 +2018,114 @@ textarea.form-control {
 </style>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', () => {
+        const qrContainer = document.getElementById('qr-container');
+        console.log('Dataset từ HTML:', qrContainer?.dataset);
+
+        // Check if database QR exists
+        const existingDbQr = qrContainer?.querySelector('img.qr-img');
+
+        if (qrContainer) {
+            const bankName = qrContainer.dataset.bankName || 'MBBank';
+            const accountNumber = qrContainer.dataset.accountNumber || '0385496190';
+            const accountName = qrContainer.dataset.accountName || 'HOANG HAI LONG';
+            const amount = qrContainer.dataset.amount || '0';
+            const orderCode = qrContainer.dataset.orderCode || '';
+
+            // Remove loading indicator
+            const loading = document.getElementById('qr-loading');
+            if (loading) {
+                loading.remove();
+            }
+
+            // If database QR exists, show it first, then try to replace with API QR
+            if (existingDbQr) {
+                existingDbQr.style.display = 'block';
+                // Asynchronously generate API QR and replace if successful
+                generateVietQR(bankName, accountNumber, accountName, amount, orderCode)
+                    .then(apiQrImg => {
+                        // Replace database QR with API QR
+                        qrContainer.replaceChild(apiQrImg, existingDbQr);
+                    })
+                    .catch(error => {
+                        console.log('Failed to load API QR, keeping database QR:', error);
+                        // Keep database QR, do nothing
+                    });
+            } else {
+                // No database QR, generate API QR directly
+                generateVietQR(bankName, accountNumber, accountName, amount, orderCode)
+                    .then(apiQrImg => {
+                        qrContainer.appendChild(apiQrImg);
+                    })
+                    .catch(error => {
+                        qrContainer.innerHTML = '<p class="text-danger">Không thể tải mã QR</p>';
+                    });
+            }
+        }
+    });
+
+    // Asynchronous function to generate VietQR image
+    function generateVietQR(bankName, accountNumber, accountName, amount, orderCode) {
+        return new Promise((resolve, reject) => {
+            // Function to get bank code from bank name
+            function getBankCode(bankName) {
+                const bankMap = {
+                    'vietcombank': 'VCB',
+                    'bidv': 'BIDV',
+                    'vietinbank': 'VTB',
+                    'agribank': 'VPB',
+                    'mbbank': 'MB',
+                    'techcombank': 'TCB',
+                    'acb': 'ACB',
+                    'sacombank': 'STB',
+                    'tpbank': 'TPB',
+                    'vpbank': 'VPB',
+                    'shb': 'SHB',
+                    'scb': 'SCB',
+                    'vib': 'VIB',
+                    'hdbank': 'HDB',
+                    'ocb': 'OCB',
+                    'msb': 'MSB',
+                };
+
+                const lowerBankName = bankName.toLowerCase().replace(/\s+/g, '');
+                return bankMap[lowerBankName] || 'MB'; // Default to MB if not found
+            }
+
+            const bankCode = getBankCode(bankName);
+
+            // Build QR image URL
+            const qrImageUrl = `https://img.vietqr.io/image/${bankCode}-${accountNumber}-compact2.jpg?amount=${amount}&addInfo=${encodeURIComponent(orderCode)}&accountName=${encodeURIComponent(accountName)}`;
+
+            // Create QR image element
+            const qrImg = document.createElement('img');
+            qrImg.src = qrImageUrl;
+            qrImg.alt = 'QR Code thanh toán';
+            qrImg.className = 'qr-img';
+            qrImg.style.maxWidth = '200px';
+            qrImg.style.height = 'auto';
+
+            // Handle successful load
+            qrImg.onload = function() {
+                resolve(qrImg);
+            };
+
+            // Handle load error
+            qrImg.onerror = function() {
+                reject(new Error('Failed to load QR image from API'));
+            };
+        });
+    }
+    
+
     // Xử lý nút sao chép
     const copyButtons = document.querySelectorAll('.copy-btn');
-    
+
     copyButtons.forEach(button => {
         button.addEventListener('click', function() {
             const textToCopy = this.getAttribute('data-copy');
             const originalIcon = this.innerHTML;
-            
+
             // Tạo textarea ẩn để copy
             const textarea = document.createElement('textarea');
             textarea.value = textToCopy;
@@ -2004,11 +2135,11 @@ document.addEventListener('DOMContentLoaded', function() {
             textarea.select();
             document.execCommand('copy');
             document.body.removeChild(textarea);
-            
+
             // Thay đổi icon khi copy thành công
             this.innerHTML = '<i class="bx bx-check"></i>';
             this.style.color = 'var(--success-color)';
-            
+
             // Sau 1.5 giây, đổi lại icon ban đầu
             setTimeout(() => {
                 this.innerHTML = originalIcon;
@@ -2110,7 +2241,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
-});
+
 </script>
 
 <?php include_once __DIR__ . '/../layouts/footer.php'; ?>

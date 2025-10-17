@@ -93,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="authentication-inner">
                 <div class="card">
                     <div class="card-body">
-                        <h4 class="mb-2">Welcome to WebSaler! 👋</h4>
+                        <h4 class="mb-2">Welcome to Foody Administrator! 👋</h4>
                         <p class="mb-4">Please sign-in to your account</p>
 
                         <?php if ($error): ?>

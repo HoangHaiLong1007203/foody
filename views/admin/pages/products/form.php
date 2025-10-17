@@ -165,7 +165,7 @@ include_once $_SERVER['DOCUMENT_ROOT'] . '/views/admin/layouts/menu.php';
                                                         <option value="">Chọn danh mục</option>
                                                     </select>
                                                 </div>
-                                                <div class="mb-3">
+                                                <div class="mb-3"  style="display: none;">
                                                     <label class="form-label">Thương hiệu</label>
                                                     <select class="form-select" name="brand_id">
                                                         <option value="">Chọn thương hiệu</option>

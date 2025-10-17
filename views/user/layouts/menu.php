@@ -96,7 +96,7 @@
                         </a>
                     </li>
                     
-                    <li class="mega-item mega-item-blog">
+                    <li class="mega-item mega-item-blog" style="display: none;">
                         <a href="/views/user/pages/articles.php" class="mega-link">
                             <i class="bx bx-news"></i>
                             <span>Tin tức</span>

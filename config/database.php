@@ -9,7 +9,7 @@ date_default_timezone_set('Asia/Ho_Chi_Minh');
 
 try {
     $pdo = new PDO(
-        "mysql:host=localhost;dbname=websaler;charset=utf8mb4",
+        "mysql:host=localhost;dbname=fastfood;charset=utf8mb4",
         "root",  // Default XAMPP username
         "",      // Default XAMPP empty password
         [

@@ -6,7 +6,7 @@
     
     <?php 
     // Get site settings from database
-    $siteName = "WebSaler"; // Default name
+    $siteName = "Foody"; // Default name
     $siteLogoPath = "/assets/admin/img/favicon/favicon.ico"; // Default logo path
     
     // Fetch from database if available

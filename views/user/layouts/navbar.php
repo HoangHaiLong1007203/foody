@@ -7,7 +7,7 @@
                 <a class="navbar-brand brand-logo" href="/">
                     <?php 
                     // Get site settings from database
-                    $siteName = "Wistron"; // Default site name
+                    $siteName = "FOODY"; // Default site name
                     $siteLogoPath = "/assets/img/logo.png"; // Default logo path
                     
                     // Fetch from database if available
@@ -34,7 +34,7 @@
                         </div>
                         <div class="logo-text">
                             <span class="logo-title"><?php echo htmlspecialchars($siteName); ?></span>
-                            <span class="logo-tagline">Tech Components</span>
+                            <span class="logo-tagline">Thiên đường ẩm thực</span>
                         </div>
                     </div>
                 </a>
@@ -173,7 +173,7 @@
                                     
                                     $avatarUrl = isset($_SESSION['user_avatar']) && !empty($_SESSION['user_avatar']) 
                                         ? $_SESSION['user_avatar'] 
-                                        : '/assets/img/avatar-default.png';
+                                        : '/assets/img/logo.png';
                                     ?>
                                     <div class="user-icon">
                                         <img src="<?php echo $avatarUrl; ?>" alt="Avatar" class="w-100 h-100 user-avatar">
@@ -210,7 +210,7 @@
                                     <li><a class="dropdown-item py-2" href="/views/user/pages/logout.php"><i class="bx bx-log-out me-2 text-danger"></i>Đăng xuất</a></li>
                                 <?php else: ?>
                                     <div class="px-4 py-3">
-                                        <h6 class="mb-1">Chào mừng đến với WebSaler</h6>
+                                        <h6 class="mb-1">Chào mừng đến với Foody</h6>
                                         <p class="mb-3 small text-muted">Đăng nhập để theo dõi đơn hàng, lưu danh sách yêu thích và nhận ưu đãi</p>
                                         <div class="d-grid gap-2">
                                             <a href="/views/user/pages/login.php" class="btn btn-gradient py-2"><i class="bx bx-log-in me-1"></i> Đăng nhập</a>
@@ -295,17 +295,18 @@
     }
     
     .search-btn {
-        background: linear-gradient(45deg, #3f51b5, #5c6bc0);
+        background: linear-gradient(45deg,rgb(255, 117, 158),rgb(255, 170, 195));
         color: white;
         border: none;
         border-radius: 0 50px 50px 0;
         padding: 0 25px;
         font-size: 1.1rem;
         transition: all 0.3s ease;
+        
     }
     
     .search-btn:hover {
-        background: linear-gradient(45deg, #303f9f, #3f51b5);
+        background: linear-gradient(45deg,rgb(247, 32, 32),rgb(162, 4, 20));
         transform: translateX(2px);
     }
     

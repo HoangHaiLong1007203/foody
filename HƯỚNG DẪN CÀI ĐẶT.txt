@@ -1,7 +1,122 @@
-Tải xampp 8.2.12
-trong C:/xampp , xóa và thay đổi các file trong htdocs cũ thành các file mới tải
-cài file sql 
+Tải xampp (8.2.12 tối thiểu)
+trong C:/xampp , xóa và thay đổi các file trong htdocs cũ thành các file trong Source_Code
+khởi động xampp control panel, ấn start Apache và MySQL
 
+1. cài file sql 
+trong panel, ấn nút admin cạnh nút start ở hàng MySQL để truy cập phpmyadmin
+tạo mới 1 cơ sở dữ liệu tên chính xác là: fastfood , chọn nhập rồi chọn file fastfood.sql
 
-tài khoản admin: admin
-mật khẩu :password
+2. truy cập trang web
+trong panel, ấn nút admin cạnh nút start ở hàng Apache để truy cập website và thử các chức năng 
+
+tài khoản admin: 
+    tên đăng nhập: admin
+    mật khẩu :password
+1 tài khoản ngưòi dùng có sẵn:
+    tên đăng nhập: long1234
+    mật khẩu :long1234
+
+Cấu trúc thư mục chính:
+📁 Root Level (Thư mục gốc)
+global.css - CSS toàn cục cho toàn bộ website
+index.php - Trang chủ chính, hiển thị banner, sản phẩm nổi bật, sản phẩm mới
+📁 api/ - API Endpoints
+Chứa các file API xử lý các chức năng backend:
+    brands.php - Quản lý thương hiệu
+    cart.php - Quản lý giỏ hàng
+    categories.php - Quản lý danh mục sản phẩm
+    coupons.php - Quản lý mã giảm giá
+    orders.php - Quản lý đơn hàng
+    payment-confirmation.php - Xác nhận thanh toán
+    payments.php - Xử lý thanh toán
+    posts.php - Quản lý bài viết
+    products.php - Quản lý sản phẩm
+    reviews.php - Quản lý đánh giá sản phẩm
+    search.php - Chức năng tìm kiếm
+    shipping_rates.php - Tính phí vận chuyển
+    upload.php - Upload file
+    users.php - Quản lý người dùng
+    wishlist.php - Danh sách yêu thích
+📁 app/services/ - Dịch vụ ứng dụng
+    VnPayService.php  - Tích hợp thanh toán VNPay
+📁 assets/ - Tài nguyên tĩnh
+    admin/ - CSS, JS, hình ảnh cho phần admin
+    user/ - CSS, JS cho phần người dùng
+    img/ - Hình ảnh chung (logo, banner, v.v.)
+    uploads/ - Thư mục chứa file upload (logo, banner)
+📁 bin/ - File nhị phân và dashboard
+    applications.html - Danh sách ứng dụng
+    dashboard/ - Giao diện dashboard XAMPP
+    xampp/ - File cấu hình XAMPP
+📁 config/ - Cấu hình hệ thống
+    database.php - Kết nối cơ sở dữ liệu
+    payment_config.php & payment_config1.php - Cấu hình thanh toán
+📁 contents/dashboard/ - Nội dung dashboard
+Chứa các file PHP cho dashboard admin:
+    chart-scripts.php - Script biểu đồ
+    kpi-cards.php - Thẻ KPI
+    product-stats.php - Thống kê sản phẩm
+    recent-activity.php - Hoạt động gần đây
+    sales-chart.php - Biểu đồ doanh số
+    stats.php - Thống kê tổng quan
+    system-stats.php - Thống kê hệ thống
+📁 cron/ - Tác vụ định kỳ
+    process_email_queue.php - Xử lý hàng đợi email
+📁 lib/ - Thư viện bên thứ ba
+    PHPMailer/ - Thư viện gửi email
+📁 logs/ - File log
+    payments/ - Log thanh toán VNPay
+📁 uploads/ - File upload từ người dùng
+    admin/ - Upload từ admin (brands, categories, general)
+    avatars/ - Ảnh đại diện người dùng
+    categories/ - Ảnh danh mục
+    posts/ - Ảnh bài viết
+    products/ - Ảnh sản phẩm
+    qrcodes/ - Mã QR
+    receipts/ - Hóa đơn
+    reviews/ - Ảnh đánh giá
+📁 utils/ - Tiện ích
+    email_templates.php - Template email
+    mail_helper.php - Helper gửi email
+    order_helper.php - Helper xử lý đơn hàng
+📁 views/ - Giao diện người dùng
+    admin/ - Giao diện quản trị
+    user/ - Giao diện người dùng
+    layouts/ - Layout chung (header, navbar, menu, footer)
+    pages/ - Các trang cụ thể (sản phẩm, giỏ hàng, thanh toán, v.v.)
+
+Chức năng chính của hệ thống:
+🎯 Frontend (Người dùng)
+Hiển thị sản phẩm, danh mục, thương hiệu
+Giỏ hàng và thanh toán
+Đăng ký/đăng nhập tài khoản
+Danh sách yêu thích
+Tìm kiếm sản phẩm
+Đánh giá sản phẩm
+Theo dõi đơn hàng
+⚙️ Backend (Admin)
+Quản lý sản phẩm, danh mục, thương hiệu
+Quản lý đơn hàng và khách hàng
+Báo cáo thống kê
+Quản lý nội dung (bài viết)
+Cấu hình hệ thống
+🔧 Tính năng kỹ thuật
+Tích hợp thanh toán VNPay
+Gửi email tự động
+Upload và quản lý hình ảnh
+Responsive design
+AJAX cho trải nghiệm người dùng mượt mà
+
+    Dự án này sử dụng các công nghệ và ngôn ngữ lập trình sau:
+
+Ngôn ngữ lập trình chính: PHP (được sử dụng cho toàn bộ backend, API endpoints, và logic xử lý phía server).
+Cơ sở dữ liệu: MySQL (quản lý dữ liệu sản phẩm, người dùng, đơn hàng, v.v., thông qua phpMyAdmin).
+Máy chủ web: Apache (được tích hợp trong XAMPP để chạy ứng dụng web).
+Frontend: HTML, CSS (global.css và các file trong assets/), JavaScript (các file JS trong assets/ cho tương tác phía client).
+Thư viện bên thứ ba: PHPMailer (cho gửi email, trong thư mục lib/).
+Tích hợp thanh toán: VNPay (thông qua VnPayService.php).
+Công cụ phát triển và triển khai: XAMPP (bao gồm Apache, PHP, MySQL; phiên bản 8.2.12 trở lên được khuyến nghị).
+
+Công nghệ và phiên bản yêu cầu:
+XAMPP: Phiên bản 8.2.12 trở lên (bao gồm Apache, PHP, MySQL tích hợp sẵn).
+PHP: Phiên bản 8.2 trở lên (được sử dụng cho toàn bộ backend, API, và logic xử lý phía server).

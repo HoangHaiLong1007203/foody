@@ -9,7 +9,7 @@ use PHPMailer\PHPMailer\Exception;
 use PHPMailer\PHPMailer\SMTP;
 
 // Hàm gửi email bằng PHPMailer
-function sendEmail($to, $subject, $message, $fromName = 'WebSaler', $fromEmail = 'no-reply@websaler.com') {
+function sendEmail($to, $subject, $message, $fromName = 'Foody', $fromEmail = 'no-reply@Foody.com') {
     // Cấu hình email
     $mailHost = 'smtp.gmail.com';
     $mailUsername = 'convitcon12345678@gmail.com';

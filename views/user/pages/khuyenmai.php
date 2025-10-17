@@ -4,7 +4,7 @@ try {
     require_once 'config/database.php';
     // $pdo đã được khởi tạo từ file database.php
     
-    // Query được tối ưu dựa trên cấu trúc trong websaler.sql
+    // Query được tối ưu dựa trên cấu trúc trong db
     $sql = "SELECT 
                 p.product_id, 
                 p.name, 

@@ -171,7 +171,7 @@ try {
 }
 
 // Thiết lập tiêu đề trang
-$pageTitle = $isSearchMode ? "Kết quả tìm kiếm: " . htmlspecialchars($search) . " - WebSaler" : "Sản phẩm - WebSaler";
+$pageTitle = $isSearchMode ? "Kết quả tìm kiếm: " . htmlspecialchars($search) . " - Foody" : "Sản phẩm - Foody";
 
 // Load header
 include_once __DIR__ . '/../layouts/header.php';
@@ -612,7 +612,7 @@ include_once __DIR__ . '/../layouts/navbar.php';
                     </div>
 
                     <!-- Lọc theo thương hiệu -->
-                    <div class="filter-group">
+                    <div class="filter-group" style="display: none;">
                         <div class="filter-group-header">
                             <h3>Thương hiệu</h3>
                             <i class="bx bx-chevron-down toggle-icon"></i>

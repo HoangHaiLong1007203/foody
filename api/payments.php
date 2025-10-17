@@ -509,24 +509,82 @@ function getBankAccount() {
 // Lưu thông tin tài khoản ngân hàng (thêm mới hoặc cập nhật)
 function saveBankAccount() {
     global $pdo;
-    
-    // Nhận dữ liệu từ request
-            $data = json_decode(file_get_contents('php://input'), true);
-            
+
+    // Nhận dữ liệu từ request - hỗ trợ cả JSON và form data
+    $data = json_decode(file_get_contents('php://input'), true);
+    if (!$data) {
+        $data = $_POST;
+    }
+
     // Validate dữ liệu
     if (!isset($data['bank_name']) || !isset($data['account_number']) || !isset($data['account_holder'])) {
         echo json_encode(['status' => 'error', 'message' => 'Missing required fields']);
         return;
     }
-    
+
     $accountId = isset($data['account_id']) ? (int)$data['account_id'] : 0;
     $bankName = $data['bank_name'];
     $accountNumber = $data['account_number'];
     $accountHolder = $data['account_holder'];
     $branch = isset($data['branch']) ? $data['branch'] : '';
-    $qrImage = isset($data['qr_image']) ? $data['qr_image'] : '';
     $isDefault = isset($data['is_default']) ? (int)$data['is_default'] : 0;
     $status = isset($data['status']) ? $data['status'] : 'active';
+
+    // Xử lý QR image - hỗ trợ cả base64 và file upload
+    $qrImage = null;
+    if (isset($data['qr_image']) && !empty($data['qr_image'])) {
+        $uploadDir = $_SERVER['DOCUMENT_ROOT'] . '/uploads/qrcodes/';
+
+        // Tạo thư mục nếu chưa tồn tại
+        if (!file_exists($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+
+        // Kiểm tra xem là base64 hay file upload
+        if (strpos($data['qr_image'], 'data:image/') === 0) {
+            // Xử lý base64 image
+            $base64Data = $data['qr_image'];
+            $imageData = explode(',', $base64Data);
+            $imageType = explode(';', explode(':', $imageData[0])[1])[0];
+            $imageExtension = str_replace('image/', '', $imageType);
+
+            $allowedTypes = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+            if (!in_array(strtolower($imageExtension), $allowedTypes)) {
+                echo json_encode(['status' => 'error', 'message' => 'Chỉ chấp nhận file ảnh có định dạng JPG, JPEG, PNG, GIF hoặc WEBP']);
+                return;
+            }
+
+            $newFileName = 'qrcode_' . time() . '_' . uniqid() . '.' . $imageExtension;
+            $uploadPath = $uploadDir . $newFileName;
+            $qrImage = '/uploads/qrcodes/' . $newFileName;
+
+            // Decode và lưu file
+            $decodedData = base64_decode($imageData[1]);
+            if (!file_put_contents($uploadPath, $decodedData)) {
+                echo json_encode(['status' => 'error', 'message' => 'Có lỗi xảy ra khi tải lên file. Vui lòng thử lại']);
+                return;
+            }
+        } elseif (isset($_FILES['qr_image']) && $_FILES['qr_image']['error'] === UPLOAD_ERR_OK) {
+            // Xử lý file upload truyền thống
+            $fileExtension = pathinfo($_FILES['qr_image']['name'], PATHINFO_EXTENSION);
+            $allowedTypes = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+
+            if (!in_array(strtolower($fileExtension), $allowedTypes)) {
+                echo json_encode(['status' => 'error', 'message' => 'Chỉ chấp nhận file ảnh có định dạng JPG, JPEG, PNG, GIF hoặc WEBP']);
+                return;
+            }
+
+            $newFileName = 'qrcode_' . time() . '_' . uniqid() . '.' . $fileExtension;
+            $uploadPath = $uploadDir . $newFileName;
+            $qrImage = '/uploads/qrcodes/' . $newFileName;
+
+            // Di chuyển file tạm thời đến thư mục đích
+            if (!move_uploaded_file($_FILES['qr_image']['tmp_name'], $uploadPath)) {
+                echo json_encode(['status' => 'error', 'message' => 'Có lỗi xảy ra khi tải lên file. Vui lòng thử lại']);
+                return;
+            }
+        }
+    }
     
     try {
         $pdo->beginTransaction();
@@ -1142,11 +1200,374 @@ function syncAllVnPayTransactions() {
     if (!isAdmin()) {
         sendError('Unauthorized', 403);
     }
-    
+
     // In a real implementation, this would call VNPay's API
     // For now, just return a success message
     sendResponse([
         'message' => 'All VNPay transactions have been queued for synchronization',
         'synced_count' => 0
     ]);
+}
+
+/**
+ * Get payment statistics
+ */
+function getPaymentStatistics() {
+    global $pdo;
+
+    try {
+        // Get total transactions and amounts
+        $stmt = $pdo->prepare("
+            SELECT
+                COUNT(*) as total_transactions,
+                SUM(CASE WHEN status = 'success' THEN amount ELSE 0 END) as total_success_amount,
+                SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as total_failed_transactions,
+                SUM(CASE WHEN status = 'refunded' THEN 1 ELSE 0 END) as total_refunded_transactions
+            FROM Payment_Transactions
+            WHERE DATE(transaction_date) = CURDATE()
+        ");
+        $stmt->execute();
+        $todayStats = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        // Get monthly statistics
+        $stmt = $pdo->prepare("
+            SELECT
+                COUNT(*) as monthly_transactions,
+                SUM(CASE WHEN status = 'success' THEN amount ELSE 0 END) as monthly_success_amount
+            FROM Payment_Transactions
+            WHERE MONTH(transaction_date) = MONTH(CURDATE()) AND YEAR(transaction_date) = YEAR(CURDATE())
+        ");
+        $stmt->execute();
+        $monthlyStats = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        // Get statistics by provider
+        $stmt = $pdo->prepare("
+            SELECT
+                provider,
+                COUNT(*) as transaction_count,
+                SUM(CASE WHEN status = 'success' THEN amount ELSE 0 END) as total_amount
+            FROM Payment_Transactions
+            WHERE DATE(transaction_date) = CURDATE()
+            GROUP BY provider
+        ");
+        $stmt->execute();
+        $providerStats = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        sendResponse([
+            'today' => [
+                'total_transactions' => (int)$todayStats['total_transactions'],
+                'total_success_amount' => (float)$todayStats['total_success_amount'],
+                'total_failed_transactions' => (int)$todayStats['total_failed_transactions'],
+                'total_refunded_transactions' => (int)$todayStats['total_refunded_transactions']
+            ],
+            'monthly' => [
+                'total_transactions' => (int)$monthlyStats['monthly_transactions'],
+                'total_success_amount' => (float)$monthlyStats['monthly_success_amount']
+            ],
+            'by_provider' => $providerStats
+        ]);
+    } catch (PDOException $e) {
+        sendError('Database error: ' . $e->getMessage(), 500);
+    }
+}
+
+/**
+ * List refunds with pagination and filters
+ */
+function listRefunds() {
+    global $pdo;
+
+    // Pagination
+    $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+    $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 10;
+    $offset = ($page - 1) * $limit;
+
+    // Filters
+    $search = isset($_GET['search']) ? $_GET['search'] : '';
+    $status = isset($_GET['status']) ? $_GET['status'] : '';
+    $dateFrom = isset($_GET['date_from']) ? $_GET['date_from'] : '';
+    $dateTo = isset($_GET['date_to']) ? $_GET['date_to'] : '';
+
+    try {
+        // Build query
+        $sql = "
+            SELECT
+                r.*,
+                o.order_code,
+                u.username,
+                u.email,
+                u.first_name,
+                u.last_name,
+                pt.provider_transaction_id,
+                pt.amount as original_amount
+            FROM Order_Refunds r
+            LEFT JOIN Orders o ON r.order_id = o.order_id
+            LEFT JOIN Users u ON r.user_id = u.user_id
+            LEFT JOIN Payment_Transactions pt ON r.transaction_id = pt.transaction_id
+            WHERE 1=1
+        ";
+
+        $countSql = "
+            SELECT COUNT(*) as total
+            FROM Order_Refunds r
+            LEFT JOIN Orders o ON r.order_id = o.order_id
+            LEFT JOIN Users u ON r.user_id = u.user_id
+            WHERE 1=1
+        ";
+
+        $params = [];
+
+        // Add search conditions
+        if (!empty($search)) {
+            $searchTerm = "%$search%";
+            $sql .= " AND (o.order_code LIKE ? OR u.email LIKE ? OR u.username LIKE ?)";
+            $countSql .= " AND (o.order_code LIKE ? OR u.email LIKE ? OR u.username LIKE ?)";
+            $params = array_merge($params, [$searchTerm, $searchTerm, $searchTerm]);
+        }
+
+        if (!empty($status)) {
+            $sql .= " AND r.status = ?";
+            $countSql .= " AND r.status = ?";
+            $params[] = $status;
+        }
+
+        if (!empty($dateFrom)) {
+            $sql .= " AND DATE(r.processing_date) >= ?";
+            $countSql .= " AND DATE(r.processing_date) >= ?";
+            $params[] = $dateFrom;
+        }
+
+        if (!empty($dateTo)) {
+            $sql .= " AND DATE(r.processing_date) <= ?";
+            $countSql .= " AND DATE(r.processing_date) <= ?";
+            $params[] = $dateTo;
+        }
+
+        // Add order by and limit
+        $sql .= " ORDER BY r.processing_date DESC LIMIT ?, ?";
+        $queryParams = array_merge($params, [$offset, $limit]);
+
+        // Get total count
+        $countStmt = $pdo->prepare($countSql);
+        $countStmt->execute($params);
+        $totalCount = $countStmt->fetchColumn();
+
+        // Get refunds
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($queryParams);
+        $refunds = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Format data
+        foreach ($refunds as &$refund) {
+            $refund['processing_date'] = date('d/m/Y H:i:s', strtotime($refund['processing_date']));
+            $refund['refund_amount_formatted'] = number_format($refund['refund_amount'], 0, ',', '.') . ' ₫';
+            $refund['original_amount_formatted'] = number_format($refund['original_amount'], 0, ',', '.') . ' ₫';
+        }
+
+        sendResponse([
+            'refunds' => $refunds,
+            'pagination' => [
+                'total' => (int)$totalCount,
+                'page' => $page,
+                'limit' => $limit,
+                'total_pages' => ceil($totalCount / $limit)
+            ]
+        ]);
+    } catch (PDOException $e) {
+        sendError('Database error: ' . $e->getMessage(), 500);
+    }
+}
+
+/**
+ * Get refund details
+ */
+function getRefund() {
+    global $pdo;
+
+    $refundId = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+
+    if ($refundId <= 0) {
+        sendError('Invalid refund ID', 400);
+        return;
+    }
+
+    try {
+        $sql = "
+            SELECT
+                r.*,
+                o.order_code,
+                u.username,
+                u.email,
+                u.first_name,
+                u.last_name,
+                pt.provider_transaction_id,
+                pt.amount as original_amount,
+                pt.provider,
+                pt.payment_method
+            FROM Order_Refunds r
+            LEFT JOIN Orders o ON r.order_id = o.order_id
+            LEFT JOIN Users u ON r.user_id = u.user_id
+            LEFT JOIN Payment_Transactions pt ON r.transaction_id = pt.transaction_id
+            WHERE r.refund_id = ?
+        ";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$refundId]);
+        $refund = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$refund) {
+            sendError('Refund not found', 404);
+            return;
+        }
+
+        // Get refund history
+        $stmt = $pdo->prepare("
+            SELECT * FROM Refund_History
+            WHERE refund_id = ?
+            ORDER BY created_at DESC
+        ");
+        $stmt->execute([$refundId]);
+        $history = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Format data
+        $refund['processing_date'] = date('d/m/Y H:i:s', strtotime($refund['processing_date']));
+        $refund['refund_amount_formatted'] = number_format($refund['refund_amount'], 0, ',', '.') . ' ₫';
+        $refund['original_amount_formatted'] = number_format($refund['original_amount'], 0, ',', '.') . ' ₫';
+
+        foreach ($history as &$item) {
+            $item['created_at'] = date('d/m/Y H:i:s', strtotime($item['created_at']));
+        }
+
+        sendResponse([
+            'refund' => $refund,
+            'history' => $history
+        ]);
+    } catch (PDOException $e) {
+        sendError('Database error: ' . $e->getMessage(), 500);
+    }
+}
+
+/**
+ * Update refund status
+ */
+function updateRefundStatus() {
+    global $pdo;
+
+    // Get data from request
+    $data = json_decode(file_get_contents('php://input'), true);
+
+    if (!isset($data['refund_id']) || !isset($data['status'])) {
+        sendError('Missing required parameters', 400);
+        return;
+    }
+
+    $refundId = (int)$data['refund_id'];
+    $status = $data['status'];
+    $note = isset($data['note']) ? $data['note'] : '';
+
+    // Validate status
+    if (!in_array($status, ['pending', 'processing', 'completed', 'cancelled'])) {
+        sendError('Invalid status', 400);
+        return;
+    }
+
+    try {
+        $pdo->beginTransaction();
+
+        // Get current refund
+        $stmt = $pdo->prepare("SELECT * FROM Order_Refunds WHERE refund_id = ?");
+        $stmt->execute([$refundId]);
+        $refund = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$refund) {
+            sendError('Refund not found', 404);
+            return;
+        }
+
+        // Update refund status
+        $stmt = $pdo->prepare("
+            UPDATE Order_Refunds
+            SET status = ?, updated_at = NOW()
+            WHERE refund_id = ?
+        ");
+        $stmt->execute([$status, $refundId]);
+
+        // Add to refund history
+        $stmt = $pdo->prepare("
+            INSERT INTO Refund_History (refund_id, user_id, status, note)
+            VALUES (?, ?, ?, ?)
+        ");
+        $stmt->execute([
+            $refundId,
+            $_SESSION['admin_user_id'],
+            $status,
+            $note ?: 'Status updated to ' . $status
+        ]);
+
+        // If refund is completed, update payment transaction status
+        if ($status === 'completed') {
+            $stmt = $pdo->prepare("
+                UPDATE Payment_Transactions
+                SET status = 'refunded', updated_at = NOW()
+                WHERE transaction_id = ?
+            ");
+            $stmt->execute([$refund['transaction_id']]);
+
+            // Update order payment status
+            $stmt = $pdo->prepare("
+                UPDATE Orders
+                SET payment_status = 'refunded', updated_at = NOW()
+                WHERE order_id = ?
+            ");
+            $stmt->execute([$refund['order_id']]);
+        }
+
+        $pdo->commit();
+
+        sendResponse([
+            'message' => 'Refund status updated successfully',
+            'refund_id' => $refundId,
+            'status' => $status
+        ]);
+    } catch (PDOException $e) {
+        $pdo->rollBack();
+        sendError('Database error: ' . $e->getMessage(), 500);
+    }
+}
+
+/**
+ * Check if current user is admin
+ */
+function isAdmin() {
+    return isset($_SESSION['admin_role']) && $_SESSION['admin_role'] === 'admin';
+}
+
+/**
+ * Check if current user is staff
+ */
+function isStaff() {
+    return isset($_SESSION['admin_role']) && $_SESSION['admin_role'] === 'staff';
+}
+
+/**
+ * Send error response
+ */
+function sendError($message, $code = 400) {
+    http_response_code($code);
+    echo json_encode([
+        'status' => 'error',
+        'message' => $message
+    ]);
+    exit();
+}
+
+/**
+ * Send success response
+ */
+function sendResponse($data, $code = 200) {
+    http_response_code($code);
+    echo json_encode(array_merge([
+        'status' => 'success'
+    ], $data));
+    exit();
 }

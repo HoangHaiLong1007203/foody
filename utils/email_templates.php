@@ -30,7 +30,7 @@ function getOrderStatusEmailTemplate($email, $orderId, $orderCode, $status, $not
         'pending' => 'Đơn hàng của bạn đã được tiếp nhận và đang chờ xác nhận.',
         'processing' => 'Đơn hàng của bạn đã được xác nhận và đang được chuẩn bị.',
         'shipping' => 'Đơn hàng của bạn đang được giao đến địa chỉ của bạn.',
-        'delivered' => 'Đơn hàng của bạn đã được giao thành công. Cảm ơn bạn đã mua sắm tại WebSaler!',
+        'delivered' => 'Đơn hàng của bạn đã được giao thành công. Cảm ơn bạn đã mua sắm tại Foody!',
         'completed' => 'Đơn hàng của bạn đã hoàn tất. Chúng tôi rất mong nhận được đánh giá từ bạn!',
         'cancelled' => 'Đơn hàng của bạn đã bị hủy. Nếu bạn có thắc mắc, vui lòng liên hệ với chúng tôi.',
         'refunded' => 'Đơn hàng của bạn đã được hoàn tiền. Số tiền sẽ được hoàn về phương thức thanh toán gốc của bạn trong vòng 5-7 ngày làm việc.'
@@ -53,7 +53,7 @@ function getOrderStatusEmailTemplate($email, $orderId, $orderCode, $status, $not
     $statusColor = isset($statusColors[$status]) ? $statusColors[$status] : '#333333';
     
     // Tạo tiêu đề email
-    $subject = $statusTitle . ' #' . $orderCode . ' - WebSaler';
+    $subject = $statusTitle . ' #' . $orderCode . ' - Foody';
     
     // Tạo nội dung email
     $message = '<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 5px;">
@@ -78,8 +78,8 @@ function getOrderStatusEmailTemplate($email, $orderId, $orderCode, $status, $not
         </div>
         
         <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; text-align: center; color: #666; font-size: 14px;">
-            <p>Nếu bạn có bất kỳ câu hỏi nào về đơn hàng, vui lòng liên hệ với chúng tôi qua email support@websaler.com hoặc gọi số (123) 456-7890.</p>
-            <p>Trân trọng,<br>Đội ngũ WebSaler</p>
+            <p>Nếu bạn có bất kỳ câu hỏi nào về đơn hàng, vui lòng liên hệ với chúng tôi qua email support@Foody.com hoặc gọi số (123) 456-7890.</p>
+            <p>Trân trọng,<br>Đội ngũ Foody</p>
         </div>
     </div>';
     
@@ -99,7 +99,7 @@ function getOrderStatusEmailTemplate($email, $orderId, $orderCode, $status, $not
  * @return array Mảng chứa subject và nội dung email
  */
 function getOrderReviewEmailTemplate($email, $orderId, $orderCode, $products) {
-    $subject = 'Mời bạn đánh giá đơn hàng #' . $orderCode . ' - WebSaler';
+    $subject = 'Mời bạn đánh giá đơn hàng #' . $orderCode . ' - Foody';
     
     // Tạo phần sản phẩm để đánh giá
     $productHtml = '';
@@ -123,7 +123,7 @@ function getOrderReviewEmailTemplate($email, $orderId, $orderCode, $products) {
     $message = '<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 5px;">
         <div style="text-align: center; margin-bottom: 20px;">
             <h2 style="color: #4caf50; margin: 0;">Đơn hàng của bạn đã được giao thành công!</h2>
-            <p>Cảm ơn bạn đã mua sắm tại WebSaler. Hãy cho chúng tôi biết cảm nhận của bạn về sản phẩm.</p>
+            <p>Cảm ơn bạn đã mua sắm tại Foody. Hãy cho chúng tôi biết cảm nhận của bạn về sản phẩm.</p>
         </div>
         
         <div style="margin-bottom: 20px; background-color: #f8f9fa; padding: 15px; border-radius: 5px;">
@@ -138,8 +138,8 @@ function getOrderReviewEmailTemplate($email, $orderId, $orderCode, $products) {
         </div>
         
         <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; text-align: center; color: #666; font-size: 14px;">
-            <p>Nếu bạn có bất kỳ câu hỏi nào về đơn hàng, vui lòng liên hệ với chúng tôi qua email support@websaler.com hoặc gọi số (123) 456-7890.</p>
-            <p>Trân trọng,<br>Đội ngũ WebSaler</p>
+            <p>Nếu bạn có bất kỳ câu hỏi nào về đơn hàng, vui lòng liên hệ với chúng tôi qua email support@Foody.com hoặc gọi số (123) 456-7890.</p>
+            <p>Trân trọng,<br>Đội ngũ Foody</p>
         </div>
     </div>';
     
@@ -158,7 +158,7 @@ function getOrderReviewEmailTemplate($email, $orderId, $orderCode, $products) {
  * @return array Mảng chứa subject và nội dung email
  */
 function getThankYouEmailTemplate($email, $name, $orderCode) {
-    $subject = 'Cảm ơn bạn đã mua sắm tại WebSaler!';
+    $subject = 'Cảm ơn bạn đã mua sắm tại Foody!';
     
     $message = '<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 5px;">
         <div style="text-align: center; margin-bottom: 20px;">
@@ -167,7 +167,7 @@ function getThankYouEmailTemplate($email, $name, $orderCode) {
         </div>
         
         <div style="text-align: center; margin: 30px 0;">
-            <p style="font-size: 16px; line-height: 1.6;">Chúng tôi rất vui khi được phục vụ bạn và mong rằng bạn hài lòng với trải nghiệm mua sắm tại WebSaler.</p>
+            <p style="font-size: 16px; line-height: 1.6;">Chúng tôi rất vui khi được phục vụ bạn và mong rằng bạn hài lòng với trải nghiệm mua sắm tại Foody.</p>
             <p style="font-size: 16px; line-height: 1.6;">Dưới đây là mã giảm giá cho lần mua hàng tiếp theo của bạn:</p>
             <div style="background-color: #f8f9fa; border: 2px dashed #3f51b5; border-radius: 5px; padding: 15px; display: inline-block; margin: 20px 0;">
                 <h3 style="margin: 0; color: #3f51b5; font-size: 24px;">THANKS10</h3>
@@ -180,8 +180,8 @@ function getThankYouEmailTemplate($email, $name, $orderCode) {
         </div>
         
         <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; text-align: center; color: #666; font-size: 14px;">
-            <p>Nếu bạn có bất kỳ câu hỏi nào, vui lòng liên hệ với chúng tôi qua email support@websaler.com hoặc gọi số (123) 456-7890.</p>
-            <p>Trân trọng,<br>Đội ngũ WebSaler</p>
+            <p>Nếu bạn có bất kỳ câu hỏi nào, vui lòng liên hệ với chúng tôi qua email support@Foody.com hoặc gọi số (123) 456-7890.</p>
+            <p>Trân trọng,<br>Đội ngũ Foody</p>
         </div>
     </div>';
     

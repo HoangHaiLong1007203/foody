@@ -459,7 +459,8 @@ include_once __DIR__ . '/../layouts/navbar.php';
                     <div class="card-body p-4">
                         <div class="account-user text-center mb-4">
                             <div class="account-avatar mb-3">
-                                <img src="<?php echo $user['avatar'] ? htmlspecialchars($user['avatar']) : '/assets/img/avatar-default.png'; ?>" alt="Avatar" class="rounded-circle">
+                                <!-- NƠI HIỂN THỊ ẢNH AVATAR TRONG SIDEBAR -->
+                                <img src="<?php echo $user['avatar'] ? htmlspecialchars($user['avatar']) : '/assets/img/logo.png'; ?>" alt="Avatar" class="rounded-circle">
                             </div>
                             <h5 class="account-name"><?php echo htmlspecialchars($user['first_name'] . ' ' . $user['last_name']); ?></h5>
                             <p class="account-email text-muted"><?php echo htmlspecialchars($user['email']); ?></p>
@@ -528,7 +529,7 @@ include_once __DIR__ . '/../layouts/navbar.php';
                                             <label for="avatar" title="Thay đổi ảnh đại diện"><i class="bx bx-camera"></i></label>
                                         </div>
                                         <div class="avatar-preview">
-                                            <div id="avatarPreview" style="background-image: url('<?php echo $user['avatar'] ? htmlspecialchars($user['avatar']) : '/assets/img/avatar-default.png'; ?>');">
+                                            <div id="avatarPreview" style="background-image: url('<?php echo $user['avatar'] ? htmlspecialchars($user['avatar']) : '/assets/img/logo.png'; ?>');">
                                             </div>
                                         </div>
                                     </div>

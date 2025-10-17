@@ -195,8 +195,8 @@ try {
 }
 
 // Thiết lập tiêu đề trang
-$pageTitle = "Giỏ hàng - WebSaler";
-$pageMetaDescription = "Giỏ hàng của bạn tại WebSaler";
+$pageTitle = "Giỏ hàng - Foody";
+$pageMetaDescription = "Giỏ hàng của bạn tại Foody";
 
 // Load header
 include_once __DIR__ . '/../layouts/header.php';
